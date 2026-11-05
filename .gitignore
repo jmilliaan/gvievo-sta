@@ -1,0 +1,6 @@
+# AGV code: a separate GitHub repo
+/gvievo-01/
+
+# Python
+__pycache__/
+*.pyc

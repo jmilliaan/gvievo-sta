@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DIO Monitor</title>
+<style>
+  :root {
+    --bg: #eef0f3;
+    --panel: #ffffff;
+    --line: #d5dae1;
+    --ink: #1b2430;
+    --muted: #8a94a3;
+    --di: #12a150;
+    --di-tint: #e2f6ea;
+    --do: #e58600;
+    --do-tint: #fdf0da;
+    --bad: #c62828;
+    --lamp-off: #dfe3e8;
+    --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 13px/1.3 "Segoe UI", system-ui, sans-serif;
+    padding: 10px 16px 16px;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+  h1 { font-size: 15px; font-weight: 600; }
+  #summary { font: 600 13px var(--mono); }
+  #summary.bad { color: var(--bad); }
+  #modules {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+    gap: 10px;
+  }
+  .module {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .module h2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--line);
+    font: 600 14px var(--mono);
+  }
+  .status { font-size: 11px; color: var(--di); }
+  .offline .status { color: var(--bad); }
+  .group { padding: 6px 8px 8px; }
+  .group + .group { border-top: 1px solid var(--line); }
+  h3 { font-size: 11px; font-weight: 600; color: var(--muted); margin: 0 2px 3px; }
+  .signals {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px 6px;
+  }
+  .signal {
+    display: grid;
+    grid-template-columns: 1.1em 11px minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    min-height: 22px;
+    padding: 0 5px;
+    border-radius: 3px;
+  }
+  .channel { font: 12px var(--mono); color: var(--muted); }
+  .lamp { width: 11px; height: 11px; border-radius: 50%; background: var(--lamp-off); }
+  .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .signal.on .name { font-weight: 600; }
+  .signal.on .channel { color: var(--ink); }
+  .di .signal.on { background: var(--di-tint); }
+  .di .signal.on .lamp { background: var(--di); }
+  .do .signal.on { background: var(--do-tint); }
+  .do .signal.on .lamp { background: var(--do); }
+  .offline .name { color: var(--muted); }
+  .offline .lamp { background: none; border: 1px dashed var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>DIO Monitor</h1>
+  <span id="summary"></span>
+</header>
+<main id="modules"></main>
+<script>
+  const POLL_MS = 200;
+  const container = document.getElementById("modules");
+  const summary = document.getElementById("summary");
+  const views = new Map();
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function buildGroup(kind, names) {
+    const group = element("section", `group ${kind}`);
+    group.append(element("h3", "", kind.toUpperCase()));
+    const list = element("div", "signals");
+    list.style.gridTemplateRows = `repeat(${names.length / 2}, auto)`;
+    const signals = names.map((name, channel) => {
+      const signal = element("div", "signal");
+      signal.title = name;
+      signal.append(
+        element("span", "channel", channel.toString(16).toUpperCase()),
+        element("span", "lamp"),
+        element("span", "name", name),
+      );
+      list.append(signal);
+      return signal;
+    });
+    group.append(list);
+    return { group, signals };
+  }
+
+  function buildModule(module) {
+    const panel = element("article", "module offline");
+    const title = element("h2", "", module.ip);
+    const status = element("span", "status");
+    title.append(status);
+    const di = buildGroup("di", module.di_names);
+    const doGroup = buildGroup("do", module.do_names);
+    panel.append(title, di.group, doGroup.group);
+    container.append(panel);
+    return { panel, status, di: di.signals, do: doGroup.signals };
+  }
+
+  function showModule(view, online, di, doValues, error) {
+    view.panel.classList.toggle("offline", !online);
+    view.status.textContent = online ? "●" : "OFFLINE";
+    view.status.title = error || "";
+    view.di.forEach((signal, i) => signal.classList.toggle("on", online && di[i]));
+    view.do.forEach((signal, i) => signal.classList.toggle("on", online && doValues[i]));
+  }
+
+  async function poll() {
+    try {
+      const reply = await fetch("/api/state", { signal: AbortSignal.timeout(2000) });
+      if (!reply.ok) throw new Error(reply.status);
+      const { modules } = await reply.json();
+      for (const module of modules) {
+        if (!views.has(module.ip)) views.set(module.ip, buildModule(module));
+        showModule(views.get(module.ip), module.online, module.di, module.do, module.error);
+      }
+      const online = modules.filter((module) => module.online).length;
+      summary.textContent = `${online}/${modules.length}`;
+      summary.classList.toggle("bad", online < modules.length);
+    } catch {
+      // The server is gone, so nothing on screen can be trusted as live.
+      for (const view of views.values()) showModule(view, false, null, null, "no server");
+      summary.textContent = "NO SERVER";
+      summary.classList.add("bad");
+    }
+    setTimeout(poll, POLL_MS);
+  }
+
+  poll();
+</script>
+</body>
+</html>

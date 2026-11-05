@@ -1,0 +1,24 @@
+{
+  "host": "127.0.0.1",
+  "port": 8080,
+  "poll_s": 0.1,
+  "timeout_s": 1.0,
+  "modules": [
+    {
+      "ip": "192.168.2.10",
+      "di": {
+        "0": "MRU1.A", "1": "MRU1.B", "2": "MRU1.C", "3": "MRU1.E", "4": "MRU1.F", "5": "MRU1.G",
+        "8": "MRU2.A", "9": "MRU2.B", "A": "MRU2.C", "B": "MRU2.E", "C": "MRU2.F", "D": "MRU2.G"
+      },
+      "do": { "0": "MRU1.LED", "6": "MRU2.LED" }
+    },
+    {
+      "ip": "192.168.2.11",
+      "di": {
+        "0": "MRU3.A", "1": "MRU3.B", "2": "MRU3.C", "3": "MRU3.E", "4": "MRU3.F", "5": "MRU3.G",
+        "8": "MRU4.A", "9": "MRU4.B", "A": "MRU4.C", "B": "MRU4.E", "C": "MRU4.F", "D": "MRU4.G"
+      },
+      "do": { "0": "MRU3.LED", "6": "MRU4.LED" }
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+# gvievo-sta
+
+Software for the AGV Evoty station PC, which will act as the station and dispatch controller for two AGVs. Only one AGV will be used for the next few weeks.
+
+Today this project is a read-only monitor for the station's digital IO. MQTT and AGV dispatch are not built yet.
+
+## Network
+
+Everything is on `192.168.2.0/24`. See [network-diagram.html](network-diagram.html) for the drawing.
+
+| Device | IP | Connection | Notes |
+|---|---|---|---|
+| Station PC | `192.168.2.5` | Switch | Windows 11 |
+| DIO 1 | `192.168.2.10` | Switch, daisy chained | CK-TP5163 |
+| DIO 2 | `192.168.2.11` | Switch, daisy chained | CK-TP5163 |
+| Access point | `192.168.2.254` | Switch | SSID `agv_field` |
+| AGV 1 | `192.168.2.20` | Wi-Fi through `agv_field` | Ubuntu 22 industrial PC |
+| AGV 2 | Not assigned | Planned | |
+
+- The switch has 8 ports, and 3 are in use.
+- The station PC gets internet over Wi-Fi from a mobile hotspot. That connection is not shared with the LAN, so the AGV has no internet through this PC.
+- AGV 1 runs [gvievo-01](https://github.com/jmilliaan/gvievo-01), branch `gvievo-main`. It can be reached over SSH and has Claude Code installed.
+- The PC and AGV will communicate over MQTT, with the broker planned on the station PC (TCP 1883). Neither side is built yet.
+
+## Run the DIO monitor
+
+Python 3.11, standard library only. The PC needs an address on `192.168.2.x`.
+
+```
+python3.11 app.py
+```
+
+Then open http://127.0.0.1:8080. On Windows, `python` may be a Microsoft Store stub, so use `python3.11`.
+
+The page shows every channel of every module:
+
+- **DI:** green when on
+- **DO:** amber when on
+- **Module offline:** dashed lamps and a red `OFFLINE`, so a lost module never looks like its signals are off
+- **Top right:** modules online, such as `2/2`, or `NO SERVER` if `app.py` has stopped
+
+The monitor only reads (Modbus FC01 and FC02). It has no code that can switch an output.
+
+## Configuration
+
+[config.json](config.json) holds the web address, poll timing and one entry per module. To add a module, add an entry with its IP and channel names. Channel keys are hex, as on the IO sheet. Each module gets its own polling thread, so one offline module doesn't delay the others. The code assumes the CK-TP5163's 16 DI and 12 DO.
+
+To open the page from another device, set `host` to `0.0.0.0` and allow the port through Windows Firewall. The page has no login.
+
+## IO mapping
+
+| Module | DI 0 to 5 | DI 8 to D | DO 0 | DO 6 |
+|---|---|---|---|---|
+| `192.168.2.10` | `MRU1.A`, `.B`, `.C`, `.E`, `.F`, `.G` | `MRU2.A`, `.B`, `.C`, `.E`, `.F`, `.G` | `MRU1.LED` | `MRU2.LED` |
+| `192.168.2.11` | `MRU3.A`, `.B`, `.C`, `.E`, `.F`, `.G` | `MRU4.A`, `.B`, `.C`, `.E`, `.F`, `.G` | `MRU3.LED` | `MRU4.LED` |
+
+All other channels are unassigned. The IO sheet has no `.D` signal.
+
+## Status
+
+Done:
+
+- The monitor reads both real modules and shows `2/2`.
+- Offline handling, recovery and rejection of bad replies were tested against a simulator.
+- Both modules were moved to `192.168.2.x` and confirmed after a power cycle.
+
+Still open:
+
+- **Confirm channel mapping on real signals.** Every real channel has read off so far, so bit order and polarity are unproven. Activate one input, such as `MRU1.A`, and check that DI 0 on `.10` lights up.
+- **Build MQTT and dispatch.**
+- **Add AGV 2** when it arrives.
+
+## Safety
+
+Read [section 2 of PROTOCOL.md](PROTOCOL.md#2-safety-rules) before sending anything to a DIO module. Outputs can be wired to real equipment and stay on after a program exits, so any write needs explicit human approval first.
+
+## Files
+
+| Path | Purpose |
+|---|---|
+| [app.py](app.py) | Web server and entry point |
+| [engine.py](engine.py) | Read-only Modbus poller |
+| [index.html](index.html) | The monitor page |
+| [config.json](config.json) | Modules and channel names |
+| [network-diagram.html](network-diagram.html) | Network drawing, with PNG export |
+| [PROTOCOL.md](PROTOCOL.md) | Full DIO module protocol reference |
+| [_obsolete-code/do_on.py](_obsolete-code/do_on.py) | Old script that holds DO0 and DO6 on. It switches real outputs |
