@@ -1213,9 +1213,12 @@ first real write in S7 shows it at once, since a different DO lamp lights on the
 
 ### 14.1 Layout
 
-One light-theme page, `index.html`, using its existing colour variables (`index.html:8-21`). The existing grid
-stays as it is, below the calls view, in a `<section>` the operator can collapse. No new file, no external asset, no
-framework. When `/api/state` has no `calling` key, the calls view stays hidden and the page is today's page.
+One light-theme page, `index.html`, in the design language of `network-diagram.html`: high contrast, square, heavy
+rules, simple colours (owner, 2026-11-06). Both views share it, so the monitor's colours changed, and its markup and
+behaviour did not. The existing grid stays below the calls view, in a `<details>` the operator can collapse. No new
+file, no external asset, no framework, so the diagram's web fonts appear only if installed. When `/api/state` has no
+`calling` key, the calls view stays hidden and the page is the monitor alone. The sketch below shows the content, and the built
+layout also has a trip progress row and four machine tiles. With no current call, that panel says why the next call would not go.
 
 ```text
 +----------------------------------------------------------------------------+
@@ -1725,8 +1728,9 @@ simulator (`LED_MISMATCH`, `WRITER_STOPPED`, unmapped DO on, "would blink"). **H
 
 ### 20.9 S7: first real LED write (named approval)
 
-**Scope.** The first write to a real module by this code. `PROTOCOL.md:52` requires explicit human approval and asking what is wired first. Writes are `[DOC]`
-and unproven (`PROTOCOL.md:125`).
+**Scope.** The first write to a real module by this code. `PROTOCOL.md:52` requires explicit human approval and asking what is wired first. FC05 itself is proven
+on these outputs: the owner confirmed on 2026-11-06 that `_obsolete-code/do_on.py` lights all four LEDs, and `tests/test_first_write.py` pins that this code sends the same frames.
+Still unproven: the FC01 read-back of a real output, and that each output lights only its own LED when switched alone.
 
 **Prerequisite.** AGV P0 recorded in section 21 (hardware group S, section 20.1). S2 and S6 done.
 
@@ -1750,8 +1754,8 @@ and unproven (`PROTOCOL.md:125`).
 | Step | Do | Pass |
 |---|---|---|
 | W1 | Machines idle. App running with writes off. Call list empty. Read DO on the IO view | All mapped outputs read off, or the difference is explained before going on |
-| W2 | `DIO-WRITE-1`: write DO0 on `192.168.2.10` on, then off, once, with a small script that uses `dio_write.write_coil`. The app is stopped first, so only one client is connected | LED `MRU1.LED` lights and goes off. The reply echoes. FC01 reads it back in the right bit |
-| W3 | Same for DO6 on `.10`, DO0 and DO6 on `.11` | Each lights its own LED |
+| W2 | `DIO-WRITE-1`: write DO0 on `192.168.2.10` on, then off, once, with `tools/first_write.py MRU1`, which uses `dio_write.write_coil`. The app is stopped first, so only one client is connected | LED `MRU1.LED` lights and goes off. The reply echoes. FC01 reads it back in the right bit |
+| W3 | Same for DO6 on `.10`, DO0 and DO6 on `.11`: `tools/first_write.py MRU2`, `MRU3`, `MRU4`, or `all` for W2 and W3 together | Each lights its own LED |
 | W4 | `DIO-WRITE-2`: a person creates `state/dio_write_approved.json`. Call list empty. `tools/led_test.py` on each LED: solid, blink at the measured period, off. Then the app with `write_enabled` true, one call by button, no MQTT | Only that machine's LED changes. Then the LED blinks. `cycle_s` with writes is recorded. Buttons still work during blinking |
 | W5 | Cancel the call | LED off |
 | W6 | Pull the module's cable while blinking, refit | LED unknown on screen. On return, forced write gives the right value |
@@ -1845,8 +1849,8 @@ Facts to record for S7:
 
 | Fact | Value |
 |---|---|
-| Wired to DO0 and DO6, each module | |
-| Wired to any other DO | |
+| Wired to DO0 and DO6, each module | The `MRUn.LED` lamps. Owner, 2026-11-06: "wiring is all good" |
+| Wired to any other DO | Not itemised. Same statement from the owner. `first_write.py` notes any that read on, and never touches them |
 | Relay part or datasheet | Skipped by the owner, 2026-11-06 |
 | Rated life at the real load | Skipped by the owner, 2026-11-06 |
 | Minimum switching load | Skipped by the owner, 2026-11-06 |

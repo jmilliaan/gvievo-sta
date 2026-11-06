@@ -329,6 +329,7 @@ def test_three_failures_stop_writer_reads_continue(tmp_path, mode):
     instance = LedRig(tmp_path, before_start=lambda r: r.sim.fail_write(mode, 3))
     try:
         wait_until(lambda: instance.writer().stopped, timeout=10, what="WRITER_STOPPED")
+        time.sleep(engine.RETRY_S + 0.3)  # a socket failure also drops the module once. A press in that gap is unseen, rightly
         instance.wait_online()
         wait_until(lambda: instance.machine()["led_state"] == "stopped", what="the screen to show it")
         before = len(instance.sim.writes())

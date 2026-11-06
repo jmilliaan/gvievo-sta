@@ -17,7 +17,7 @@ Claims carry one of these labels. Don't treat a lower-confidence label as fact.
 | **[DOC]** | Second-hand: notes or code comments in a related project. The vendor datasheet itself was not read for this report. |
 | **[OPEN]** | Unknown. See [section 10](#10-open-questions). |
 
-Only one kind of write has been tested: storing a new IP over UDP, on both modules (section 7.6). The restart command and all Modbus writes are still [TOOL] or [DOC].
+Two kinds of write have been tested: storing a new IP over UDP, on both modules (section 7.6), and FC05 on DO0 and DO6 of both modules, which the owner confirmed on 2026-11-06 with `_obsolete-code/do_on.py`. The restart command and all other Modbus writes are still [TOOL] or [DOC].
 
 ## 1. Overview
 
@@ -105,7 +105,7 @@ This is ordinary Modbus TCP on port 502, and any standard client works. Addresse
 | 02 | Read inputs, 16 from address 0 | [TESTED] replies; only value 0 seen |
 | 01 | Read outputs, from address 0 | [TESTED] replies; only value 0 seen |
 | 03 | Read holding registers | [TESTED] replies |
-| 05 | Write one output | [DOC] |
+| 05 | Write one output | [TESTED] on DO0 and DO6 |
 | 06, 0F | Write register, write several outputs | [DOC] |
 | 04 | Not supported | [TESTED] returns exception `84 02` |
 
@@ -122,7 +122,7 @@ Read 16 outputs
   reply:   00 02 00 00 00 05 01 01 02 00 00
 ```
 
-Writing an output uses a standard FC05 frame, where a good reply echoes the request. This has not been sent to a module by the author:
+Writing an output uses a standard FC05 frame, where a good reply echoes the request. The owner confirmed on 2026-11-06 that `_obsolete-code/do_on.py`, which sends this frame and stops if the echo differs, lights the LEDs on DO0 and DO6 of both modules. Other outputs remain untested:
 
 ```text
 Switch DO6 on:   00 01 00 00 00 06 01 05 00 06 FF 00
@@ -607,5 +607,5 @@ Useful addresses for anyone continuing the disassembly (image base `0x400000`):
 
 Related files in this folder, neither needed to use this document:
 
-- `do_on.py`: a small example that holds DO0 and DO6 on until stopped. It switches real outputs, so rule 2 applies.
+- `_obsolete-code/do_on.py`: a small example that holds DO0 and DO6 on until stopped, on both modules. The owner confirmed that it works. It switches real outputs, so rule 2 applies.
 - `gvievo-01/`: an AGV project that uses a module for IO over Modbus TCP, in `agv_core/drivers/dio.py`. Its notes are the source of the [DOC] items. Its code expects 16 outputs, and its documents disagree on which module model it uses.

@@ -108,7 +108,7 @@ Read [section 2 of PROTOCOL.md](PROTOCOL.md#2-safety-rules) before sending anyth
 | [app.py](app.py) | Web server and entry point |
 | [engine.py](engine.py) | Modbus poller. Reads only, with optional hooks |
 | [station/](station/) | The call system: presses, calls, mapping, orders, dispatch, MQTT link, LEDs, and `dio_write.py`, the only live code that can write |
-| [tools/](tools/) | Hardware test tools: `test_sender.py` and `led_test.py`. Not run by the station |
+| [tools/](tools/) | Hardware test tools: `test_sender.py`, `led_test.py`, and `first_write.py`, which switches each real LED once with a person watching. Not run by the station |
 | [tests/](tests/) | Tests, module simulator, fake AGV and test broker |
 | [broker/](broker/) | Example Mosquitto config and ACL, no passwords |
 | [requirements-station.txt](requirements-station.txt) | The MQTT library, needed only with `calling.mqtt.enabled` |
@@ -116,4 +116,4 @@ Read [section 2 of PROTOCOL.md](PROTOCOL.md#2-safety-rules) before sending anyth
 | [config.json](config.json) | Modules and channel names |
 | [network-diagram.html](network-diagram.html) | Network drawing, with PNG export |
 | [PROTOCOL.md](PROTOCOL.md) | Full DIO module protocol reference |
-| [_obsolete-code/do_on.py](_obsolete-code/do_on.py) | Old script that holds DO0 and DO6 on. It switches real outputs |
+| [_obsolete-code/do_on.py](_obsolete-code/do_on.py) | Old script that holds DO0 and DO6 on, on both modules. It switches real outputs, and is confirmed to light all four LEDs |

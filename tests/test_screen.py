@@ -80,6 +80,9 @@ CASES = {
     "tape": reasons_case("NOT_READY", "TAPE_NOT_SEEN"),
     "unknown_reason": reasons_case("NOT_READY", "SOME_NEW_REASON"),
     "past_queued": case(current={"state": "AT_RELEASE"}),
+    "two_waiting": case(agv={"not_free_reasons": ["STATE_STALE"], "free": False},
+                        queue=[{}, {"seq": 18, "machine": "MRU1", "type": "A"}]),
+    "not_ready_alone": case(agv={"not_free_reasons": ["NOT_READY"], "free": False}),
 }
 
 HARNESS = """
@@ -168,11 +171,80 @@ def test_core_dead_through_the_real_page(tmp_path):
     assert "STATION NOT RUNNING" in dom and "All unknown" in dom
 
 
+def test_a_frozen_call_shows_no_old_facts(rendered):
+    for name in ("stale", "broker_down", "not_online", "startup"):
+        assert "Field:" not in rendered[name]["text"] and "Trolley:" not in rendered[name]["text"], name
+    assert "Field: clear" in rendered["at_pickup"]["text"]
+
+
+def test_only_the_next_call_repeats_why_the_agv_is_not_free(rendered):
+    text = rendered["two_waiting"]["text"]
+    # Once in the idle panel, once on the next call's row, and not on the row behind it.
+    assert text.count("no recent message from the AGV") == 2 and "waiting in line" in text
+
+
+def test_a_bare_not_ready_label_is_dropped_beside_its_reasons(rendered):
+    assert "AGV not ready" not in rendered["localization"]["text"]
+    assert "AGV not ready" in rendered["not_ready_alone"]["text"]
+
+
+def test_idle_says_why_the_next_call_would_not_go(rendered):
+    assert "AGV not free" in rendered["torque"]["currentHtml"] and "check the E-stop" in rendered["torque"]["currentHtml"]
+    assert "AGV ready for orders" in rendered["ok"]["text"]
+
+
+def test_free_agv_never_says_ready_when_nothing_is_going_out(rendered):
+    stopped = rendered["send_stop"]["text"]
+    assert "AGV ready for orders" not in stopped and "Waiting for a person" in stopped
+    assert "MRU3 is not being sent: see the banner" in stopped
+    assert "AGV ready for orders" not in rendered["flags_off"]["text"] and "AGV free, orders off" in rendered["flags_off"]["text"]
+
+
+def test_the_real_station_renders_through_the_real_page(tmp_path):
+    """Everything above uses hand-written data. This one is what the running station actually sends."""
+    import app
+    from helpers import wait_until
+    from test_end_to_end import World
+
+    world = World(tmp_path)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), None)
+    port = httpd.server_address[1]
+    httpd.RequestHandlerClass = app.make_handler(world.engine, world.station, "127.0.0.1", port)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        world.press("MRU3", "C")
+        wait_until(lambda: world.agv.order_id, 8, what="acceptance")
+        world.agv.arrive()
+        world.wait_state("MRU3", "AT_PICKUP")
+        wait_until(lambda: world.station.snapshot["agvs"][0]["confirmed"], 8, what="the state")
+        dom = dump_dom(f"http://127.0.0.1:{port}/", tmp_path, budget_ms=1500)
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        world.close()
+    assert "Hitch empty trolley C, then press START on the AGV." in dom
+    assert 'class="trolley-type ">C<' in dom and ">AGV1: ONLINE, AUTOMATIC<" in dom
+    assert re.search(r'class="step\s+now"[^>]*>Pickup<', dom)
+    assert "Modules 2/2" in dom and "Trolley: none" in dom and "LED would blink" in dom
+
+
+def test_steps_mark_where_the_trip_is(rendered):
+    html = rendered["at_pickup"]["currentHtml"]
+    assert re.search(r'class="step\s+now"[^>]*aria-current="step"[^>]*>Pickup<', html)
+    assert re.search(r'class="step done\s*">To pickup<', html)
+    assert 'class="steps"' not in rendered["ok"]["currentHtml"]
+
+
+def test_page_loads_nothing_from_outside():
+    page = (ROOT / "index.html").read_text(encoding="utf-8")
+    assert not re.search(r"https?://|<link\b|<script\s+src|@import|url\(", page)
+
+
 def test_core_dead_shows_station_not_running(rendered):
     dead = rendered["dead"]
     assert "STATION NOT RUNNING" in dead["text"] and "Restart the station" in dead["text"]
     assert "tag-bad" in dead["strip"] and "dead" in dead["current"]
-    assert "All unknown" in dead["text"] and dead["buttons"] == []
+    assert "All unknown" in dead["text"] and "Queue unknown" in dead["text"] and dead["buttons"] == []
 
 
 @pytest.mark.parametrize("name,words", [
