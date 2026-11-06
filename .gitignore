@@ -1,6 +1,9 @@
 # AGV code: a separate GitHub repo
 /gvievo-01/
 
+# VDA5050 spec: a separate GitHub repo
+/VDA5050/
+
 # Python
 __pycache__/
 *.pyc
