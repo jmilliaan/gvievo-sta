@@ -883,7 +883,7 @@ correct this section with what actually happened.
 
 1. Connect the Ethernet cable and confirm 192.168.2.5 is on the adapter (`Get-NetIPAddress -IPAddress
    192.168.2.5`). The listener cannot start without it.
-2. Download the current 2.x Windows 64-bit installer from mosquitto.org. Record the version here.
+2. Download the current 2.x Windows 64-bit installer from mosquitto.org. Installed on 2026-11-06: version 2.1.2.
 3. Run it, and keep the service component. Default folder: `C:\Program Files\mosquitto`.
 4. Create `C:\ProgramData\gvi-station\mosquitto\`. Everything secret lives here, outside both repos.
 
@@ -954,6 +954,17 @@ Station credentials, `C:\ProgramData\gvi-station\station-mqtt.json`:
 
 ```json
 { "username": "station", "password": "..." }
+```
+
+**`passwd` permissions, seen at the 2026-11-06 install.** `mosquitto_passwd` left `passwd` readable only by the user who
+ran it. The service runs as SYSTEM, so at its next start it logged `Unable to open pwfile` and stopped. The log file
+was also unreadable, even from an administrator prompt, until ownership was taken. After `mosquitto_passwd`, including
+any later password change, run this from an administrator prompt, once the `icacls` restriction below is in place,
+then restart the service:
+
+```powershell
+takeown /F "C:\ProgramData\gvi-station" /A /R /D Y
+icacls "C:\ProgramData\gvi-station\*" /reset /T
 ```
 
 Restrict the folder to Administrators, SYSTEM and the user who runs `app.py` (`icacls`). The `agv1` password

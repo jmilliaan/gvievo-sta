@@ -1,0 +1,288 @@
+"""S2: the page's own logic, run in a headless browser against fixed `calling` values.
+
+One browser run renders every case, and the results are read back. Two tests also go through the real page and
+server. It reads what the page says. Whether it is readable from a distance is for a person at the screen.
+"""
+import copy
+import json
+import re
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
+
+from helpers import ROOT, dump_dom, find_browser
+
+pytestmark = pytest.mark.skipif(find_browser() is None, reason="no Chrome or Edge on this PC")
+
+MACHINE = {"led_intent": "off", "led_desired": False, "led_read": False, "led_state": "writes_off", "led_cycles": 0,
+           "module_online": True, "stuck": None, "ignored": 0, "note": ""}
+AGV = {"serial": "agv1", "link": "fresh", "link_reason": "", "connection": "ONLINE", "confirmed": True,
+       "state_age_s": 0.4, "operating_mode": "AUTOMATIC", "free": True, "not_free_reasons": [], "order_id": "",
+       "last_node_id": "", "driving": False, "trolley": "none", "field_violation": False,
+       "emergency_stop": "NONE", "errors": []}
+BASE = {
+    "enabled": True, "flags": {"mqtt": True, "send_orders": True, "led_writes": False}, "agvs": [AGV],
+    "current": None, "queue": [], "recent": [], "banners": [], "alerts": [],
+    "machines": {f"MRU{n}": MACHINE for n in range(1, 5)},
+}
+CALL = {"seq": 17, "machine": "MRU3", "type": "C", "state": "AT_PICKUP", "agv": "agv1",
+        "order_id": "MRU3-20261105T081530", "cancelling": False, "adopted": False, "send_stop": None, "requeues": 0,
+        "note": "", "pressed_at": "", "ignored": 0}
+
+
+def case(agv=None, current=None, queue=None, **others):
+    doc = copy.deepcopy(BASE)
+    doc["agvs"][0].update(agv or {})
+    if current is not None:
+        doc["current"] = dict(CALL, **current)
+    doc["queue"] = [dict(CALL, state="QUEUED", **q) for q in (queue or [])]
+    doc.update(others)
+    return doc
+
+
+def reasons_case(*reasons):
+    return case(agv={"not_free_reasons": list(reasons), "free": False}, queue=[{}])
+
+
+CASES = {
+    "ok": case(),
+    "mqtt_off": case(agv={"link": "mqtt_off", "state_age_s": None, "connection": None},
+                     current={"state": "QUEUED"}, flags={"mqtt": False, "send_orders": False, "led_writes": False}),
+    "broker_down": case(agv={"link": "broker_down", "link_reason": "bad credentials"}, current={}),
+    "not_online": case(agv={"link": "no_state", "connection": "CONNECTION_BROKEN"}, current={}),
+    "stale": case(agv={"link": "stale", "state_age_s": 7.5}, current={}),
+    "startup": case(agv={"operating_mode": "STARTUP"}, current={}),
+    "manual": case(agv={"operating_mode": "MANUAL"}, current={}),
+    "waiting": case(agv={"link": "no_state", "state_age_s": None, "connection": "ONLINE", "confirmed": False}, current={}),
+    "offline_module": case(machines={f"MRU{n}": dict(MACHINE, module_online=False, led_read=None) for n in range(1, 5)}),
+    "hold": case(current={"state": "TO_MACHINE"}, agv={"field_violation": True, "errors": [
+        {"type": "AGV_HOLD", "level": "WARNING", "refs": {"holdCause": ["field"]}, "text": ""}]}),
+    "fault": case(current={"state": "TO_MACHINE"}, agv={"errors": [
+        {"type": "AGV_FAULT", "level": "CRITICAL", "refs": {"code": ["12"]}, "text": ""}]}),
+    "trolley_unknown": case(agv={"trolley": "unknown"}),
+    "flags_off": case(flags={"mqtt": True, "send_orders": False, "led_writes": False}, queue=[{}]),
+    "banner_red": case(banners=[{"id": 1, "kind": "aborted", "seq": 2, "text": "MRU2 trip aborted at ATT.", "raised_at": ""}]),
+    "alert_red": case(alerts=["call list not saved"]),
+    "send_stop": case(queue=[{"send_stop": "NO_ROUTE_TO_TARGET x"}, {"seq": 18, "machine": "MRU1", "type": "A"}]),
+    "cancelling": case(queue=[{"cancelling": True}]),
+    "dead": {"core": "dead"},
+    "at_pickup": case(current={"state": "AT_PICKUP"}),
+    "to_pickup": case(current={"state": "TO_PICKUP"}),
+    "to_machine": case(current={"state": "TO_MACHINE"}),
+    "adopted": case(current={"state": "TO_MACHINE", "type": None, "adopted": True}),
+    "adopted_unknown": case(current={"state": "TO_MACHINE", "type": None, "machine": None, "adopted": True}),
+    "start_refused": case(current={"state": "AT_PICKUP"}, agv={"errors": [
+        {"type": "START_REFUSED", "level": "WARNING", "refs": {"reason": ["NO_TROLLEY"]}, "text": ""}]}),
+    "estop": case(current={"state": "TO_MACHINE"}, agv={"emergency_stop": "MANUAL"}),
+    "torque": reasons_case("NOT_READY", "TORQUE_TIMEOUT"),
+    "localization": reasons_case("NOT_READY", "LOCALIZATION_NOT_READY"),
+    "tape": reasons_case("NOT_READY", "TAPE_NOT_SEEN"),
+    "unknown_reason": reasons_case("NOT_READY", "SOME_NEW_REASON"),
+    "past_queued": case(current={"state": "AT_RELEASE"}),
+}
+
+HARNESS = """
+  const scenarios = %s;
+  const out = {};
+  for (const [name, data] of Object.entries(scenarios)) {
+    renderCalling(data, 2, 2);
+    out[name] = {
+      text: document.getElementById("calling").innerText,
+      strip: document.getElementById("strip").innerHTML,
+      current: document.getElementById("current").className,
+      currentHtml: document.getElementById("current").innerHTML,
+      buttons: [...document.querySelectorAll("#calling button")].map((b) => b.textContent),
+      banners: [...document.querySelectorAll(".banner")].length,
+    };
+  }
+  const results = document.createElement("pre");
+  results.id = "results";
+  results.textContent = JSON.stringify(out);
+  document.body.append(results);
+"""
+
+
+@pytest.fixture(scope="module")
+def rendered(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("screen")
+    page = (ROOT / "index.html").read_text(encoding="utf-8")
+    assert "  poll();\n" in page.replace("\r\n", "\n")
+    harness = page.replace("\r\n", "\n").replace("  poll();\n", HARNESS % json.dumps(CASES))
+    path = tmp / "harness.html"
+    path.write_text(harness, encoding="utf-8")
+    dom = dump_dom(path.as_uri(), tmp, budget_ms=500)
+    match = re.search(r'<pre id="results">(.*?)</pre>', dom, re.DOTALL)
+    assert match, dom[:2000]
+    text = match.group(1).replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"')
+    return json.loads(text)
+
+
+class _FixedServer:
+    def __init__(self, reply):
+        page = (ROOT / "index.html").read_bytes()
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                body, kind = (page, "text/html; charset=utf-8") if self.path == "/" else (
+                    json.dumps(reply).encode(), "application/json")
+                self.send_response(200)
+                self.send_header("Content-Type", kind)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *_):
+                pass
+
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}/"
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+MODULES = {"modules": [{"ip": "127.0.0.10", "online": True, "di": [False] * 16, "do": [False] * 8, "error": None,
+                        "di_names": [""] * 16, "do_names": [""] * 8}]}
+
+
+def test_calling_off_page_has_no_calls_view(tmp_path):
+    server = _FixedServer(MODULES)
+    try:
+        dom = dump_dom(server.url, tmp_path, budget_ms=1500)
+    finally:
+        server.close()
+    assert re.search(r'<section id="calling"[^>]*\bhidden\b', dom)
+    assert re.search(r'<summary id="io-summary"[^>]*\bhidden\b', dom)
+    assert ">1/1<" in dom  # the monitor itself ran
+
+
+def test_core_dead_through_the_real_page(tmp_path):
+    server = _FixedServer(dict(MODULES, calling={"core": "dead"}))
+    try:
+        dom = dump_dom(server.url, tmp_path, budget_ms=1500)
+    finally:
+        server.close()
+    assert "STATION NOT RUNNING" in dom and "All unknown" in dom
+
+
+def test_core_dead_shows_station_not_running(rendered):
+    dead = rendered["dead"]
+    assert "STATION NOT RUNNING" in dead["text"] and "Restart the station" in dead["text"]
+    assert "tag-bad" in dead["strip"] and "dead" in dead["current"]
+    assert "All unknown" in dead["text"] and dead["buttons"] == []
+
+
+@pytest.mark.parametrize("name,words", [
+    ("torque", "check the E-stop, then press Reset"),
+    ("localization", "has not confirmed its position"),
+    ("tape", "line sensor does not see the tape"),
+])
+def test_new_reasons_have_text(rendered, name, words):
+    assert words in rendered[name]["text"]
+
+
+def test_type_shown_large_in_pickup(rendered):
+    for name in ("at_pickup", "to_pickup"):
+        assert 'class="trolley-type "' in rendered[name]["currentHtml"], name
+    assert 'trolley-type small' in rendered["to_machine"]["currentHtml"]
+    assert "Hitch empty trolley C" in rendered["at_pickup"]["text"]
+
+
+@pytest.mark.parametrize("name,words,kind", [
+    ("broker_down", "Broker not reachable: bad credentials", "bad"),
+    ("not_online", "AGV1 not online: CONNECTION_BROKEN", "bad"),
+    ("stale", "AGV1 link lost, 7.5 s", "bad"),
+    ("mqtt_off", "MQTT off", "warn"),
+    ("startup", "AGV1 starting", "warn"),
+    ("manual", "AGV1 not in AUTO", "warn"),
+    ("waiting", "Waiting for AGV state", "warn"),
+    ("flags_off", "Orders off", "warn"),
+    ("ok", "LED writes off", "warn"),
+])
+def test_stale_is_red_never_normal(rendered, name, words, kind):
+    assert re.search(rf'tag-{kind}">{re.escape(words)}', rendered[name]["strip"]), rendered[name]["strip"]
+
+
+@pytest.mark.parametrize("name,words", [
+    ("broker_down", "AGV link lost"), ("not_online", "AGV link lost"), ("stale", "AGV link lost, 7.5 s"),
+    ("startup", "AGV starting"), ("waiting", "not confirmed yet"), ("mqtt_off", "AGV not connected: MQTT off"),
+])
+def test_a_frozen_call_never_looks_live(rendered, name, words):
+    assert "frozen" in rendered[name]["current"], name
+    assert words in rendered[name]["text"]
+
+
+def test_manual_mode_shows_the_real_state_not_frozen(rendered):
+    assert "frozen" not in rendered["manual"]["current"]
+
+
+def test_offline_module_says_unknown(rendered):
+    assert rendered["offline_module"]["text"].count("Buttons and LED unknown") == 4
+    assert "Modules 2/2" in rendered["ok"]["text"]
+
+
+def test_holds_and_faults_show_beside_the_call(rendered):
+    assert "AGV hold: field" in rendered["hold"]["text"] and "Field: violated or unknown" in rendered["hold"]["text"]
+    assert "AGV fault: 12" in rendered["fault"]["text"]
+
+
+def test_banners_and_alerts_are_red(rendered):
+    assert rendered["banner_red"]["banners"] == 1 and "Acknowledge" in rendered["banner_red"]["buttons"]
+    assert rendered["alert_red"]["banners"] == 1 and "call list not saved" in rendered["alert_red"]["text"]
+    assert rendered["alert_red"]["buttons"] == []
+
+
+def test_send_stop_marks_the_row_and_those_behind(rendered):
+    text = rendered["send_stop"]["text"]
+    assert "not sending: see banner" in text and "waiting behind MRU3" in text
+    assert rendered["send_stop"]["buttons"].count("Cancel") == 2
+
+
+def test_cancelling_row_has_no_button(rendered):
+    assert "cancelling..." in rendered["cancelling"]["text"] and rendered["cancelling"]["buttons"] == []
+
+
+def test_adopted_call_says_type_unknown(rendered):
+    assert "Type unknown: ask the machine" in rendered["adopted"]["text"]
+    assert "Unknown machine" in rendered["adopted_unknown"]["text"]
+    assert "MRU3-20261105T081530" in rendered["adopted_unknown"]["text"]
+
+
+def test_refused_start_reason_is_shown(rendered):
+    assert "START refused: no trolley detected" in rendered["start_refused"]["text"]
+
+
+def test_unknown_trolley_is_not_none(rendered):
+    assert "Trolley: unknown" in rendered["trolley_unknown"]["text"]
+    assert "Trolley: none" not in rendered["trolley_unknown"]["text"]
+    assert "Trolley: none" in rendered["ok"]["text"]
+
+
+def test_power_supply_never_displayed(rendered):
+    page = (ROOT / "index.html").read_text(encoding="utf-8").lower()
+    assert "powersupply" not in page and "stateofcharge" not in page and "battery" not in page
+    assert all("charge" not in r["text"].lower() for r in rendered.values())
+
+
+def test_no_estop_clear_text(rendered):
+    for name, result in rendered.items():
+        assert not re.search(r"e-?stop[^.\n]*clear", result["text"], re.IGNORECASE), name
+    assert "hold: E-stop or torque lost" in rendered["estop"]["text"]
+
+
+def test_no_cancel_button_past_queued(rendered):
+    assert rendered["past_queued"]["buttons"] == []
+    assert rendered["at_pickup"]["buttons"] == []
+
+
+def test_unknown_reason_is_shown_raw(rendered):
+    assert "SOME_NEW_REASON" in rendered["unknown_reason"]["text"]
+
+
+def test_page_has_no_button_that_could_start_anything():
+    page = (ROOT / "index.html").read_text(encoding="utf-8")
+    assert set(re.findall(r'element\("button", "", "([^"]+)"\)', page)) == {"Acknowledge", "Cancel"}
+    assert set(re.findall(r"post\(`([^`]+)`\)", page)) == {"/api/banners/${item.id}/ack", "/api/calls/${call.seq}/cancel"}

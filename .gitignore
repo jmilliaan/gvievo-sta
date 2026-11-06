@@ -7,3 +7,9 @@
 # Python
 __pycache__/
 *.pyc
+
+# Station runtime files
+/state/
+/logs/
+/state-sim/
+/logs-sim/

@@ -16,6 +16,7 @@
     --do: #e58600;
     --do-tint: #fdf0da;
     --bad: #c62828;
+    --bad-tint: #fbe6e6;
     --lamp-off: #dfe3e8;
     --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
   }
@@ -85,6 +86,34 @@
   .do .signal.on .lamp { background: var(--do); }
   .offline .name { color: var(--muted); }
   .offline .lamp { background: none; border: 1px dashed var(--muted); }
+
+  #calling { margin-bottom: 12px; }
+  #calling[hidden], summary[hidden] { display: none; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+  #strip { display: flex; flex-wrap: wrap; gap: 4px 14px; font-weight: 600; margin-bottom: 8px; }
+  .tag-bad { color: var(--bad); }
+  .tag-warn { color: #a86200; }
+  .tag-ok { color: #0c7a3c; }
+  .banner {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    background: var(--bad-tint); border: 1px solid var(--bad); border-radius: 6px;
+    color: var(--bad); font-weight: 600; padding: 6px 10px; margin-bottom: 8px;
+  }
+  .call-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 10px; }
+  #current.frozen, #current.dead { border: 2px dashed var(--muted); color: var(--muted); }
+  #current.frozen .call-state { text-decoration: line-through; }
+  .call-machine { font: 600 22px var(--mono); }
+  .trolley-type { font: 700 72px/1.1 var(--mono); }
+  .trolley-type.small { font-size: 28px; }
+  .call-state { font-size: 18px; font-weight: 600; margin: 4px 0; }
+  .call-instruction { font-size: 15px; margin-bottom: 6px; }
+  .detail { margin-top: 2px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 0; }
+  .row + .row { border-top: 1px solid var(--line); }
+  button { font: inherit; padding: 2px 10px; cursor: pointer; }
+  #recent { margin-top: 8px; color: var(--muted); }
+  #post-note { color: var(--bad); font-weight: 600; min-height: 1em; }
+  details > summary { cursor: pointer; font-weight: 600; margin-bottom: 6px; }
 </style>
 </head>
 <body>
@@ -92,7 +121,26 @@
   <h1>DIO Monitor</h1>
   <span id="summary"></span>
 </header>
-<main id="modules"></main>
+<section id="calling" hidden>
+  <div id="strip"></div>
+  <div id="alerts"></div>
+  <div id="banners"></div>
+  <div class="call-grid">
+    <div id="current" class="panel"></div>
+    <div class="panel">
+      <h3>QUEUE</h3>
+      <div id="queue"></div>
+      <div id="post-note"></div>
+      <h3>MACHINES</h3>
+      <div id="machines"></div>
+    </div>
+  </div>
+  <div id="recent" class="panel"></div>
+</section>
+<details id="io-view" open>
+  <summary id="io-summary" hidden>IO view</summary>
+  <main id="modules"></main>
+</details>
 <script>
   const POLL_MS = 200;
   const container = document.getElementById("modules");
@@ -146,11 +194,281 @@
     view.do.forEach((signal, i) => signal.classList.toggle("on", online && doValues[i]));
   }
 
+  // --- Calls view ---------------------------------------------------------
+  const calling = document.getElementById("calling");
+  const strip = document.getElementById("strip");
+  const alertsBox = document.getElementById("alerts");
+  const bannersBox = document.getElementById("banners");
+  const currentBox = document.getElementById("current");
+  const queueBox = document.getElementById("queue");
+  const machinesBox = document.getElementById("machines");
+  const recentBox = document.getElementById("recent");
+  const postNote = document.getElementById("post-note");
+  const lastBuilt = {};
+
+  const STATE_LABEL = {
+    QUEUED: () => "Waiting",
+    TO_PICKUP: () => "Coming to pickup",
+    AT_PICKUP: () => "At pickup",
+    TO_MACHINE: (m) => `Going to ${m}`,
+    AT_RELEASE: (m) => `At ${m}, release`,
+    TURNING: () => "Turning",
+    AT_ATTACH: (m) => `At ${m}, take`,
+    RETURNING: () => "Returning",
+    CLOSED: () => "Closed",
+    ABORTED: () => "Aborted",
+    CANCELLED: () => "Cancelled",
+  };
+  const INSTRUCTION = {
+    TO_PICKUP: () => "Horn, then AGV drives to the attach point.",
+    AT_PICKUP: (t) => `Hitch empty trolley ${t}, then press START on the AGV.`,
+    TO_MACHINE: () => "AGV on its way with the trolley.",
+    AT_RELEASE: () => "Take the empty trolley off and move it clear, then press START.",
+    TURNING: () => "AGV is turning to come back.",
+    AT_ATTACH: () => "Hitch the full trolley, then press START.",
+    RETURNING: () => "AGV going home.",
+  };
+  // An unknown reason is shown raw, never hidden.
+  const REASON = {
+    NOT_AUTO: "AGV selector not in AUTO",
+    NOT_AT_HOME: "AGV not at home, or At home must be pressed again (after a restart, or after the AGV was moved by hand)",
+    LOCALIZATION_NOT_READY: "AGV has not confirmed its position by scan since At home",
+    TAPE_NOT_SEEN: "AGV line sensor does not see the tape",
+    TORQUE_TIMEOUT: "AGV drives did not get power during the warning: check the E-stop, then press Reset on the AGV",
+    FAULT: "AGV in fault: needs Reset",
+    TROLLEY_PRESENT: "Trolley still on the AGV: unhitch it",
+    TROLLEY_UNKNOWN: "AGV cannot tell if a trolley is on (rear lidar not reporting)",
+    REAR_FIELD_NOT_CLEAR: "Something in the rear field",
+    REAR_FIELD_UNKNOWN: "Rear field unknown (rear lidar not reporting)",
+    PREREQUISITE: "AGV prerequisite not met: see the AGV screen",
+    SITE_NOT_LIVE: "Trip engine not live on this AGV",
+    LOCAL_TRIP: "AGV has a local trip or call",
+    SETTLING: "AGV settling, a few seconds",
+    HOLDOFF: "Waiting after a cancelled departure, up to 15 s",
+    NO_TROLLEY: "START refused: no trolley detected",
+    TROLLEY_STILL_ON: "START refused: trolley still there, move it clear",
+    WARNING_CANCELLED: "START cancelled during the warning",
+    CONNECTION_NOT_ONLINE: "AGV is not online",
+    STATE_STALE: "no recent message from the AGV",
+    NOT_AUTOMATIC: "AGV is not in automatic mode",
+    ORDER_ACTIVE: "AGV has an order running",
+    CALL_ACTIVE: "another call is using the AGV",
+    CANCEL_PENDING: "a cancel is still being watched",
+    NOT_READY: "AGV not ready",
+    ROUTE: "AGV could not compile the route: see the AGV screen",
+  };
+  const reasonText = (reason) => REASON[reason] || reason;
+
+  function agvStatus(agv) {
+    const name = agv.serial.toUpperCase();
+    if (agv.link === "mqtt_off") return { text: "MQTT off", kind: "warn", call: "AGV not connected: MQTT off" };
+    if (agv.link === "broker_down") {
+      const why = agv.link_reason ? `: ${agv.link_reason}` : "";
+      return { text: `Broker not reachable${why}`, kind: "bad", call: "AGV link lost" };
+    }
+    if (agv.connection && agv.connection !== "ONLINE") {
+      return { text: `${name} not online: ${agv.connection}`, kind: "bad", call: "AGV link lost" };
+    }
+    if (agv.state_age_s === null) return { text: "Waiting for AGV state", kind: "warn", call: "not confirmed yet" };
+    if (!agv.connection) return { text: `${name} not online: no message`, kind: "bad", call: "AGV link lost" };
+    if (agv.link === "stale") {
+      return { text: `${name} link lost, ${agv.state_age_s} s`, kind: "bad", call: `AGV link lost, ${agv.state_age_s} s` };
+    }
+    if (agv.operating_mode === "STARTUP") return { text: `${name} starting`, kind: "warn", call: "AGV starting" };
+    if (!agv.confirmed) return { text: "Waiting for AGV state", kind: "warn", call: "not confirmed yet" };
+    if (agv.operating_mode !== "AUTOMATIC") return { text: `${name} not in AUTO`, kind: "warn", live: true };
+    return { text: `${name}: ONLINE, AUTOMATIC`, kind: "ok", live: true };
+  }
+
+  function tag(text, kind) { return element("span", `tag-${kind}`, text); }
+
+  function showStrip(data, online, total) {
+    const items = [element("span", "", "Station calls")];
+    for (const agv of data.agvs) {
+      const status = agvStatus(agv);
+      items.push(tag(status.text, status.kind));
+    }
+    items.push(tag(`Modules ${online}/${total}`, online < total ? "bad" : "ok"));
+    if (data.flags.mqtt) items.push(data.flags.send_orders ? tag("Orders on", "ok") : tag("Orders off", "warn"));
+    if (!data.flags.led_writes) items.push(tag("LED writes off", "warn"));
+    strip.replaceChildren(...items);
+  }
+
+  function post(path) {
+    return fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+      .then(async (reply) => {
+        if (reply.ok) { postNote.textContent = ""; return; }
+        const detail = await reply.json().catch(() => ({}));
+        postNote.textContent = reply.status === 503 ? "The station did not answer. Try again."
+          : (detail.error || `Refused (${reply.status})`);
+      })
+      .catch(() => { postNote.textContent = "The server did not answer."; });
+  }
+
+  function showBanners(items) {
+    bannersBox.replaceChildren(...items.map((item) => {
+      const row = element("div", "banner");
+      row.append(element("span", "", item.text));
+      const ack = element("button", "", "Acknowledge");
+      ack.onclick = () => post(`/api/banners/${item.id}/ack`);
+      row.append(ack);
+      return row;
+    }));
+  }
+
+  function errorLines(agv) {
+    const lines = [];
+    for (const error of agv.errors) {
+      const reasons = (error.refs.reason || []).map(reasonText).join(", ");
+      if (error.type === "START_REFUSED") lines.push(reasons || "START refused");
+      else if (error.type === "AGV_HOLD") lines.push(`AGV hold: ${(error.refs.holdCause || []).join(", ")}`);
+      else if (error.type === "AGV_FAULT") lines.push(`AGV fault: ${(error.refs.code || []).join(", ")}`);
+      else if (error.type === "TRIP_ABORTED") lines.push("AGV reports the trip aborted");
+    }
+    return lines;
+  }
+
+  function showCurrent(call, agv) {
+    currentBox.className = "panel";
+    currentBox.replaceChildren();
+    const status = agv ? agvStatus(agv) : { live: true };
+    if (!status.live) currentBox.classList.add("frozen");
+    currentBox.append(element("h3", "", "CURRENT CALL"));
+    if (!call) {
+      currentBox.append(element("div", "", "No call on the AGV"));
+    } else {
+      const machine = call.machine || "Unknown machine";
+      currentBox.append(element("div", "call-machine", machine));
+      const large = call.state === "TO_PICKUP" || call.state === "AT_PICKUP";
+      const typeText = call.type || "?";
+      const typeRow = element("div", `trolley-type ${large ? "" : "small"}`, typeText);
+      typeRow.title = "Trolley type";
+      currentBox.append(element("div", "", "Trolley type"), typeRow);
+      currentBox.append(element("div", "call-state", STATE_LABEL[call.state](machine)));
+      const instruction = call.type ? (INSTRUCTION[call.state] || (() => ""))(call.type)
+        : "Type unknown: ask the machine";
+      currentBox.append(element("div", "call-instruction", instruction));
+      if (!call.machine) currentBox.append(element("div", "detail", `Order ${call.order_id}`));
+      if (!status.live) currentBox.append(element("div", "detail tag-bad", status.call));
+    }
+    if (agv && agv.state_age_s !== null) {
+      const trolley = { none: "Trolley: none", present: "Trolley: present", unknown: "Trolley: unknown" }[agv.trolley];
+      currentBox.append(tag(trolley, agv.trolley === "unknown" ? "warn" : "ok"));
+      currentBox.append(element("div", "detail", agv.field_violation ? "Field: violated or unknown" : "Field: clear"));
+      if (agv.emergency_stop === "MANUAL") currentBox.append(element("div", "detail tag-bad", "hold: E-stop or torque lost"));
+      for (const line of errorLines(agv)) currentBox.append(element("div", "detail tag-bad", line));
+    }
+  }
+
+  function queueInstruction(call, stoppedAhead, data, agv) {
+    if (call.cancelling) return "cancelling...";
+    if (call.send_stop) return "not sending: see banner";
+    if (stoppedAhead) return `waiting behind ${stoppedAhead}`;
+    if (!data.flags.mqtt) return "AGV not connected: MQTT off";
+    if (!data.flags.send_orders) return "orders off";
+    if (agv && agv.not_free_reasons.length) return `AGV not free: ${agv.not_free_reasons.map(reasonText).join("; ")}`;
+    return "sending order";
+  }
+
+  function showQueue(data, agv) {
+    let stoppedAhead = null;
+    const rows = data.queue.map((call) => {
+      const row = element("div", "row");
+      const words = `#${call.seq} ${call.machine} type ${call.type || "unknown"}: `
+        + queueInstruction(call, stoppedAhead, data, agv)
+        + (call.note && !call.cancelling ? ` (${reasonText(call.note)})` : "");
+      row.append(element("span", "", words));
+      if (!call.cancelling) {
+        const cancel = element("button", "", "Cancel");
+        cancel.onclick = () => {
+          if (confirm(`Cancel call #${call.seq} from ${call.machine}?`)) post(`/api/calls/${call.seq}/cancel`);
+        };
+        row.append(cancel);
+      }
+      if (call.send_stop && !stoppedAhead) stoppedAhead = call.machine;
+      return row;
+    });
+    queueBox.replaceChildren(...(rows.length ? rows : [element("div", "", "Nothing waiting")]));
+  }
+
+  function machineWords(name, machine, writesOn) {
+    if (!machine.module_online) return `${name}: Buttons and LED unknown`;
+    let words = writesOn ? `${name}: ${machine.led_intent}` : `${name}: would ${machine.led_intent === "off" ? "be off" : machine.led_intent}`;
+    words += `, read ${machine.led_read ? "on" : "off"}`;
+    if (machine.led_state === "mismatch") words += `, LED_MISMATCH: wanted ${machine.led_desired ? "on" : "off"}`;
+    if (machine.led_state === "stopped") words += ", WRITER_STOPPED";
+    if (machine.ignored) words += `, ${machine.ignored} press ignored`;
+    if (machine.note) words += `. ${machine.note}`;
+    return words;
+  }
+
+  function showMachines(data) {
+    machinesBox.replaceChildren(...Object.entries(data.machines).map(([name, machine]) => {
+      const bad = machine.led_state === "mismatch" || machine.led_state === "stopped" || !machine.module_online;
+      return element("div", `row ${bad ? "tag-bad" : ""}`, machineWords(name, machine, data.flags.led_writes));
+    }));
+  }
+
+  function showRecent(items) {
+    const words = items.slice(0, 5).map((call) =>
+      `#${call.seq} ${call.machine || "unknown"} ${STATE_LABEL[call.state]().toLowerCase()}`);
+    recentBox.textContent = words.length ? `RECENT: ${words.join("  ")}` : "RECENT: none";
+  }
+
+  function showAlerts(items) {
+    alertsBox.replaceChildren(...items.map((text) => {
+      const row = element("div", "banner");
+      row.append(element("span", "", text));
+      return row;
+    }));
+  }
+
+  // Rows are rebuilt only on a change, so that a cancel button does not move under a finger.
+  function ifChanged(key, value, show) {
+    const text = JSON.stringify(value);
+    if (lastBuilt[key] !== text) {
+      lastBuilt[key] = text;
+      show();
+    }
+  }
+
+  function showDead(strong, words) {
+    for (const key of Object.keys(lastBuilt)) delete lastBuilt[key];
+    strip.replaceChildren(tag(strong, "bad"));
+    alertsBox.replaceChildren();
+    bannersBox.replaceChildren();
+    currentBox.className = "panel dead";
+    currentBox.replaceChildren(element("div", "tag-bad", words));
+    queueBox.replaceChildren();
+    machinesBox.replaceChildren(element("div", "tag-bad", "All unknown"));
+    recentBox.textContent = "";
+  }
+
+  function renderCalling(data, online, total) {
+    const present = data !== undefined;
+    calling.hidden = !present;
+    document.getElementById("io-summary").hidden = !present;
+    if (!present) return;
+    if (data.core === "dead") {
+      showDead("STATION NOT RUNNING", "Calls are not being handled. Restart the station");
+      return;
+    }
+    const agv = data.agvs[0];
+    showStrip(data, online, total);
+    ifChanged("alerts", data.alerts, () => showAlerts(data.alerts));
+    ifChanged("banners", data.banners, () => showBanners(data.banners));
+    ifChanged("current", [data.current, agv && agvStatus(agv), agv && agv.trolley, agv && agv.field_violation,
+      agv && agv.emergency_stop, agv && agv.errors], () => showCurrent(data.current, agv));
+    ifChanged("queue", [data.queue, data.flags, agv && agv.not_free_reasons], () => showQueue(data, agv));
+    ifChanged("machines", [data.machines, data.flags], () => showMachines(data));
+    ifChanged("recent", data.recent, () => showRecent(data.recent));
+  }
+
   async function poll() {
     try {
       const reply = await fetch("/api/state", { signal: AbortSignal.timeout(2000) });
       if (!reply.ok) throw new Error(reply.status);
-      const { modules } = await reply.json();
+      const { modules, calling: callingData } = await reply.json();
       for (const module of modules) {
         if (!views.has(module.ip)) views.set(module.ip, buildModule(module));
         showModule(views.get(module.ip), module.online, module.di, module.do, module.error);
@@ -158,11 +476,13 @@
       const online = modules.filter((module) => module.online).length;
       summary.textContent = `${online}/${modules.length}`;
       summary.classList.toggle("bad", online < modules.length);
+      renderCalling(callingData, online, modules.length);
     } catch {
       // The server is gone, so nothing on screen can be trusted as live.
       for (const view of views.values()) showModule(view, false, null, null, "no server");
       summary.textContent = "NO SERVER";
       summary.classList.add("bad");
+      if (!calling.hidden) showDead("NO SERVER", "The page cannot reach the station. Nothing here is live");
     }
     setTimeout(poll, POLL_MS);
   }

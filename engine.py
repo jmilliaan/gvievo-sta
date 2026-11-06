@@ -1,8 +1,10 @@
-"""Read-only IO poller for CK-TP5163 modules over Modbus TCP.
+"""IO poller for CK-TP5163 modules over Modbus TCP.
 
-Only FC01 (read outputs) and FC02 (read inputs) are implemented, so this code
-cannot change a module. Each module has its own thread, so one that is offline
-and timing out never delays the others.
+This file implements only FC01 (read outputs) and FC02 (read inputs), so by itself
+it cannot change a module. A caller may pass hooks that run on a poller's thread;
+station/dio_write.py is the one hook that writes, and only when configured to.
+Each module has its own thread, so one that is offline and timing out never delays
+the others.
 """
 import json
 import socket
@@ -78,46 +80,79 @@ class ModulePoller(threading.Thread):
     so a dead link can't be mistaken for signals that are off.
     """
 
-    def __init__(self, ip, poll_s, timeout_s):
+    def __init__(self, ip, poll_s, timeout_s, on_sample=None, on_offline=None, between_cycles=None):
         super().__init__(name=f"poll-{ip}", daemon=True)
         self.ip = ip
         self.poll_s = poll_s
         self.timeout_s = timeout_s
+        self.on_sample = on_sample
+        self.on_offline = on_offline
+        self.between_cycles = between_cycles
+        self._has_hooks = bool(on_sample or on_offline or between_cycles)
+        self._reported = set()
         self.state = {"online": False, "di": None, "do": None, "error": "connecting"}
+        self.stopping = False
+
+    def stop(self):
+        """Ends the thread at its next cycle. The app never needs this; tests and tools do."""
+        self.stopping = True
 
     def run(self):
-        while True:
+        while not self.stopping:
             try:
                 self._poll_until_failure()
             except (OSError, ValueError) as error:
                 if self.state["online"]:
                     print(f"{self.ip} offline: {error}\n", end="", flush=True)
                 self.state = {"online": False, "di": None, "do": None, "error": str(error)}
+                if self.on_offline:
+                    self._guarded(self.on_offline)
             time.sleep(RETRY_S)
+
+    def _guarded(self, callback, *args):
+        """A bug in a callback must not stop polling: run() only catches OSError and ValueError."""
+        try:
+            callback(*args)
+        except Exception as error:
+            if repr(error) not in self._reported:
+                self._reported.add(repr(error))
+                print(f"{self.ip} hook failed: {error!r}\n", end="", flush=True)
 
     def _poll_until_failure(self):
         address = (self.ip, MODBUS_PORT)
         with socket.create_connection(address, timeout=self.timeout_s) as sock:
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             transaction = 0
-            while True:
+            last_cycle = None
+            while not self.stopping:
                 transaction = (transaction + 1) & 0xFFFF
                 di = read_bits(sock, transaction, FC_READ_INPUTS, DI_COUNT)
                 transaction = (transaction + 1) & 0xFFFF
                 do = read_bits(sock, transaction, FC_READ_OUTPUTS, DO_COUNT)
                 if not self.state["online"]:
                     print(f"{self.ip} online\n", end="", flush=True)
-                self.state = {"online": True, "di": di, "do": do, "error": None}
+                state = {"online": True, "di": di, "do": do, "error": None}
+                if self._has_hooks:
+                    now = time.monotonic()
+                    if last_cycle is not None:
+                        state["cycle_s"] = now - last_cycle
+                    last_cycle = now
+                self.state = state
+                if self.on_sample:
+                    self._guarded(self.on_sample, di, do, time.monotonic())
+                if self.between_cycles:
+                    transaction = self.between_cycles(sock, transaction, do)
                 time.sleep(self.poll_s)
 
 
 class Engine:
     """Polls every configured module."""
 
-    def __init__(self, config):
+    def __init__(self, config, hooks=None):
+        """`hooks` maps an IP to the on_sample, on_offline and between_cycles of its poller."""
         self.modules = config["modules"]
         self.pollers = [
-            ModulePoller(module["ip"], config["poll_s"], config["timeout_s"])
+            ModulePoller(module["ip"], config["poll_s"], config["timeout_s"], **(hooks or {}).get(module["ip"], {}))
             for module in self.modules
         ]
 

@@ -1,0 +1,818 @@
+"""station-core: the one thread that owns calls and dispatch. Everything else talks to it through a queue."""
+import json
+import queue
+import re
+import threading
+import time
+import traceback
+from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
+
+from . import calls as c
+from . import contract, dispatch, leds, orders, persist
+from .applog import AppLog
+from .calls import CallList, CannotCancel, UnknownBanner, UnknownCall
+from .config import MACHINES
+from .mapping import LED_BY_STATE, map_state, refs
+from .presses import Ambiguous, Press, PressDetector, Samples, Stuck, StuckCleared, TooShort
+
+TICK_S = 0.05
+SAVE_RETRY_S = 10.0
+CYCLE_LOG_S = 60.0
+AMBIGUOUS_SHOWN_S = 10.0
+TOO_LATE_SHOWN_S = 30.0
+DROPPED_LOG_S = 3600.0
+COMMAND_WAIT_S = 2.0
+LED_OFF_WAIT_S = 2.0
+LED_CYCLES_SAVE_S = 60.0
+CORE_DEAD_S = 2.0
+
+_ADOPT_RE = re.compile(r"^(MRU[1-4])-\d{8}T\d{6}$")
+
+
+class AlreadyRunning(RuntimeError):
+    pass
+
+
+def acquire_lock(state_dir):
+    """Exclusive until this process ends, however it ends. Keep the returned file open."""
+    import msvcrt
+
+    folder = Path(state_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    handle = open(folder / "station.lock", "a+b")
+    handle.seek(0)
+    try:
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+    except OSError as error:
+        handle.close()
+        raise AlreadyRunning(f"another station is running on {folder}") from error
+    return handle
+
+
+class _ModuleHooks:
+    """Runs on a module's poller thread. Only logs and puts events on the core queue."""
+
+    def __init__(self, station, ip, buttons, led_channels, writer):
+        self.station = station
+        self.ip = ip
+        cc = station.cc
+        self.detector = PressDetector(buttons, cc.min_on_s, cc.release_s, cc.held_warn_s)
+        self.led_channels = led_channels
+        self.writer = writer
+        self.online = False
+        self.window_start = None
+        self.last_t = None
+        self.cycles = []
+        self.unmapped = set()
+
+    def on_sample(self, di, do, t):
+        if not self.online:
+            self.online = True
+            self.station.log.event("module_online", ip=self.ip)
+        for event in self.detector.sample(di, t):
+            self.station.put(event)
+        self._unmapped_outputs(do)
+        self._cycle_time(t)
+
+    def on_offline(self):
+        was_online, self.online = self.online, False
+        self.window_start = self.last_t = None
+        self.cycles = []
+        if self.writer:
+            self.writer.new_session()
+        for event in self.detector.offline():
+            self.station.put(event)
+        if was_online:
+            self.station.put(("module_offline", self.ip))
+
+    def _unmapped_outputs(self, do):
+        on_now = {channel for channel, on in enumerate(do) if on and channel not in self.led_channels}
+        if on_now != self.unmapped:
+            for channel in sorted(on_now - self.unmapped):
+                self.station.log.event("unmapped_do_on", ip=self.ip, channel=channel)
+            self.unmapped = on_now
+            self.station.put(("unmapped", self.ip, sorted(on_now)))
+
+    def _cycle_time(self, t):
+        if self.last_t is not None:
+            self.cycles.append(t - self.last_t)
+        self.last_t = t
+        if self.window_start is None:
+            self.window_start = t
+        elif t - self.window_start >= CYCLE_LOG_S and self.cycles:
+            self.station.log.event("cycle_time", ip=self.ip, last=self.cycles[-1],
+                                   min=min(self.cycles), max=max(self.cycles))
+            self.window_start = t
+            self.cycles = []
+
+
+class Station:
+    def __init__(self, config, cc, *, clock=time.monotonic, wall=None, link_factory=None, local_now=datetime.now):
+        self.config = config
+        self.cc = cc
+        self.clock = clock
+        self.wall = wall or (lambda: datetime.now().isoformat(timespec="seconds"))
+        self.local_now = local_now
+        self.engine = None
+        self.queue = queue.Queue()
+        self.thread = None
+        self.stopping = threading.Event()
+        cc.state_dir.mkdir(parents=True, exist_ok=True)
+        self.log = AppLog(cc.log_dir)
+        self.calls_path = cc.state_dir / "calls.json"
+        self.cycles_path = cc.state_dir / "led_cycles.json"
+        self.calls, problem = persist.load_json(self.calls_path, CallList.from_dict)
+        self.calls = self.calls or CallList()
+        self.save_ok = True
+        self.next_save_retry = None
+        self.outcomes = {}
+        self.stuck = {}
+        self.notes = {}
+        self.unmapped = {}
+        self.warnings = {}
+        self.agvs = {agv["serial"]: agv for agv in cc.agvs}
+        self.views = {serial: dispatch.AgvView(serial) for serial in self.agvs}
+        self.broker_reason = ""
+        self.last_send = {}
+        self.cancel_watch = {}
+        self.last_cancel_send = {}
+        self.refusal_seen = {}
+        self.dropped = {}
+        self.logged_mode = {}
+        self.logged_errors = {}
+        self.next_cycle_save = None
+        self.cycle_base = self._load_cycle_base()
+        self.writers = self._make_writers()
+        self._hooks = {
+            module["ip"]: _ModuleHooks(self, module["ip"], cc.buttons[module["ip"]], cc.leds[module["ip"]],
+                                       self.writers.get(module["ip"]))
+            for module in config["modules"]
+        }
+        self.link = None
+        if cc.mqtt_enabled:
+            self.link = (link_factory or self._real_link)(self.put)
+        self.snapshot = {}
+        self._set_led_intents()
+        if problem:
+            self.log.event("load_bad", path=str(self.calls_path), error=problem)
+            self._banner("load_bad", None, f"Saved call list could not be read: {problem}")
+            self.save()
+
+    def _make_writers(self):
+        if not self.cc.write_enabled:
+            return {}
+        from .dio_write import CoilWriter  # read-only runs never import this
+
+        return {
+            ip: CoilWriter(ip, allowed, self.cc.state_dir, self.cc.blink_on_s, self.cc.blink_off_s, self.clock, self.log)
+            for ip, allowed in self.cc.leds.items()
+        }
+
+    def _real_link(self, on_event):
+        from .link import MqttLink
+
+        settings = SimpleNamespace(host=self.cc.mqtt_host, port=self.cc.mqtt_port, username=self.cc.username,
+                                   password=self.cc.password, agvs=self.cc.agvs)
+        return MqttLink(settings, on_event)
+
+    # -- wiring --------------------------------------------------------------
+    def hooks(self):
+        hooks = {}
+        for ip, hook in self._hooks.items():
+            hooks[ip] = {"on_sample": hook.on_sample, "on_offline": hook.on_offline}
+            if hook.writer:
+                hooks[ip]["between_cycles"] = hook.writer
+        return hooks
+
+    def attach_engine(self, engine):
+        self.engine = engine
+
+    def put(self, event):
+        self.queue.put(event)
+
+    def command(self, kind, number, timeout=COMMAND_WAIT_S):
+        """From an HTTP thread. (status, body). Raises queue.Empty if the core does not answer in time."""
+        reply = queue.Queue()
+        self.queue.put(("command", kind, number, reply))
+        return reply.get(timeout=timeout)
+
+    def public_calling(self):
+        """The `calling` key of /api/state. Dead when the core has not ticked for 2 s."""
+        snapshot = self.snapshot
+        tick = snapshot.get("core_tick_t")
+        if tick is None or self.clock() - tick > CORE_DEAD_S:
+            return {"core": "dead"}
+        return {key: value for key, value in snapshot.items() if key != "core_tick_t"}
+
+    # -- life ----------------------------------------------------------------
+    def begin(self):
+        """Everything that happens before the first tick, with no thread needed."""
+        self.log.event("start", version=contract.VERSION, flags=self._flags(), config=self.cc.public_dict())
+        if self.link:
+            self.link.start()
+        self._tick(self.clock())
+
+    def start(self):
+        self.begin()
+        self.thread = threading.Thread(target=self._loop, name="station-core", daemon=True)
+        self.thread.start()
+
+    def stop(self, reason="stop", led_wait_s=LED_OFF_WAIT_S):
+        """Clean exit. Sets every LED off and gives the pollers time to write and read back."""
+        self.stopping.set()
+        if self.thread:
+            self.thread.join(timeout=2.0)
+        led_result = self._all_leds_off(led_wait_s)
+        if self.link:
+            self.link.stop()
+        self._save_cycles()
+        self.log.event("stop", leds=led_result, reason=reason)
+        self.close()
+
+    def close(self):
+        self.log.close()
+
+    def _all_leds_off(self, wait_s):
+        if not self.writers:
+            return "writes off"
+        for writer in self.writers.values():
+            writer.set_intents({channel: "off" for channel in writer.allowed})
+        deadline = time.monotonic() + wait_s
+        while time.monotonic() < deadline:
+            if self._leds_read_off():
+                return "off"
+            time.sleep(0.02)
+        return "not confirmed"
+
+    def _leds_read_off(self):
+        if not self.engine:
+            return False
+        for module, poller in zip(self.engine.modules, self.engine.pollers):
+            state = poller.state
+            if not state.get("online"):
+                return False
+            if any(state["do"][channel] for channel in self.cc.leds[module["ip"]]):
+                return False
+        return True
+
+    def _loop(self):
+        try:
+            while not self.stopping.is_set():
+                self._drain(TICK_S)
+                self._tick(self.clock())
+        except Exception as error:
+            self.log.event("core_died", exception=repr(error), traceback=traceback.format_exc())
+            print(f"station-core died: {error!r}", flush=True)
+
+    def step(self):
+        """One pass of the loop, for tests."""
+        self._drain(0)
+        self._tick(self.clock())
+
+    def _drain(self, timeout):
+        batch = []
+        try:
+            batch.append(self.queue.get(timeout=timeout) if timeout else self.queue.get_nowait())
+            while True:
+                batch.append(self.queue.get_nowait())
+        except queue.Empty:
+            pass
+        for press in c.order_batch([e for e in batch if isinstance(e, Press)]):
+            self._on_press(press)
+        for event in batch:
+            if not isinstance(event, Press):
+                self._on_event(event)
+
+    # -- button events -------------------------------------------------------
+    def _on_press(self, press):
+        self.log.event("press", machine=press.machine, type=press.type, on_time=press.on_time)
+        call, open_call = self.calls.add_press(press.machine, press.type, self.wall())
+        self.outcomes[(press.machine, press.rise)] = "call" if call else "ignored"
+        self.save()
+        if call:
+            self.log.event("call_new", seq=call.seq, machine=call.machine, type=call.type, to=call.state)
+        else:
+            self.log.event("press_ignored", machine=press.machine, type=press.type, open_seq=open_call.seq)
+
+    def _on_event(self, event):
+        if isinstance(event, Samples):
+            outcome = event.outcome
+            if outcome == "press":
+                outcome = self.outcomes.pop((event.machine, event.rise), "press")
+            self.log.event("press_samples", machine=event.machine, channel=event.channel,
+                           on_samples=event.on_samples, on_time=event.on_time, outcome=outcome)
+        elif isinstance(event, TooShort):
+            self.log.event("press_too_short", machine=event.machine, type=event.type, channel=event.channel)
+        elif isinstance(event, Ambiguous):
+            self.log.event("press_ambiguous", machine=event.machine, channels=list(event.channels))
+            self.notes[event.machine] = (self.clock() + AMBIGUOUS_SHOWN_S,
+                                         f"{event.machine}: two buttons pressed, press one")
+        elif isinstance(event, Stuck):
+            self.log.event("button_stuck", machine=event.machine, type=event.type, channel=event.channel,
+                           seconds=event.seconds)
+            self.stuck[event.machine] = event.type
+        elif isinstance(event, StuckCleared):
+            if self.stuck.get(event.machine) == event.type:
+                del self.stuck[event.machine]
+        elif isinstance(event, tuple):
+            self._on_tuple(event)
+
+    def _on_tuple(self, event):
+        kind = event[0]
+        if kind == "module_offline":
+            self.log.event("module_offline", ip=event[1])
+        elif kind == "unmapped":
+            self.unmapped[event[1]] = event[2]
+        elif kind == "mqtt_connected":
+            self.broker_reason = ""
+            for view in self.views.values():
+                view.connection = None
+            self.log.event("mqtt_connected")
+        elif kind == "mqtt_disconnected":
+            if self.broker_reason != event[1]:
+                self.log.event("mqtt_disconnected", reason=event[1])
+            self.broker_reason = event[1]
+            for view in self.views.values():
+                view.connection = None
+        elif kind == "mqtt_message":
+            self._on_message(event[1], event[2], event[4])
+        elif kind == "command":
+            event[3].put(self._on_command(event[1], event[2]))
+
+    # -- commands from the screen --------------------------------------------
+    def _on_command(self, kind, number):
+        if kind == "cancel":
+            return self._cancel_command(number)
+        if kind == "ack":
+            return self._ack_command(number)
+        return 404, {"ok": False, "error": "unknown command"}
+
+    def _cancel_command(self, seq):
+        try:
+            call = self.calls.get(seq)
+            result = self.calls.request_cancel(seq)
+        except UnknownCall:
+            return 404, {"ok": False, "error": f"no open call {seq}"}
+        except CannotCancel as error:
+            return 409, {"ok": False, "error": str(error)}
+        self.log.event("cancel_requested", seq=seq, order_id=call.order_id, result=result)
+        if result == "cancelling":
+            self.cancel_watch[seq] = self.clock()
+        else:
+            self.log.event("call_cancelled", seq=seq, machine=call.machine, type=call.type, order_id=call.order_id,
+                           to=c.CANCELLED)
+        self.save()
+        return 200, {"ok": True, "result": result}
+
+    def _ack_command(self, banner_id):
+        try:
+            banner = self.calls.ack_banner(banner_id)
+        except UnknownBanner:
+            return 404, {"ok": False, "error": f"no banner {banner_id}"}
+        self.log.event("banner_acked", id=banner_id, kind=banner["kind"], seq=banner["seq"])
+        if banner["kind"] == "send_stopped":
+            self.log.event("send_resumed", seq=banner["seq"])
+        self.save()
+        return 200, {"ok": True}
+
+    def _banner(self, kind, seq, text):
+        banner = self.calls.add_banner(kind, seq, text, self.wall())
+        self.log.event("banner_raised", id=banner["id"], kind=kind, seq=seq)
+        return banner
+
+    # -- MQTT messages -------------------------------------------------------
+    def _dropped(self, topic, why):
+        kind = (topic, why)
+        now = self.clock()
+        if kind not in self.dropped or now - self.dropped[kind] >= DROPPED_LOG_S:
+            self.dropped[kind] = now
+            self.log.event("message_dropped", topic=topic, why=why)
+
+    def _on_message(self, topic, payload, t):
+        parts = topic.split("/")
+        if len(parts) != 5 or parts[3] not in self.agvs or self.agvs[parts[3]]["manufacturer"] != parts[2]:
+            self._dropped(topic, "not a configured AGV")
+            return
+        serial, name = parts[3], parts[4]
+        agv = self.agvs[serial]
+        try:
+            doc = json.loads(payload)
+        except (ValueError, UnicodeDecodeError):
+            self._dropped(topic, "not valid JSON")
+            return
+        if name == "connection":
+            problem = dispatch.connection_problem(doc, agv["manufacturer"], serial)
+            if problem:
+                self._dropped(topic, problem)
+                return
+            view = self.views[serial]
+            if view.connection != doc["connectionState"]:
+                self.log.event("agv_link", serial=serial, **{"from": view.connection, "to": doc["connectionState"]})
+            view.connection = doc["connectionState"]
+        elif name == "state":
+            problem = dispatch.state_problem(doc, agv["manufacturer"], serial)
+            if problem:
+                self._dropped(topic, problem)
+                return
+            self._on_state(self.views[serial], doc, t)
+        else:
+            self._dropped(topic, "unexpected topic")
+
+    def _on_state(self, view, doc, t):
+        view.last_state = doc
+        view.last_state_t = t
+        view.last_header_id = doc["headerId"]
+        self.log.state(doc, t)
+        self._log_agv_changes(view, doc)
+        if doc["operatingMode"] == "STARTUP":
+            return
+        view.confirmed = True
+        for call in [x for x in self.calls.open_calls() if x.agv == view.serial and x.order_id]:
+            if doc["orderId"] == call.order_id and not call.shown:
+                self._mark_shown(call)
+            if call.cancelling:
+                self._cancel_step(call, view, doc, t)
+            else:
+                self._apply_row(call, map_state(call.order_id, call.shown, doc), doc)
+                self._read_refusal(call, doc)
+        self._maybe_adopt(view, doc)
+        self._drop_ended_warnings()
+
+    def _log_agv_changes(self, view, doc):
+        serial = view.serial
+        if self.logged_mode.get(serial) != doc["operatingMode"]:
+            self.logged_mode[serial] = doc["operatingMode"]
+            self.log.event("agv_mode", serial=serial, value=doc["operatingMode"])
+        errors = [e.get("errorType") for e in doc["errors"]]
+        if self.logged_errors.get(serial) != errors:
+            self.logged_errors[serial] = errors
+            self.log.event("agv_errors", serial=serial, value=errors)
+
+    def _mark_shown(self, call):
+        """Saved before any other effect: contract 6.1 depends on it across a restart."""
+        call.shown = True
+        self.save()
+        sent = self.last_send.get(call.order_id)
+        self.log.event("order_accepted", order_id=call.order_id, send_count=sent["count"] if sent else 0,
+                       seconds=self.clock() - sent["first"] if sent else None)
+
+    def _apply_row(self, call, row, doc):
+        before = call.state
+        if row.number == 1:
+            return
+        if row.call_state == c.ABORTED or (row.number == 4 and call.adopted):
+            self._abort(call, doc, row.number)
+        elif row.number == 4:
+            reason = self._departure_reason(call, doc)
+            order_id = call.order_id
+            self.calls.requeue(call, reason, self.wall())
+            self.save()
+            self.log.event("call_requeued", seq=call.seq, machine=call.machine, type=call.type, order_id=order_id,
+                           row=4, requeues=call.requeues)
+            if call.send_stop:
+                self.log.event("send_stopped", seq=call.seq, machine=call.machine, order_id=order_id,
+                               why=call.send_stop, requeues=call.requeues)
+        elif row.call_state == c.CLOSED:
+            self.calls.finish(call, c.CLOSED)
+            self.save()
+            self.log.event("call_closed", seq=call.seq, machine=call.machine, type=call.type,
+                           order_id=call.order_id, **{"from": before}, to=c.CLOSED, row=row.number)
+        elif call.state != row.call_state:
+            call.state = row.call_state
+            self.save()
+            self.log.event("call_state", seq=call.seq, machine=call.machine, type=call.type,
+                           order_id=call.order_id, **{"from": before}, to=call.state, row=row.number)
+
+    def _departure_reason(self, call, doc):
+        for error in doc["errors"]:
+            if error.get("errorType") == "DEPARTURE_CANCELLED" and call.order_id in refs(error, "orderId"):
+                reason = refs(error, "reason")
+                return reason[0] if reason else "DEPARTURE_CANCELLED"
+        return "DEPARTURE_CANCELLED"
+
+    def _abort(self, call, doc, row_number):
+        before = call.state
+        self.calls.finish(call, c.ABORTED)
+        name = call.machine or f"Unknown machine (order {call.order_id})"
+        self._banner("aborted", call.seq,
+                     f"{name} trip aborted at {doc['lastNodeId'] or 'unknown'}. Recover the AGV by hand. "
+                     "It may be holding a trolley. The machine must press again.")
+        self.save()
+        self.log.event("call_aborted", seq=call.seq, machine=call.machine, type=call.type, order_id=call.order_id,
+                       **{"from": before}, to=c.ABORTED, row=row_number)
+
+    def _read_refusal(self, call, doc):
+        if call.state != c.QUEUED or call.shown or not call.order_id:
+            return
+        refusal = dispatch.find_refusal(doc, call.order_id)
+        if refusal is None:
+            return
+        kind, reason, retryable = refusal
+        if self.refusal_seen.get(call.order_id) != (kind, reason):
+            self.refusal_seen[call.order_id] = (kind, reason)
+            self.log.event("order_refused", order_id=call.order_id, error_type=kind, reason=reason)
+        text = f"{kind} {reason}".strip()
+        if call.note != text:
+            call.note = text
+            self.save()
+        if retryable or call.send_stop:
+            return
+        banner = self.calls.stop_sending(
+            call, text, f"{call.machine} refused by the AGV: {text}. Cancel the call, or fix it and acknowledge to retry.",
+            self.wall())
+        self.log.event("banner_raised", id=banner["id"], kind=banner["kind"], seq=call.seq)
+        self.log.event("send_stopped", seq=call.seq, machine=call.machine, order_id=call.order_id, why=text,
+                       requeues=call.requeues)
+        self.save()
+
+    def _cancel_step(self, call, view, doc, now):
+        """Contract section 9. The cancel result is read first, so 'Cancelled' does not look like an abort."""
+        watch_from = self.cancel_watch.setdefault(call.seq, now)
+        result = dispatch.cancel_result(doc, call.order_id)
+        if result in ("finished", "no_order"):
+            self._cancelled(call, result)
+        elif result == "refused":
+            call.cancelling = False
+            self.cancel_watch.pop(call.seq, None)
+            self.save()
+            self.log.event("cancel_result", seq=call.seq, order_id=call.order_id, result="too late")
+            self.notes[call.machine] = (self.clock() + TOO_LATE_SHOWN_S, f"{call.machine}: too late to cancel")
+            self._apply_row(call, map_state(call.order_id, call.shown, doc), doc)
+        elif doc["orderId"] == call.order_id:
+            if doc["nodeStates"]:
+                self._send_cancel(call, view)
+            else:
+                row = map_state(call.order_id, call.shown, doc)
+                if row.number == 4:
+                    self._cancelled(call, "departure cancelled")
+                else:
+                    self._apply_row(call, row, doc)
+        elif now - watch_from > contract.CANCEL_WATCH_S:
+            self._cancelled(call, "never accepted")
+
+    def _cancelled(self, call, result):
+        self.calls.finish(call, c.CANCELLED)
+        self.cancel_watch.pop(call.seq, None)
+        self.save()
+        self.log.event("cancel_result", seq=call.seq, order_id=call.order_id, result=result)
+        self.log.event("call_cancelled", seq=call.seq, machine=call.machine, type=call.type,
+                       order_id=call.order_id, to=c.CANCELLED)
+
+    def _send_cancel(self, call, view):
+        """No other path publishes cancelOrder. Only for a cancelling call whose order has been shown."""
+        if not self.cc.send_orders or not self.link or not self.link.connected():
+            return
+        now = self.clock()
+        last = self.last_cancel_send.get(call.order_id)
+        if last is not None and now - last < contract.RESEND_S:
+            return
+        message = orders.build_cancel(call.order_id, self.agvs[view.serial], 0, datetime.now(timezone.utc))
+        if self.link.publish(view.serial, "instantActions", message):
+            self.last_cancel_send[call.order_id] = now
+
+    def _maybe_adopt(self, view, doc):
+        """An active order nobody here knows. Nothing is ever sent because of this."""
+        order_id = doc["orderId"]
+        if not order_id or not doc["nodeStates"]:
+            return
+        if any(call.order_id == order_id for call in self.calls.open_calls()):
+            return
+        match = _ADOPT_RE.match(order_id)
+        machine = match.group(1) if match else None
+        other = self.calls.open_for(machine) if machine else None
+        row = map_state(order_id, True, doc)
+        state = row.call_state if row.call_state in c.OPEN_STATES else c.TO_PICKUP
+        call = self.calls.adopt(machine, order_id, state, view.serial, self.wall())
+        self.save()
+        self.log.event("call_new", seq=call.seq, machine=machine, type=None, order_id=order_id, to=state, adopted=True)
+        if other:
+            self.warnings[call.seq] = (f"{machine}: adopted order {order_id} beside open call #{other.seq}. "
+                                       "A person must look.")
+
+    def _drop_ended_warnings(self):
+        for seq in [s for s in self.warnings if s not in {x.seq for x in self.calls.open_calls()}]:
+            del self.warnings[seq]
+
+    # -- tick ----------------------------------------------------------------
+    def _tick(self, now):
+        if not self.save_ok and self.next_save_retry is not None and now >= self.next_save_retry:
+            self.save()
+        self._dispatch(now)
+        self._set_led_intents()
+        if self.writers:
+            self._periodic_cycle_save(now)
+        self.snapshot = self._build_snapshot(now)
+
+    def _dispatch(self, now):
+        if not self.cc.send_orders or not self.link or not self.link.connected():
+            return
+        open_calls = self.calls.open_calls()
+        for serial, agv in self.agvs.items():
+            view = self.views[serial]
+            head = self.calls.head(serial)
+            if head is None or head.send_stop or head.adopted:
+                continue
+            if dispatch.choose_agv(head, self.cc.agvs) is not agv or dispatch.agv_free(view, open_calls, now):
+                continue
+            if head.order_id is None:
+                head.agv = serial
+                head.order_id = orders.new_order_id(head.machine, self.local_now(), self.calls.recent_order_ids)
+                self.calls.remember_order_id(head.order_id)
+                self.save()
+            sent = self.last_send.get(head.order_id)
+            if sent is not None and now - sent["t"] < contract.RESEND_S:
+                continue
+            message = orders.build_order(head.machine, head.order_id, agv, 0, view.last_header_id,
+                                         datetime.now(timezone.utc))
+            if not self.link.publish(serial, "order", message):
+                continue
+            if sent is None:
+                self.last_send[head.order_id] = {"t": now, "first": now, "count": 1}
+                self.log.event("order_first_send", order_id=head.order_id, agv=serial,
+                               seenStateHeaderId=view.last_header_id)
+            else:
+                sent["t"] = now
+                sent["count"] += 1
+
+    def save(self):
+        """On station-core only. A failed save never stops a press being registered."""
+        try:
+            persist.save_json(self.calls_path, self.calls.to_dict())
+        except OSError as error:
+            self.log.event("save_failed", path=str(self.calls_path), error=str(error))
+            self.save_ok = False
+            self.next_save_retry = self.clock() + SAVE_RETRY_S
+        else:
+            self.save_ok = True
+            self.next_save_retry = None
+
+    # -- LEDs ----------------------------------------------------------------
+    def _led_intent(self, machine):
+        return leds.intent_for(machine, self.calls.open_calls())
+
+    def _set_led_intents(self):
+        for ip, writer in self.writers.items():
+            writer.set_intents({channel: self._led_intent(machine) for channel, machine in self.cc.leds[ip].items()})
+
+    def _periodic_cycle_save(self, now):
+        if self.next_cycle_save is None:
+            self.next_cycle_save = now + LED_CYCLES_SAVE_S
+        elif now >= self.next_cycle_save:
+            self.next_cycle_save = now + LED_CYCLES_SAVE_S
+            self._save_cycles()
+
+    def _cycle_counts(self):
+        counts = {}
+        for ip, writer in self.writers.items():
+            for channel, machine in self.cc.leds[ip].items():
+                counts[machine] = self.cycle_base.get(machine, 0) + writer.cycles[channel]
+        return counts
+
+    def _load_cycle_base(self):
+        """Totals from earlier runs. Losing a few counts does not matter, so a bad file counts as empty."""
+        try:
+            doc = json.loads(self.cycles_path.read_text(encoding="utf-8"))
+            return {machine: int(count) for machine, count in doc.items()}
+        except (OSError, ValueError, AttributeError, TypeError):
+            return {}
+
+    def _save_cycles(self):
+        if not self.writers:
+            return
+        try:
+            persist.save_json(self.cycles_path, self._cycle_counts())
+        except OSError as error:
+            self.log.event("save_failed", path=str(self.cycles_path), error=str(error))
+
+    # -- snapshot ------------------------------------------------------------
+    def _flags(self):
+        return {"mqtt": self.cc.mqtt_enabled, "send_orders": self.cc.send_orders, "led_writes": self.cc.write_enabled}
+
+    def _call_row(self, call):
+        return {
+            "seq": call.seq, "machine": call.machine, "type": call.type, "state": call.state, "agv": call.agv,
+            "order_id": call.order_id, "cancelling": call.cancelling, "adopted": call.adopted,
+            "send_stop": call.send_stop, "requeues": call.requeues, "note": call.note,
+            "pressed_at": call.pressed_at, "ignored": call.ignored, "led": LED_BY_STATE.get(call.state, "off"),
+        }
+
+    def _machine_rows(self, now):
+        modules = {}
+        if self.engine:
+            for module, poller in zip(self.engine.modules, self.engine.pollers):
+                modules[module["ip"]] = poller.state
+        rows = {}
+        for ip, led_map in self.cc.leds.items():
+            writer = self.writers.get(ip)
+            for channel, machine in led_map.items():
+                state = modules.get(ip)
+                online = bool(state and state.get("online"))
+                note = self.notes.get(machine)
+                note_text = note[1] if note and now < note[0] else ""
+                if not note_text and machine in self.stuck:
+                    note_text = (f"{machine}: button {self.stuck[machine]} still on, "
+                                 "other buttons do nothing until it is released")
+                call = self.calls.open_for(machine)
+                intent = self._led_intent(machine)
+                if not online:
+                    led_state = "unknown"
+                elif writer is None:
+                    led_state = "writes_off"
+                else:
+                    led_state = writer.channel_status(channel)
+                rows[machine] = {
+                    "led_intent": intent,
+                    "led_desired": leds.desired(intent, now, self.cc.blink_on_s, self.cc.blink_off_s),
+                    "led_read": state["do"][channel] if online else None,
+                    "led_state": led_state,
+                    "led_cycles": self.cycle_base.get(machine, 0) + writer.cycles[channel] if writer else 0,
+                    "module_online": online,
+                    "stuck": self.stuck.get(machine),
+                    "ignored": call.ignored if call else 0,
+                    "note": note_text,
+                }
+        return {machine: rows[machine] for machine in MACHINES}
+
+    def _agv_row(self, serial, now):
+        view = self.views[serial]
+        state = view.last_state
+        link = self._link_name(view, now)
+        row = {
+            "serial": serial,
+            "link": link,
+            "link_reason": self.broker_reason,
+            "connection": view.connection,
+            "confirmed": view.confirmed,
+            "state_age_s": round(now - view.last_state_t, 1) if view.last_state_t is not None else None,
+            "operating_mode": None, "free": False,
+            "not_free_reasons": dispatch.agv_free(view, self.calls.open_calls(), now),
+            "order_id": "", "last_node_id": "", "driving": False, "trolley": "unknown",
+            "field_violation": None, "emergency_stop": None, "errors": [],
+        }
+        row["free"] = not row["not_free_reasons"]
+        if state is not None:
+            safety = state["safetyState"] if isinstance(state["safetyState"], dict) else {}
+            row.update(
+                operating_mode=state["operatingMode"], order_id=state["orderId"], last_node_id=state["lastNodeId"],
+                driving=bool(state["driving"]),
+                trolley="unknown" if "loads" not in state else ("present" if state["loads"] else "none"),
+                field_violation=safety.get("fieldViolation"), emergency_stop=safety.get("activeEmergencyStop"),
+                errors=[self._error_row(error) for error in state["errors"]],
+            )
+        return row
+
+    @staticmethod
+    def _error_row(error):
+        references = {}
+        for reference in error.get("errorReferences") or []:
+            references.setdefault(reference.get("referenceKey"), []).append(reference.get("referenceValue"))
+        return {"type": error.get("errorType"), "level": error.get("errorLevel"), "refs": references,
+                "text": error.get("errorDescription", "")}
+
+    def _link_name(self, view, now):
+        if not self.link:
+            return "mqtt_off"
+        if not self.link.connected():
+            return "broker_down"
+        if view.last_state_t is None or view.connection is None:
+            return "no_state"
+        return "fresh" if now - view.last_state_t <= contract.FRESH_S else "stale"
+
+    def _alerts(self):
+        alerts = []
+        if not self.save_ok:
+            alerts.append("call list not saved")
+        for ip, channels in self.unmapped.items():
+            if channels:
+                names = ", ".join(f"DO{channel:X}" for channel in channels)
+                alerts.append(f"{ip}: unmapped output on: {names}")
+        alerts.extend(self.warnings.values())
+        for ip, writer in self.writers.items():
+            for channel, machine in self.cc.leds[ip].items():
+                status = writer.channel_status(channel)
+                if status == "mismatch":
+                    alerts.append(f"LED_MISMATCH: {machine}: output does not match what was written")
+                elif status == "stopped":
+                    alerts.append(f"WRITER_STOPPED: {ip}: LED writes stopped until restart, buttons still work")
+        if self.cc.cycle_warn:
+            for machine, count in self._cycle_counts().items():
+                if count >= self.cc.cycle_warn:
+                    alerts.append(f"{machine}: LED relay at {count} switch cycles, check it")
+        return list(dict.fromkeys(alerts))
+
+    def _build_snapshot(self, now):
+        open_calls = self.calls.open_calls()
+        return {
+            "enabled": True,
+            "core_tick_t": now,
+            "flags": self._flags(),
+            "agvs": [self._agv_row(serial, now) for serial in self.agvs],
+            "current": next((self._call_row(x) for x in open_calls if x.state != c.QUEUED), None),
+            "queue": [self._call_row(x) for x in sorted(open_calls, key=lambda x: x.seq) if x.state == c.QUEUED],
+            "recent": [self._call_row(x) for x in reversed(self.calls.recent)],
+            "machines": self._machine_rows(now),
+            "banners": [dict(b) for b in self.calls.banners],
+            "alerts": self._alerts(),
+        }

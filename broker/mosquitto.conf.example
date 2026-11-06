@@ -1,0 +1,15 @@
+# Copy to C:\Program Files\mosquitto\mosquitto.conf. No secrets here. See CODING-PLAN.md section 11.
+# This must stay the only listener: no loopback, and no default on all addresses.
+listener 1883 192.168.2.5
+protocol mqtt
+allow_anonymous false
+password_file C:\ProgramData\gvi-station\mosquitto\passwd
+acl_file C:\ProgramData\gvi-station\mosquitto\acl
+persistence false
+log_dest file C:\ProgramData\gvi-station\mosquitto\mosquitto.log
+log_type error
+log_type warning
+log_type notice
+log_type information
+connection_messages true
+log_timestamp_format %Y-%m-%dT%H:%M:%S

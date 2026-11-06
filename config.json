@@ -20,5 +20,27 @@
       },
       "do": { "0": "MRU3.LED", "6": "MRU4.LED" }
     }
-  ]
+  ],
+  "calling": {
+    "enabled": false,
+    "state_dir": "state",
+    "log_dir": "logs",
+    "press": { "min_on_s": 0.08, "release_s": 0.08, "held_warn_s": 10 },
+    "mqtt": {
+      "enabled": false,
+      "host": "192.168.2.5",
+      "port": 1883,
+      "credentials_file": "C:/ProgramData/gvi-station/station-mqtt.json"
+    },
+    "dispatch": { "send_orders": false },
+    "agvs": [
+      { "serial": "agv1", "manufacturer": "gvi", "home_node": "HOME-N", "attach_node": "ATT" }
+    ],
+    "leds": {
+      "write_enabled": false,
+      "blink_on_s": 1.0,
+      "blink_off_s": 1.0,
+      "cycle_warn": 0
+    }
+  }
 }

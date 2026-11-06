@@ -1,0 +1,124 @@
+"""The AGV view, message checks, the AGV-free check and refusal reading. Pure: `now` is always passed in.
+
+The station never judges a motion precondition. There are deliberately no checks here beyond the contract's
+list: it reads no `loads`, `safetyState` or `powerSupply` to decide.
+"""
+from dataclasses import dataclass
+
+from . import contract
+from .calls import QUEUED
+from .mapping import refs
+
+REQUIRED_STATE = (
+    "headerId", "timestamp", "version", "manufacturer", "serialNumber", "orderId", "orderUpdateId", "lastNodeId",
+    "lastNodeSequenceId", "nodeStates", "edgeStates", "driving", "actionStates", "instantActionStates",
+    "powerSupply", "operatingMode", "errors", "safetyState",
+)
+REQUIRED_CONNECTION = ("headerId", "timestamp", "version", "manufacturer", "serialNumber", "connectionState")
+_LISTS = ("nodeStates", "edgeStates", "actionStates", "instantActionStates", "errors")
+
+
+@dataclass
+class AgvView:
+    serial: str
+    connection: str | None = None
+    last_state: dict | None = None
+    last_state_t: float | None = None
+    last_header_id: int | None = None
+    confirmed: bool = False
+
+
+def _header_problem(doc, required, manufacturer, serial):
+    if not isinstance(doc, dict):
+        return "not a JSON object"
+    for key in required:
+        if key not in doc:
+            return f"missing {key}"
+    if doc["manufacturer"] != manufacturer or doc["serialNumber"] != serial:
+        return "manufacturer or serial does not match the topic"
+    if not isinstance(doc["version"], str) or not doc["version"].startswith("3."):
+        return "version is not 3.x"
+    if not isinstance(doc["headerId"], int) or isinstance(doc["headerId"], bool):
+        return "headerId is not a number"
+    return None
+
+
+def state_problem(doc, manufacturer, serial):
+    """Why a state message must be dropped, or None. A dropped message does not refresh freshness."""
+    problem = _header_problem(doc, REQUIRED_STATE, manufacturer, serial)
+    if problem:
+        return problem
+    for key in _LISTS:
+        if not isinstance(doc[key], list) or any(not isinstance(item, dict) for item in doc[key]):
+            return f"{key} is not a list of objects"
+    for error in doc["errors"]:
+        references = error.get("errorReferences", [])
+        if not isinstance(references, list) or any(not isinstance(item, dict) for item in references):
+            return "errorReferences is not a list of objects"
+    if not isinstance(doc["orderId"], str) or not isinstance(doc["operatingMode"], str):
+        return "orderId or operatingMode is not text"
+    if not isinstance(doc["lastNodeSequenceId"], int):
+        return "lastNodeSequenceId is not a number"
+    return None
+
+
+def connection_problem(doc, manufacturer, serial):
+    return _header_problem(doc, REQUIRED_CONNECTION, manufacturer, serial)
+
+
+def agv_free(view, calls, now):
+    """Every reason this AGV is not free, word for word for the screen. Empty means free."""
+    reasons = []
+    if view.connection != "ONLINE":
+        reasons.append("CONNECTION_NOT_ONLINE")
+    if view.last_state is None or view.last_state_t is None or now - view.last_state_t > contract.FRESH_S:
+        reasons.append("STATE_STALE")
+    state = view.last_state
+    if state is not None:
+        if state["operatingMode"] != "AUTOMATIC":
+            reasons.append("NOT_AUTOMATIC")
+        if state["nodeStates"] or state["edgeStates"]:
+            reasons.append("ORDER_ACTIVE")
+        for error in state["errors"]:
+            if error.get("errorType") == "NOT_READY":
+                reasons.append("NOT_READY")
+                reasons.extend(refs(error, "reason"))
+    mine = [call for call in calls if call.agv == view.serial]
+    if any(call.state != QUEUED for call in mine):
+        reasons.append("CALL_ACTIVE")
+    if any(call.cancelling and call.order_id for call in mine):
+        reasons.append("CANCEL_PENDING")
+    return reasons
+
+
+def choose_agv(call, agvs):
+    """The first configured AGV. One line today, so that a second AGV has a place to grow."""
+    return agvs[0]
+
+
+def find_refusal(state, order_id):
+    """(errorType, reason, retryable) for a refusal of exactly this order id, or None."""
+    for error in state["errors"]:
+        kind = error.get("errorType")
+        retryable = kind in contract.RETRYABLE_REFUSALS
+        if (retryable or kind in contract.STOPPING_REFUSALS) and order_id in refs(error, "orderId"):
+            reason = refs(error, "reason")
+            return kind, reason[0] if reason else "", retryable
+    return None
+
+
+def cancel_result(state, order_id):
+    """The final result of cancel-<orderId> in one state: 'finished', 'refused', 'no_order', or None."""
+    action_id = f"cancel-{order_id}"
+    for action in state["instantActionStates"]:
+        if action.get("actionId") != action_id:
+            continue
+        status = action.get("actionStatus")
+        if status == "FINISHED":
+            return "finished"
+        if status == "FAILED":
+            for error in state["errors"]:
+                if error.get("errorType") == "NO_ORDER_TO_CANCEL" and action_id in refs(error, "actionId"):
+                    return "no_order"
+            return "refused"
+    return None

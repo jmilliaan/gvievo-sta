@@ -1,0 +1,15 @@
+# Copy to C:\ProgramData\gvi-station\mosquitto\acl. Nothing outside these lines is allowed.
+user station
+topic write vda5050/v3/gvi/+/order
+topic write vda5050/v3/gvi/+/instantActions
+topic read vda5050/v3/gvi/+/state
+topic read vda5050/v3/gvi/+/connection
+
+user agv1
+topic write vda5050/v3/gvi/agv1/state
+topic write vda5050/v3/gvi/agv1/connection
+topic read vda5050/v3/gvi/agv1/order
+topic read vda5050/v3/gvi/agv1/instantActions
+
+user watch
+topic read vda5050/v3/gvi/#

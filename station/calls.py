@@ -1,0 +1,231 @@
+"""The call list and first come, first served queue. Pure: no clock, no threads, no I/O.
+
+Only station-core changes a call, so there are no locks. There is deliberately no check for a
+"valid next state": QoS 0 can lose messages, so any state may jump to any other.
+"""
+import re
+from dataclasses import asdict, dataclass
+
+from . import contract
+
+QUEUED, TO_PICKUP, AT_PICKUP, TO_MACHINE = "QUEUED", "TO_PICKUP", "AT_PICKUP", "TO_MACHINE"
+AT_RELEASE, TURNING, AT_ATTACH, RETURNING = "AT_RELEASE", "TURNING", "AT_ATTACH", "RETURNING"
+CLOSED, ABORTED, CANCELLED = "CLOSED", "ABORTED", "CANCELLED"
+
+OPEN_STATES = (QUEUED, TO_PICKUP, AT_PICKUP, TO_MACHINE, AT_RELEASE, TURNING, AT_ATTACH, RETURNING)
+TERMINAL_STATES = (CLOSED, ABORTED, CANCELLED)
+
+SCHEMA = 1
+RECENT_KEPT = 20
+ORDER_IDS_KEPT = 50
+
+_MACHINE_RE = re.compile(r"^MRU[1-4]$")
+
+
+class UnknownCall(LookupError):
+    pass
+
+
+class UnknownBanner(LookupError):
+    pass
+
+
+class CannotCancel(ValueError):
+    pass
+
+
+@dataclass
+class Call:
+    seq: int
+    machine: str | None
+    type: str | None
+    pressed_at: str = ""
+    agv: str | None = None
+    state: str = QUEUED
+    order_id: str | None = None
+    shown: bool = False
+    cancelling: bool = False
+    adopted: bool = False
+    requeues: int = 0
+    send_stop: str | None = None
+    note: str = ""
+    ignored: int = 0
+
+    def to_dict(self):
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, doc):
+        known = {name: doc[name] for name in cls.__dataclass_fields__ if name in doc}
+        call = cls(**known)
+        if not isinstance(call.seq, int) or call.seq < 1:
+            raise ValueError(f"bad seq {call.seq!r}")
+        if call.state not in OPEN_STATES + TERMINAL_STATES:
+            raise ValueError(f"call {call.seq}: bad state {call.state!r}")
+        if call.machine is not None and not _MACHINE_RE.match(str(call.machine)):
+            raise ValueError(f"call {call.seq}: bad machine {call.machine!r}")
+        if call.type is not None and call.type not in tuple("ABCEFG"):
+            raise ValueError(f"call {call.seq}: bad type {call.type!r}")
+        if call.machine is None and not call.adopted:
+            raise ValueError(f"call {call.seq}: only an adopted call may have no machine")
+        return call
+
+
+def order_batch(presses):
+    """Presses of one tick, in the order they get their sequence numbers. Ties always resolve alike."""
+    return sorted(presses, key=lambda press: (press.t_first, press.machine))
+
+
+class CallList:
+    def __init__(self):
+        self.calls = []
+        self.recent = []
+        self.next_seq = 1
+        self.recent_order_ids = []
+        self.banners = []
+        self.next_banner_id = 1
+
+    # -- reading -------------------------------------------------------------
+    def open_calls(self):
+        return list(self.calls)
+
+    def get(self, seq):
+        for call in self.calls:
+            if call.seq == seq:
+                return call
+        raise UnknownCall(seq)
+
+    def open_for(self, machine):
+        for call in self.calls:
+            if call.machine == machine:
+                return call
+        return None
+
+    def head(self, serial=None):
+        """The lowest seq QUEUED call not being cancelled. A stopped call is still the head (Q15)."""
+        waiting = [c for c in self.calls if c.state == QUEUED and not c.cancelling
+                   and (serial is None or c.agv in (None, serial))]
+        return min(waiting, key=lambda c: c.seq) if waiting else None
+
+    # -- changing ------------------------------------------------------------
+    def add_press(self, machine, kind, wall):
+        """(new call, None), or (None, the open call that makes this press ignored)."""
+        existing = self.open_for(machine)
+        if existing is not None:
+            existing.ignored += 1
+            return None, existing
+        call = Call(seq=self.next_seq, machine=machine, type=kind, pressed_at=wall)
+        self.next_seq += 1
+        self.calls.append(call)
+        return call, None
+
+    def adopt(self, machine, order_id, state, serial, wall):
+        call = Call(seq=self.next_seq, machine=machine, type=None, pressed_at=wall, agv=serial, state=state,
+                    order_id=order_id, shown=True, adopted=True)
+        self.next_seq += 1
+        self.calls.append(call)
+        self.remember_order_id(order_id)
+        return call
+
+    def apply_state(self, call, state):
+        if state in TERMINAL_STATES:
+            self.finish(call, state)
+        else:
+            call.state = state
+
+    def finish(self, call, state):
+        call.state = state
+        call.cancelling = False
+        self.calls.remove(call)
+        self.recent.append(call)
+        del self.recent[:-RECENT_KEPT]
+
+    def requeue(self, call, reason, wall=""):
+        """Mapping row 4. Same place in the queue, and a new orderId at the next send."""
+        call.state = QUEUED
+        call.order_id = None
+        call.shown = False
+        call.requeues += 1
+        call.note = reason
+        if call.requeues >= contract.REQUEUE_LIMIT and call.send_stop is None:
+            self.stop_sending(
+                call, "requeue limit",
+                f"{call.machine}: departure cancelled {call.requeues} times: {reason}. "
+                "Check the AGV, then acknowledge to retry.", wall)
+
+    def stop_sending(self, call, why, text, wall=""):
+        call.send_stop = why
+        return self.add_banner("send_stopped", call.seq, text, wall)
+
+    def request_cancel(self, seq):
+        """'cancelled' (nothing was sent) or 'cancelling' (an order was, so watch for it)."""
+        call = self.get(seq)
+        if call.state != QUEUED or call.cancelling:
+            raise CannotCancel(f"call {seq} is {call.state}{' and cancelling' if call.cancelling else ''}")
+        self._drop_send_stop_banner(call)
+        call.send_stop = None
+        if call.order_id is None:
+            self.finish(call, CANCELLED)
+            return "cancelled"
+        call.cancelling = True
+        return "cancelling"
+
+    def remember_order_id(self, order_id):
+        self.recent_order_ids.append(order_id)
+        del self.recent_order_ids[:-ORDER_IDS_KEPT]
+
+    # -- banners -------------------------------------------------------------
+    def add_banner(self, kind, seq, text, wall=""):
+        banner = {"id": self.next_banner_id, "kind": kind, "seq": seq, "text": text, "raised_at": wall}
+        self.next_banner_id += 1
+        self.banners.append(banner)
+        return banner
+
+    def ack_banner(self, banner_id):
+        for banner in self.banners:
+            if banner["id"] == banner_id:
+                self.banners.remove(banner)
+                if banner["kind"] == "send_stopped":
+                    self._resume(banner["seq"])
+                return banner
+        raise UnknownBanner(banner_id)
+
+    def _resume(self, seq):
+        """The one acknowledge that gates dispatch. The next send is a new attempt with a new id."""
+        for call in self.calls:
+            if call.seq == seq:
+                call.send_stop = None
+                call.requeues = 0
+                call.order_id = None
+                call.shown = False
+
+    def _drop_send_stop_banner(self, call):
+        self.banners = [b for b in self.banners if not (b["kind"] == "send_stopped" and b["seq"] == call.seq)]
+
+    # -- saving --------------------------------------------------------------
+    def to_dict(self):
+        return {
+            "schema": SCHEMA,
+            "next_seq": self.next_seq,
+            "calls": [call.to_dict() for call in self.calls],
+            "recent": [call.to_dict() for call in self.recent],
+            "recent_order_ids": list(self.recent_order_ids),
+            "next_banner_id": self.next_banner_id,
+            "banners": [dict(banner) for banner in self.banners],
+        }
+
+    @classmethod
+    def from_dict(cls, doc):
+        if not isinstance(doc, dict) or doc.get("schema") != SCHEMA:
+            raise ValueError(f"unexpected schema {doc.get('schema') if isinstance(doc, dict) else doc!r}")
+        calls = cls()
+        calls.next_seq = doc["next_seq"]
+        calls.calls = [Call.from_dict(item) for item in doc["calls"]]
+        calls.recent = [Call.from_dict(item) for item in doc["recent"]]
+        calls.recent_order_ids = list(doc["recent_order_ids"])
+        calls.next_banner_id = doc["next_banner_id"]
+        calls.banners = [dict(banner) for banner in doc["banners"]]
+        for call in calls.calls:
+            if call.state not in OPEN_STATES:
+                raise ValueError(f"call {call.seq}: {call.state} is not an open state")
+        return calls

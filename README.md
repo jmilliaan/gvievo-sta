@@ -2,7 +2,7 @@
 
 Software for the AGV Evoty station PC, which will act as the station and dispatch controller for two AGVs. Only one AGV will be used for the next few weeks.
 
-Today this project is a read-only monitor for the station's digital IO. MQTT and AGV dispatch are not built yet.
+This project is a read-only monitor for the station's digital IO, plus a machine-call system behind a config switch that defaults off. The call system has only been run against simulated modules and a fake AGV, and the AGV side is not built.
 
 ## Network
 
@@ -15,16 +15,16 @@ Everything is on `192.168.2.0/24`. See [network-diagram.html](network-diagram.ht
 | DIO 2 | `192.168.2.11` | Switch, daisy chained | CK-TP5163 |
 | Access point | `192.168.2.254` | Switch | SSID `agv_field` |
 | AGV 1 | `192.168.2.20` | Wi-Fi through `agv_field` | Ubuntu 22 industrial PC |
-| AGV 2 | Not assigned | Planned | |
+| AGV 2 | `192.168.2.30` | Planned | |
 
 - The switch has 8 ports, and 3 are in use.
 - The station PC gets internet over Wi-Fi from a mobile hotspot. That connection is not shared with the LAN, so the AGV has no internet through this PC.
 - AGV 1 runs [gvievo-01](https://github.com/jmilliaan/gvievo-01), branch `gvievo-main`. It can be reached over SSH and has Claude Code installed.
-- The PC and AGV will communicate over MQTT, with the broker planned on the station PC (TCP 1883). Neither side is built yet.
+- The PC and AGV will communicate over MQTT. The broker is Mosquitto on the station PC, service `mosquitto`, bound to `192.168.2.5`, TCP 1883. The protocol is a subset of VDA5050 3.0.0, not compliant. The station's side is written, and the AGV's side is not built.
 
 ## Run the DIO monitor
 
-Python 3.11, standard library only. The PC needs an address on `192.168.2.x`.
+Python 3.11. The monitor uses only the standard library. Calling with MQTT also needs [requirements-station.txt](requirements-station.txt). The PC needs an address on `192.168.2.x`.
 
 ```
 python3.11 app.py
@@ -39,13 +39,36 @@ The page shows every channel of every module:
 - **Module offline:** dashed lamps and a red `OFFLINE`, so a lost module never looks like its signals are off
 - **Top right:** modules online, such as `2/2`, or `NO SERVER` if `app.py` has stopped
 
-The monitor only reads (Modbus FC01 and FC02). It has no code that can switch an output.
+With `calling.leds.write_enabled` off, as shipped, the monitor only reads (Modbus FC01 and FC02). `station/dio_write.py` can switch the four LED outputs, and only they, once that flag is on and an approval file exists. Read [section 2 of PROTOCOL.md](PROTOCOL.md#2-safety-rules) first.
 
 ## Configuration
 
 [config.json](config.json) holds the web address, poll timing and one entry per module. To add a module, add an entry with its IP and channel names. Channel keys are hex, as on the IO sheet. Each module gets its own polling thread, so one offline module doesn't delay the others. The code assumes the CK-TP5163's 16 DI and 12 DO.
 
-To open the page from another device, set `host` to `0.0.0.0` and allow the port through Windows Firewall. The page has no login.
+To open the page from another device, set `host` to `0.0.0.0` and allow the port through Windows Firewall. The page has no login. With calling on, anyone who can reach the page can cancel a queued call or acknowledge a banner, and `app.py` prints a warning at start-up. No route can create a call or move the vehicle.
+
+The `calling` block is all off as shipped:
+
+| Flag | When false |
+|---|---|
+| `calling.enabled` | The `station` package is not imported, and the page looks as it always has |
+| `calling.mqtt.enabled` | No MQTT library loaded and no connection. The screen says "MQTT off" |
+| `calling.dispatch.send_orders` | The station listens and maps, and publishes nothing. The screen says "Orders off" |
+| `calling.leds.write_enabled` | No write code loaded. The screen says what each LED would do |
+
+## Machine calls
+
+A button press queues one call per machine, first come, first served. The trolley type is shown on the screen and never sent to the AGV. The call ends when the AGV is home.
+
+**On the screen:** a call waiting in the queue can be cancelled. A red banner needs a person: read it, act, then press Acknowledge.
+
+**If a trip aborts:** the AGV may be anywhere and may be holding a trolley. Recover it by hand. The machine must press again, because nothing is retried. Acknowledging only clears the banner.
+
+**If sending stops on a call:** the banner gives the AGV's reason, and later calls wait behind it. Either cancel the call, or fix the cause and acknowledge, which tries again with a new order.
+
+To try it with no hardware, run the module simulator with `python3.11 tests/sim_modules.py`, then `python3.11 app.py tests/config_sim.json`. That config also expects a broker on `127.0.0.1:18830`, and the fake AGV in `tests/fake_agv.py` to play the vehicle. It is not the vehicle: a pass here says nothing about the real AGV.
+
+Tests: `python3.11 -m pytest tests -q`. They use loopback only and never reach a real module or the AGV. They use Mosquitto when it is installed, and otherwise `tests/mini_broker.py`, in which case the ACL tests skip. The design and the interface contract are in [CODING-PLAN.md](CODING-PLAN.md).
 
 ## IO mapping
 
@@ -63,23 +86,32 @@ Done:
 - The monitor reads both real modules and shows `2/2`.
 - Offline handling, recovery and rejection of bad replies were tested against a simulator.
 - Both modules were moved to `192.168.2.x` and confirmed after a power cycle.
+- The station's call system is written and passes its tests against simulated modules, Mosquitto and a fake AGV. It has not run on real modules or the real AGV.
+- Mosquitto is installed and passes broker checks B1 to B4, B11 and B12 from section 11.5 of the plan.
 
 Still open:
 
 - **Confirm channel mapping on real signals.** Every real channel has read off so far, so bit order and polarity are unproven. Activate one input, such as `MRU1.A`, and check that DI 0 on `.10` lights up.
-- **Build MQTT and dispatch.**
+- **Finish broker checks B5 to B10**: section 11.5 of the plan.
+- **Build the AGV side**, in gvievo-01, on the AGV.
+- **Check the relay rating and LED wiring**, then get named approval before any LED write to a real module.
 - **Add AGV 2** when it arrives.
 
 ## Safety
 
-Read [section 2 of PROTOCOL.md](PROTOCOL.md#2-safety-rules) before sending anything to a DIO module. Outputs can be wired to real equipment and stay on after a program exits, so any write needs explicit human approval first.
+Read [section 2 of PROTOCOL.md](PROTOCOL.md#2-safety-rules) before sending anything to a DIO module. Outputs can be wired to real equipment and stay on after a program exits, so any write needs explicit human approval first. After a clean exit the station turns its LEDs off. After a killed process or a power cut, an output may stay as it was, and the next start corrects it.
 
 ## Files
 
 | Path | Purpose |
 |---|---|
 | [app.py](app.py) | Web server and entry point |
-| [engine.py](engine.py) | Read-only Modbus poller |
+| [engine.py](engine.py) | Modbus poller. Reads only, with optional hooks |
+| [station/](station/) | The call system: presses, calls, mapping, orders, dispatch, MQTT link, LEDs, and `dio_write.py`, the only live code that can write |
+| [tools/](tools/) | Hardware test tools: `test_sender.py` and `led_test.py`. Not run by the station |
+| [tests/](tests/) | Tests, module simulator, fake AGV and test broker |
+| [broker/](broker/) | Example Mosquitto config and ACL, no passwords |
+| [requirements-station.txt](requirements-station.txt) | The MQTT library, needed only with `calling.mqtt.enabled` |
 | [index.html](index.html) | The monitor page |
 | [config.json](config.json) | Modules and channel names |
 | [network-diagram.html](network-diagram.html) | Network drawing, with PNG export |
