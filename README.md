@@ -88,13 +88,13 @@ Done:
 - Both modules were moved to `192.168.2.x` and confirmed after a power cycle.
 - The station's call system is written and passes its tests against simulated modules, Mosquitto and a fake AGV. It has not run on real modules or the real AGV.
 - Mosquitto is installed and passes broker checks B1 to B4, B11 and B12 from section 11.5 of the plan.
+- The owner confirmed the buttons and LEDs on the real modules on 2026-11-06.
 
 Still open:
 
-- **Confirm channel mapping on real signals.** Every real channel has read off so far, so bit order and polarity are unproven. Activate one input, such as `MRU1.A`, and check that DI 0 on `.10` lights up.
 - **Finish broker checks B5 to B10**: section 11.5 of the plan.
 - **Build the AGV side**, in gvievo-01, on the AGV.
-- **Check the relay rating and LED wiring**, then get named approval before any LED write to a real module.
+- **Get named approval before the station writes to the real LED outputs.** The owner decided on 2026-11-06 to skip the relay rating check. No rated life is known, so blinking wear on the relays is an accepted risk.
 - **Add AGV 2** when it arrives.
 
 ## Safety

@@ -10,7 +10,8 @@
 <style>
   /* Drawing-only network image, same language as gvievo-01/documentation/layout-reference/
      mls-marker-codes-standard.html. Canvas 1920x1080. Facts checked 2026-11-05 with ipconfig and ping,
-     except the switch port positions and the DIO chain order, which are drawn for layout only. */
+     except the switch port positions and the DIO chain order, which are drawn for layout only.
+     Broker and flags checked 2026-11-06. Buttons and LEDs as confirmed by the owner, 2026-11-06. */
   :root {
     --paper: #e9edf2;
     --surface: #ffffff;
@@ -121,11 +122,11 @@
 <div class="stage" id="stage">
 <section class="slide" id="slide" aria-label="Station network diagram">
 
-  <svg class="dwg" id="dwg" viewBox="0 0 1920 1080" role="img" aria-label="Network on 192.168.2.0/24. The Windows station PC at 192.168.2.5, an access point called agv_field at 192.168.2.254 and a daisy chain of two CK-TP5163 DIO modules at 192.168.2.10 and 192.168.2.11 each use one port of an 8-port switch. The AGV at 192.168.2.20 connects by Wi-Fi through agv_field. A second AGV is planned. Modbus TCP, vendor UDP and SSH work today. MQTT on TCP 1883 is planned, with the broker on the station PC. The station PC reaches the internet by Wi-Fi from a mobile hotspot, which is not shared with the LAN.">
+  <svg class="dwg" id="dwg" viewBox="0 0 1920 1080" role="img" aria-label="Network on 192.168.2.0/24. The Windows station PC at 192.168.2.5, an access point called agv_field at 192.168.2.254 and a daisy chain of two CK-TP5163 DIO modules at 192.168.2.10 and 192.168.2.11 each use one port of an 8-port switch. The AGV at 192.168.2.20 connects by Wi-Fi through agv_field. A second AGV is planned at 192.168.2.30. Modbus TCP, vendor UDP and SSH work today. The MQTT broker runs on the station PC, bound to 192.168.2.5 on TCP 1883, and the AGV's MQTT client is not built yet. The station's call system is written and switched off. Writes to the LED outputs sit behind a flag that ships off. The station PC reaches the internet by Wi-Fi from a mobile hotspot, which is not shared with the LAN and cannot reach the broker.">
     <text class="head" x="60" y="60">Station network</text>
     <text class="sub" x="60" y="94" style="fill:#3d4553">Station PC · DIO chain · agv_field · AGV</text>
-    <text class="sub" x="1860" y="56" text-anchor="end">gvievo-sta · checked 2026-11-05</text>
-    <text class="sub" x="1860" y="88" text-anchor="end" style="fill:#14171d">1 AGV for now · 2nd AGV planned · MQTT not built</text>
+    <text class="sub" x="1860" y="56" text-anchor="end">gvievo-sta · checked 2026-11-06</text>
+    <text class="sub" x="1860" y="88" text-anchor="end" style="fill:#14171d">1 AGV for now · 2nd AGV planned · broker live · AGV client not built</text>
 
     <g id="zones"></g>
     <g id="links"></g>
@@ -211,6 +212,7 @@
   card({ ...HOTSPOT, head: 'Mobile hotspot', kind: 'muted', ip: '10.13.14.13', small: true, lines: ['Internet'] });
   el('text', { class: 'zonesub', x: HOTSPOT.x, y: HOTSPOT.y + HOTSPOT.h + 28 }, labels, 'Internet for this PC only.');
   el('text', { class: 'zonesub', x: HOTSPOT.x, y: HOTSPOT.y + HOTSPOT.h + 50 }, labels, 'Not shared with the LAN.');
+  el('text', { class: 'zonesub', x: HOTSPOT.x, y: HOTSPOT.y + HOTSPOT.h + 72 }, labels, 'Broker not reachable from it.');
 
   /* ---- station PC ---- */
   card({ ...PC, head: 'Station PC', side: 'WINDOWS 11', kind: 'agv', ip: '192.168.2.5', lines: ['Wi-Fi 10.13.14.14'] });
@@ -218,8 +220,8 @@
   [
     ['DIO engine', 'reads both modules', 'live'],
     ['DIO monitor', 'web page · 127.0.0.1:8080', 'live'],
-    ['MQTT broker', 'TCP 1883 · not built', 'planned'],
-    ['AGV dispatch', 'not built', 'planned'],
+    ['MQTT broker', 'Mosquitto · 192.168.2.5:1883', 'live'],
+    ['Call system', 'written · switched off', 'planned'],
   ].forEach(([name, detail, status], i) => {
     const y = PC.y + 160 + i * 62, s = STATUS[status];
     el('circle', { cx: PC.x + 24, cy: y + 6, r: 8, fill: status === 'live' ? s.line : s.wash, stroke: s.line, 'stroke-width': 2.5 }, labels);
@@ -243,8 +245,8 @@
 
   /* ---- DIO chain ---- */
   el('text', { class: 'zonesub', x: RIGHT_A, y: DIO_Y - 14, style: 'fill:#14171d' }, labels, 'DIO CHAIN · each module has 2 Ethernet ports');
-  card({ x: RIGHT_A, y: DIO_Y, w: CARD_W, h: DIO_H, head: 'DIO 1', side: 'CK-TP5163', ip: '192.168.2.10', lines: ['16 DI · 12 DO', 'MRU1 · MRU2'] });
-  card({ x: RIGHT_B, y: DIO_Y, w: CARD_W, h: DIO_H, head: 'DIO 2', side: 'CK-TP5163', ip: '192.168.2.11', lines: ['16 DI · 12 DO', 'MRU3 · MRU4'] });
+  card({ x: RIGHT_A, y: DIO_Y, w: CARD_W, h: DIO_H, head: 'DIO 1', side: 'CK-TP5163', ip: '192.168.2.10', lines: ['16 DI · 12 DO', 'MRU1 · MRU2', 'Buttons, LEDs confirmed'] });
+  card({ x: RIGHT_B, y: DIO_Y, w: CARD_W, h: DIO_H, head: 'DIO 2', side: 'CK-TP5163', ip: '192.168.2.11', lines: ['16 DI · 12 DO', 'MRU3 · MRU4', 'Buttons, LEDs confirmed'] });
   el('text', { class: 'wire', x: (RIGHT_A + CARD_W + RIGHT_B) / 2, y: LINK_DIO - 14, 'text-anchor': 'middle' }, labels, 'CHAIN');
 
   /* ---- access point and AGVs ---- */
@@ -255,7 +257,7 @@
   });
   card({
     x: RIGHT_B, y: AGV2_Y, w: CARD_W, h: AGV_H, head: 'AGV 2', side: 'PLANNED', kind: 'planned', planned: true,
-    ip: 'IP not assigned', small: true, lines: ['Joins later'],
+    ip: '192.168.2.30', lines: ['Joins later'],
   });
   el('text', { class: 'wire', x: WIFI_X, y: 655, 'text-anchor': 'middle' }, labels, 'WI-FI');
 
@@ -285,12 +287,12 @@
     {
       x: 960, glyph: (g, x, y) => el('rect', { x, y: y + 4, width: 46, height: 46, fill: STATUS.live.wash, stroke: STATUS.live.line, 'stroke-width': 3 }, g),
       h: 'Available now',
-      t: ['Modbus TCP 502: IO reads only', 'UDP 52685 / 52445: DIO config · SSH'],
+      t: ['Modbus 502 reads · UDP config · SSH', 'MQTT broker 1883: login and ACL'],
     },
     {
       x: 1420, glyph: (g, x, y) => el('rect', { x, y: y + 4, width: 46, height: 46, fill: STATUS.planned.wash, stroke: STATUS.planned.line, 'stroke-width': 3 }, g),
       h: 'Planned',
-      t: ['MQTT TCP 1883, broker on the PC', 'AGV 2, MQTT clients, dispatch'],
+      t: ['MQTT client on the AGV · AGV 2', 'Calls and LED writes: flags off'],
     },
   ];
   items.forEach(({ x, glyph, h, t }) => {
@@ -299,11 +301,13 @@
     el('text', { class: 'lgh', x: x + 64, y: LY + 34 }, g, h);
     t.forEach((line, k) => el('text', { class: 'lg', x: x + 64, y: LY + 62 + k * 24 }, g, line));
   });
-  el('line', { x1: 84, y1: LY + 112, x2: 1836, y2: LY + 112, stroke: '#cbd2de', 'stroke-width': 2 }, legend);
-  el('text', { class: 'lgh', x: 84, y: LY + 140 }, legend,
+  el('line', { x1: 84, y1: LY + 104, x2: 1836, y2: LY + 104, stroke: '#cbd2de', 'stroke-width': 2 }, legend);
+  el('text', { class: 'lgh', x: 84, y: LY + 128 }, legend,
     'One subnet: PC, DIO, access point and AGV all reply to ping from the PC, with no router in between.');
-  el('text', { class: 'lg', x: 84, y: LY + 166 }, legend,
+  el('text', { class: 'lg', x: 84, y: LY + 151 }, legend,
     'DIO gateway is set to 192.168.2.1, where nothing answers: harmless inside this subnet. Chain order .10 then .11 is drawn, not confirmed.');
+  el('text', { class: 'lg', x: 84, y: LY + 174 }, legend,
+    'As shipped the station only reads the DIO. Writes to the four LED outputs, DO0 and DO6 on each module, sit behind a flag and a named approval.');
 
   /* ---- fit the 1920x1080 canvas to the window ---- */
   const stage = document.getElementById('stage');

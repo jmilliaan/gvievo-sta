@@ -39,7 +39,7 @@ the station code.
 | # | Decision | Recommended default | Blocks |
 |---|---|---|---|
 | Q1 | **LED off point (assumption, contract 11.1).** Off from arrival at the machine onward | Keep it. `station/mapping.py` holds it as one table column, so changing it is one line and one test | Nothing |
-| Q2 | **Relay rating and LED wiring.** No rating was found (`PROTOCOL.md:29` says only "12 DO, relay"), and the LED load is not documented. Section 13.5 shows that blinking can use up a relay in weeks if its rated life is low | Owner supplies the datasheet and the wiring before `DIO-WRITE-1`. Start at 1 s on, 1 s off. If life is short, slow the blink or use a solid-state output or a flasher lamp | S7 |
+| Q2 | **Relay rating and LED wiring.** No rating was found (`PROTOCOL.md:29` says only "12 DO, relay"), and the LED load is not documented. Section 13.5 shows that blinking can use up a relay in weeks if its rated life is low | **Owner decided 2026-11-06: skip the relay check.** The datasheet is no longer needed before `DIO-WRITE-1`, and relay wear from blinking is an accepted risk. Start at 1 s on, 1 s off. The owner also confirmed the buttons and LEDs on the real modules that day | S7 |
 | Q3 | **Are the buttons momentary?** Press logic assumes a spring return. A latching switch would give one call and then never re-arm | Owner confirms. S1's human step shows it at once | S1 human step |
 | Q4 | **Aborted calls (contract 11.6).** Close with no retry; the machine must press again | Accept. The screen holds a banner until someone acknowledges it | Nothing |
 | Q5 | **Late cancel (contract 11.7).** A cancel that loses the race is refused and the trip continues | Accept. The screen says "too late to cancel" | Nothing |
@@ -1175,9 +1175,10 @@ module's datasheet).
 | 6 hours a day | 10,800 | 9 | 926 |
 
 A small LED load is likely far kinder than rated load, but the datasheet decides that. It may also state a
-minimum switching load, below which contacts become unreliable. **Before `DIO-WRITE-1`, the owner gets: relay
-part or module datasheet, life at the real load, minimum load, LED voltage and current, and how each LED is wired.**
-If the numbers are poor, the choices are a slower blink, a solid-state output, or a flasher lamp driven solid (in
+minimum switching load, below which contacts become unreliable. **The owner decided on 2026-11-06 to skip this
+check (Q2), so none of these numbers is known and relay wear is an accepted risk.** `cycle_warn` stays 0, because there
+is no rating to set it from. If the relays do wear, or the numbers are obtained later and are poor,
+the choices are a slower blink, a solid-state output, or a flasher lamp driven solid (in
 which case "solid" must look different, which is a hardware decision).
 
 `state/led_cycles.json` holds a per-LED count of on-transitions, saved at most once a minute and on exit. The
@@ -1736,7 +1737,7 @@ and unproven (`PROTOCOL.md:125`).
 | Item | Recorded in section 21 |
 |---|---|
 | What is physically wired to DO0 and DO6 on each module, and to every other DO | Yes |
-| Relay rating, life at the real load, minimum load | Yes |
+| Relay rating, life at the real load, minimum load | Skipped by the owner, 2026-11-06 (Q2) |
 | LED voltage and current | Yes |
 | Agreed blink period from section 13.5 | Yes |
 | Someone standing at the LEDs, and how to cut output power | Yes |
@@ -1835,8 +1836,8 @@ another agent or a script as approval. Only the owner's own words count.
 | Item | What it covers | Approved by | Date | Notes |
 |---|---|---|---|---|
 | AGV P0 | One manual trip proved on the real AGV, by hand, with its own screen (a record, not an approval here) | | | |
-| `DIO-WRITE-1` | S7 W2 and W3, hardware C3: the app stopped, a script, each of the four coils (DO0 and DO6 on `192.168.2.10` and `.11`) on then off, once | | | |
-| `DIO-WRITE-2` | S7 W4 to W10, hardware C4 onward: the app with the LED flag on, and `tools/led_test.py`. ON, OFF and blink at the period set at C1 and recorded on card C4, DO0 and DO6 on both modules only. The approval file `state/dio_write_approved.json` created. Any other output still needs a fresh approval | | | |
+| `DIO-WRITE-1` | S7 W2 and W3, hardware C3: the app stopped, a script, each of the four coils (DO0 and DO6 on `192.168.2.10` and `.11`) on then off, once | jmilliaan (owner) | 2026-11-06 | Owner's words in the Claude Code session: "commit. approved", answering a question that named this item. Given with the relay check skipped (Q2). Writes not yet performed. S7's other prerequisites still apply |
+| `DIO-WRITE-2` | S7 W4 to W10, hardware C4 onward: the app with the LED flag on, and `tools/led_test.py`. ON, OFF and blink at the period set at C1 and recorded on card C4, DO0 and DO6 on both modules only. The approval file `state/dio_write_approved.json` created. Any other output still needs a fresh approval | jmilliaan (owner) | 2026-11-06 | Owner's words in the Claude Code session: "commit. approved", answering a question that named this item. Given with the relay check skipped (Q2). Approval file not yet created, and writes not yet performed. S7's other prerequisites still apply |
 | Keep `write_enabled` on | LED writes in daily use | | | |
 | First real button call | S9, after the AGV plan's approval for P9 | | | |
 
@@ -1846,13 +1847,13 @@ Facts to record for S7:
 |---|---|
 | Wired to DO0 and DO6, each module | |
 | Wired to any other DO | |
-| Relay part or datasheet | |
-| Rated life at the real load | |
-| Minimum switching load | |
+| Relay part or datasheet | Skipped by the owner, 2026-11-06 |
+| Rated life at the real load | Skipped by the owner, 2026-11-06 |
+| Minimum switching load | Skipped by the owner, 2026-11-06 |
 | LED voltage and current | |
 | Blink period chosen | |
-| Mosquitto version | |
-| `paho-mqtt` version | |
+| Mosquitto version | 2.1.2 |
+| `paho-mqtt` version | 2.1.0 |
 | Measured `cycle_s` without and with writes | |
 
 ## Interface contract

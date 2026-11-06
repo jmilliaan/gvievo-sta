@@ -133,7 +133,7 @@ Behaviour to expect:
 
 - **The unit ID is ignored.** Units 0, 1, 2 and 255 all get a reply. [TESTED]
 - **Reads aren't limit-checked.** On a 12-output TP5163, reading coil 12, coil 16 or 17 coils all succeeded and returned zeros. You can't detect the channel count by probing, so take it from the model. [TESTED]
-- **Bit order is standard Modbus,** with the first channel in the least significant bit of the first data byte. This comes from the standard. Only all-zero data has been seen.
+- **Bit order is standard Modbus,** with the first channel in the least significant bit of the first data byte. This comes from the standard. The owner confirmed the station's buttons and LEDs on the real modules on 2026-11-06, using this project's channel mapping.
 - **Word registers:** holding `0x20` is reportedly the DO word and `0x22` the DI word. [DOC] They read 0 here, which doesn't prove it. Registers `0x20` to `0x22` all read successfully. [TESTED]
 - **Configuration registers are also readable here.** FC03 at `0xA000` returned `55 00 44 5A` and at `0xA100` returned `00 01 00 01`, matching the UDP values. [TESTED] Whether they can be written this way is unknown. Don't try without approval.
 - **Factory default address** is reportedly `192.168.1.30:502`. [DOC]
@@ -577,7 +577,6 @@ To change an IP once approved, send each frame from `set_network_frames` in orde
 | What do the two bits of `0xA100` reg 1 mean? | The tool writes 3, but it reads 1 afterwards | Unknown. Writing 3 had no visible effect |
 | Does a TP5162 behave the same? | Only TP5163 was tested. The tool has no model-specific code, so it should | Repeat section 4 on a TP5162 |
 | Does `0xA000` reg 21 hold channel counts? | Would allow detecting channel counts | A TP5162 reading `1010` would support it |
-| What polarity and bit order do real IO have? | Only zeros have been seen | Activate one input or, with approval, one output |
 | Do `0x20` and `0x22` hold the DO and DI words? | Could read all IO in a single request | Read them with a channel active |
 | Can config registers be written over Modbus TCP? | It would be a second route to change settings | Don't test without approval |
 | What do the unnamed identity fields mean? | Probably firmware or build data | Compare across modules and firmware versions |
