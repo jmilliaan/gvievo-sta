@@ -1266,7 +1266,7 @@ type is unknown on an adopted call, so the instruction becomes "Type unknown: as
 |---|---|---|---|
 | Page cannot reach the server | `NO SERVER`, red | Greyed with dashed border, as the IO view does (`index.html:161-166`) | All unknown |
 | MQTT off by config | "MQTT off", amber | Label "AGV not connected: MQTT off" | As normal |
-| Broker unreachable or bad credentials | "Broker not reachable", red, with the reason | Frozen state, struck through, plus "AGV link lost" | As normal |
+| Broker unreachable or bad credentials | "AGVn not reachable: broker down", red, with the reason | Frozen state, "Last known:", plus "Out of contact" on a trip or "AGV not reachable" with no call | As normal |
 | Connected, `connection` not `ONLINE` or missing | "AGV1 not online: <value>", red | Same | As normal |
 | `state` older than 3 s | "AGV1 link lost, <age> s", red | Same, with the age counting up | As normal |
 | `operatingMode` `STARTUP` | "AGV1 starting", amber | Frozen, labelled | As normal |
@@ -1813,10 +1813,10 @@ until the J rehearsal has passed**. The rows below add only what the station mus
 
 | Step | Do | Pass |
 |---|---|---|
-| R1 | Press MRU1 type A at the machine (G4) | Screen: call, type A. LED blinks. Horn 2 s, AGV goes to `ATT` by itself |
+| R1 | Press MRU1 type A at the machine (G4) | Screen: call, type A. LED blinks. Horn 2 s, AGV goes to `ATT` by itself. LED solid on arrival at `ATT` |
 | R2 | Press again | Ignored, counted on screen |
 | R3 | Press START at `ATT` with no trolley | Refused. Screen shows "no trolley" |
-| R4 | Hitch type A, START | LED solid. `TO_MACHINE` |
+| R4 | Hitch type A, START | LED stays solid. `TO_MACHINE` |
 | R5 | At `MW-1`: LED off. START with the trolley on, then clear it and START | Refused, then `TURNING`, then `AT_ATTACH` |
 | R6 | At `ME-1`: hitch a full trolley, START, drive home | `RETURNING`, `CLOSED` at home. Screen shows the AGV not free until unhitched and settled |
 | R7 | Second machine presses during the trip, only in the J rehearsal order above (J3) | Queued. Sent only after the unhitch and the 5 s settle |
@@ -1859,6 +1859,26 @@ Facts to record for S7:
 | Mosquitto version | 2.1.2 |
 | `paho-mqtt` version | 2.1.0 |
 | Measured `cycle_s` without and with writes | |
+
+Facts from the AGV, 2026-11-06. Reported by the Claude Code agent on the vehicle at `9e40330`, plus the station's own checks where the last column says so. They are readings, not approvals: AGV P0 above stays blank.
+
+| Fact | Value | Effect here | Checked by |
+|---|---|---|---|
+| AGV P0 | Not proven. No logged trip has reached home in the right lane. Two MRU1 trips and one MRU4 are still owed | The manual trip gate in section 20 stands | Vehicle trip logs |
+| Taught stops | `HOME-N`, `ATT`, `MW-1` to `MW-4`, `ME-1` to `ME-4` all taught, and MRU1 to MRU4 compile offline. The AGV plan's "`HOME-N` is not taught" is out of date | Node ids match section 12 | Vehicle |
+| Rear scanner | Not fitted, `rear.source` is `none`. Every order is refused with `TROLLEY_UNKNOWN` and `REAR_FIELD_UNKNOWN` | `fieldViolation` is true and `loads` is left out until it is fitted. The AGV's report says false; the code gives true | Vehicle; AGV code run on the station PC |
+| `STARTUP` with the base in fault | Lasts as long as the fault, with no reason in the message. AGV plan R3 makes this deliberate, so a live order is not read as Aborted | A shown call stays frozen and the screen says "AGV starting" | AGV code run on the station PC |
+| False arrival | At 11:25 an MRU4 trip ended 1.26 m off, on the south bay, and reported "served". Not known to be fixed | The station trusts arrival: row 3 closes the call and the next one can go. Check during P0 | Vehicle plan-4 section 11.1 |
+| Wi-Fi firmware crashes | During trips, at least 10 s without link, on 3 of the last 4 boots before the check. No link data exists from a moving AGV | Expect link lost on screen during trips. Section 9 of the contract covers it | Vehicle journal |
+| AGV default gateway | 192.168.2.5, this PC, not the 192.168.2.10 in `alpha-setup.md`. Not confirmed as intended | MQTT stays on the subnet, so it does not depend on this | Vehicle |
+| Ping to this PC | No replies, while TCP to 1883 worked 302 of 302: median 8.1 ms, worst 88 ms, AGV at rest. Dropped ICMP is inferred | Check the link with a TCP connect, not ping | Vehicle |
+| DIO MAC addresses | 192.168.2.10 is `08:2c:14:ac:00:00` and 192.168.2.11 is `08:2c:18:46:00:00`. The AGV's panel DIO at 192.168.1.30 also reports the first one, on another network | No clash here unless those networks are bridged | This PC's ARP table; vehicle |
+| Departure warning | 2.0 s measured. Torque wait up to 4.0 s for a station order | The 6 s cancel watch is check 4's 5 s plus 1 s, not the warning, so it stands | Vehicle trip logs |
+| Trip times, MRU1 | HOME to `ATT` about 57 s, `ATT` to `MW-1` about 142 s, `MW-1` to `ME-1` 29 to 33 s, `ME-1` to HOME at least 135 s, never logged to arrival. Time at stops is extra | The station has no trip time limit, so nothing needs changing | Vehicle trip logs |
+| E-stop | Inferred from torque loss, not read. **AGV O13, owner's decision 2026-11-06: "does not abort trip".** Reset after an E-stop must not abort the trip. The AGV code still aborts it today, and contract item 10 still describes that | The screen's "E-stop or torque lost" wording stands. No station code depends on it. Contract item 10 changes in both copies when the AGV code does | Vehicle; AGV plan; owner |
+| AGV 2 | `.30` does not answer and there is no `agv-02` profile. Plans not confirmed | Nothing changes | Vehicle |
+| LED sequence, owner 2026-11-06 | Blinking from the press until the AGV reaches `ATT`, solid from arrival at `ATT` until it stops at `MW-n`, then off | Built in `station/mapping.py`, row 11. **This differs from row 11 of the contract's mapping table, which says blink.** The contract text changes in both copies later. Writes stay off until `tools/first_write.py` and W4 are done | `tests/test_mapping.py`, `tests/test_leds.py` |
+| Link rule, asked for by the AGV side | With MQTT on, the AGV counts as reachable only with a state under 3 s old. A press otherwise makes no call. Every waiting call is withdrawn when the link goes, and after a station restart. A trip under way is never touched. A departure cancelled during an outage is not retried. An order names a state received since the last link change, and a repeated `ONLINE` is not a link change | Built in `station/core.py` and `station/dispatch.py`. **This differs from contract section 9 ("Queue waits", "reloads its saved call list") and sections 6 and 8 on the queue.** The contract text changes in both copies later | `tests/test_no_held_over.py` |
 
 ## Interface contract
 

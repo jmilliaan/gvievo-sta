@@ -24,7 +24,7 @@ EXPECTED = [
     ("QUEUED, order refused", False, 1, "QUEUED", "blink"),
     ("TO_PICKUP", True, 12, "TO_PICKUP", "blink"),
     ("AT_PICKUP (", None, None, None, None),
-    ("AT_PICKUP, START refused", True, 11, "AT_PICKUP", "blink"),
+    ("AT_PICKUP, START refused", True, 11, "AT_PICKUP", "solid"),
     ("TO_MACHINE", True, 10, "TO_MACHINE", "solid"),
     ("AT_RELEASE", True, 9, "AT_RELEASE", "off"),
     ("TURNING", True, 8, "TURNING", "off"),
@@ -128,7 +128,7 @@ def test_abort_with_and_without_agv_fault(with_fault):
 def test_led_column_is_as_decided():
     assert {n: ROWS[n].led for n in ROWS} == {
         1: "blink", 2: "off", 3: "off", 4: "blink", 5: "off", 6: "off", 7: "off", 8: "off", 9: "off",
-        10: "solid", 11: "blink", 12: "blink"}
+        10: "solid", 11: "solid", 12: "blink"}
 
 
 def test_refused_start_does_not_change_state():

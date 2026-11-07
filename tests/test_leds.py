@@ -383,7 +383,7 @@ def test_led_follows_contract_table_through_a_trip(tmp_path):
 
     world = World(tmp_path, leds=True)
     try:
-        expected = {"TO_PICKUP": "blink", "AT_PICKUP": "blink", "TO_MACHINE": "solid", "AT_RELEASE": "off",
+        expected = {"TO_PICKUP": "blink", "AT_PICKUP": "solid", "TO_MACHINE": "solid", "AT_RELEASE": "off",
                     "TURNING": "off", "AT_ATTACH": "off", "RETURNING": "off"}
         sim = world.sims[world.config["modules"][1]["ip"]]
         channel = world.config["modules"][1]["do"].index("MRU3.LED")

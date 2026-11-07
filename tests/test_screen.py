@@ -52,6 +52,11 @@ CASES = {
     "broker_down": case(agv={"link": "broker_down", "link_reason": "bad credentials"}, current={}),
     "not_online": case(agv={"link": "no_state", "connection": "CONNECTION_BROKEN"}, current={}),
     "stale": case(agv={"link": "stale", "state_age_s": 7.5}, current={}),
+    "idle_lost": case(agv={"link": "stale", "state_age_s": 12.0}),
+    "lost_minutes": case(agv={"link": "stale", "connection": "CONNECTION_BROKEN", "state_age_s": 245.4}, current={}),
+    "lost_hours": case(agv={"link": "stale", "connection": "CONNECTION_BROKEN", "state_age_s": 7384.0}, current={}),
+    "lost_no_state_yet": case(agv={"link": "no_state", "connection": "CONNECTION_BROKEN", "state_age_s": None}, current={}),
+    "broker_lost_minutes": case(agv={"link": "broker_down", "link_reason": "", "state_age_s": 65.0}, current={}),
     "startup": case(agv={"operating_mode": "STARTUP"}, current={}),
     "manual": case(agv={"operating_mode": "MANUAL"}, current={}),
     "waiting": case(agv={"link": "no_state", "state_age_s": None, "connection": "ONLINE", "confirmed": False}, current={}),
@@ -225,7 +230,7 @@ def test_the_real_station_renders_through_the_real_page(tmp_path):
     assert "Hitch empty trolley C, then press START on the AGV." in dom
     assert 'class="trolley-type ">C<' in dom and ">AGV1: ONLINE, AUTOMATIC<" in dom
     assert re.search(r'class="step\s+now"[^>]*>Pickup<', dom)
-    assert "Modules 2/2" in dom and "Trolley: none" in dom and "LED would blink" in dom
+    assert "Modules 2/2" in dom and "Trolley: none" in dom and "LED would be solid" in dom
 
 
 def test_steps_mark_where_the_trip_is(rendered):
@@ -264,9 +269,9 @@ def test_type_shown_large_in_pickup(rendered):
 
 
 @pytest.mark.parametrize("name,words,kind", [
-    ("broker_down", "Broker not reachable: bad credentials", "bad"),
-    ("not_online", "AGV1 not online: CONNECTION_BROKEN", "bad"),
-    ("stale", "AGV1 link lost, 7.5 s", "bad"),
+    ("broker_down", "AGV1 not reachable for 0 s: broker down, bad credentials", "bad"),
+    ("not_online", "AGV1 not reachable for 0 s: CONNECTION_BROKEN", "bad"),
+    ("stale", "AGV1 not reachable for 7 s", "bad"),
     ("mqtt_off", "MQTT off", "warn"),
     ("startup", "AGV1 starting", "warn"),
     ("manual", "AGV1 not in AUTO", "warn"),
@@ -279,12 +284,43 @@ def test_stale_is_red_never_normal(rendered, name, words, kind):
 
 
 @pytest.mark.parametrize("name,words", [
-    ("broker_down", "AGV link lost"), ("not_online", "AGV link lost"), ("stale", "AGV link lost, 7.5 s"),
+    ("broker_down", "Out of contact"), ("not_online", "Out of contact"), ("stale", "Out of contact for 7 s"),
     ("startup", "AGV starting"), ("waiting", "not confirmed yet"), ("mqtt_off", "AGV not connected: MQTT off"),
 ])
 def test_a_frozen_call_never_looks_live(rendered, name, words):
     assert "frozen" in rendered[name]["current"], name
     assert words in rendered[name]["text"]
+
+
+@pytest.mark.parametrize("name,strip,call", [
+    ("lost_minutes", "AGV1 not reachable for 4 min 05 s: CONNECTION_BROKEN", "Out of contact for 4 min 05 s. The AGV keeps driving."),
+    ("lost_hours", "AGV1 not reachable for 2 h 03 min: CONNECTION_BROKEN", "Out of contact for 2 h 03 min. The AGV keeps driving."),
+    ("broker_lost_minutes", "AGV1 not reachable for 1 min 05 s: broker down", "Out of contact for 1 min 05 s. The AGV keeps driving."),
+])
+def test_the_timer_keeps_counting_after_the_last_will_arrives(rendered, name, strip, call):
+    assert re.search(rf'tag-bad">{re.escape(strip)}<', rendered[name]["strip"]), rendered[name]["strip"]
+    assert call in rendered[name]["text"] and "frozen" in rendered[name]["current"]
+
+
+def test_no_timer_is_invented_when_no_state_has_arrived(rendered):
+    text = rendered["lost_no_state_yet"]["text"]
+    assert "AGV1 not reachable: CONNECTION_BROKEN" in text and "Out of contact. The AGV keeps driving." in text
+    assert "not reachable for" not in text and "contact for" not in text
+
+
+def test_a_live_link_shows_no_timer(rendered):
+    assert " for " not in rendered["ok"]["strip"] and "not reachable" not in rendered["ok"]["text"]
+
+
+def test_with_no_call_the_panel_says_not_reachable_not_out_of_contact(rendered):
+    text = rendered["idle_lost"]["text"]
+    assert "AGV not reachable for 12 s" in text and "Out of contact" not in text
+
+
+def test_a_trip_out_of_contact_never_reads_failed_or_finished(rendered):
+    text = rendered["lost_minutes"]["text"].lower()
+    for word in ("failed", "finished", "aborted", "closed"):
+        assert word not in text.split("recent")[0], word
 
 
 def test_manual_mode_shows_the_real_state_not_frozen(rendered):

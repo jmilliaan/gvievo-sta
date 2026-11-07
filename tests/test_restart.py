@@ -71,13 +71,16 @@ def test_agv_lost_the_order_during_the_restart_aborts(tmp_path, after):
     assert rig.station.calls.recent[-1].state == c.ABORTED
 
 
-def test_restart_queued_not_shown_resumes_same_id(tmp_path, after):
+def test_restart_withdraws_a_queued_order_and_never_resends_it(tmp_path, after):
     order_id = first_run(tmp_path, None)
     rig = after()
+    rig.step()
     call = rig.station.calls.open_for("MRU3")
-    assert call.state == c.QUEUED and call.order_id == order_id
+    assert call.state == c.QUEUED and call.order_id == order_id and call.cancelling
     rig.feed(connect(rig), state_message(rig, idle_doc()))
-    assert [o["orderId"] for o in rig.link.orders()] == [order_id]
+    rig.clock.advance(7)
+    rig.feed(state_message(rig, idle_doc()))
+    assert rig.link.orders() == [] and rig.station.calls.open_for("MRU3") is None
 
 
 def test_nothing_sent_until_a_fresh_state(tmp_path, after):
@@ -149,9 +152,10 @@ def test_adopts_unparseable_order_id(tmp_path, after):
 
 def test_adopted_with_another_open_call_warns(tmp_path, after):
     rig = after()
+    rig.feed(connect(rig), state_message(rig, dict(idle_doc(), operatingMode="MANUAL")))
     rig.feed(press_event("MRU3", "A"))
     existing = rig.station.calls.open_for("MRU3")
-    rig.feed(connect(rig), state_message(rig, trip_doc("AT_ATTACH", O)))
+    rig.feed(state_message(rig, trip_doc("AT_ATTACH", O)))
     assert len(rig.station.calls.open_calls()) == 2 and existing in rig.station.calls.open_calls()
     assert "A person must look" in rig.alerts()
     rig.clock.advance(5)
@@ -183,14 +187,13 @@ def test_button_held_over_restart_makes_no_call(tmp_path, after):
     assert rig.station.calls.open_calls() == []
 
 
-def test_restart_after_cancelled_warning_requeues(tmp_path, after):
+def test_restart_after_cancelled_warning_is_not_retried(tmp_path, after):
     order_id = first_run(tmp_path, "TO_PICKUP")
     rig = after()
     call = rig.station.calls.open_for("MRU3")
-    seq = call.seq
     rig.feed(connect(rig), state_message(rig, trip_doc("Requeued", order_id)))
-    assert call.state == c.QUEUED and call.seq == seq and call.requeues == 1
-    assert rig.station.calls.banners == []
+    assert call.state == c.CANCELLED and rig.station.calls.open_for("MRU3") is None
+    assert rig.link.orders() == [] and "Press again" in rig.station.calls.banners[0]["text"]
 
 
 def test_adopted_call_row_4_does_not_send(tmp_path, after):

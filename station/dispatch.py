@@ -26,6 +26,7 @@ class AgvView:
     last_state_t: float | None = None
     last_header_id: int | None = None
     confirmed: bool = False
+    state_since_link: bool = True  # False from a link change until the next state: seenStateHeaderId must be current
 
 
 def _header_problem(doc, required, manufacturer, serial):
@@ -71,7 +72,8 @@ def agv_free(view, calls, now):
     reasons = []
     if view.connection != "ONLINE":
         reasons.append("CONNECTION_NOT_ONLINE")
-    if view.last_state is None or view.last_state_t is None or now - view.last_state_t > contract.FRESH_S:
+    if (view.last_state is None or view.last_state_t is None or not view.state_since_link
+            or now - view.last_state_t > contract.FRESH_S):
         reasons.append("STATE_STALE")
     state = view.last_state
     if state is not None:

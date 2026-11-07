@@ -142,10 +142,11 @@ def test_nothing_sent_with_send_orders_off(tmp_path):
 
 def test_nothing_sent_without_fresh_state(rig):
     rig.feed(connect(rig))
-    press(rig)
-    assert rig.link.published == []
+    assert press(rig) is None
     rig.feed(state_message(rig, idle_doc()))
-    assert len(rig.link.orders()) == 1
+    assert rig.link.published == []
+    call = press(rig)
+    assert call is not None and len(rig.link.orders()) == 1
     rig.clock.advance(3.1)
     rig.step()
     assert len(rig.link.orders()) == 1
@@ -167,7 +168,8 @@ def test_a_reconnect_needs_the_connection_message_again(rig):
     press(rig)
     assert rig.link.published == []
     rig.feed(connection_message("ONLINE"))
-    assert len(rig.link.orders()) == 1
+    rig.feed(state_message(rig, idle_doc()))
+    assert press(rig) is not None and len(rig.link.orders()) == 1
 
 
 @pytest.mark.parametrize("kind", list(contract.RETRYABLE_REFUSALS))
@@ -268,6 +270,7 @@ def test_cancel_order_only_for_a_cancelling_call_with_order_shown(rig):
     assert rig.link.cancels() == []
     assert rig.station._on_command("cancel", call.seq)[0] == 409
 
+    rig.feed(state_message(rig, trip_doc("TO_PICKUP", call.order_id)))
     other = press(rig, "MRU1", "A")
     other.order_id, other.agv = "MRU1-20261105T081530", "agv1"
     rig.station._on_command("cancel", other.seq)

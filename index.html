@@ -137,7 +137,7 @@
   #current.frozen .bar, #current.dead .bar { background: var(--muted); }
   #current.frozen .call-machine, #current.frozen .call-state,
   #current.frozen .call-instruction, #current.frozen .trolley-type { color: var(--muted); }
-  #current.frozen .call-state { text-decoration: line-through; }
+  #current.frozen .call-state::before { content: "Last known: "; }
   .call-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 20px; }
   .call-info { flex: 1 1 280px; min-width: 0; }
   .call-machine { font: 700 56px/1 var(--head); }
@@ -365,21 +365,32 @@
   };
   const reasonText = (reason) => REASON[reason] || reason;
 
+  function duration(seconds) {
+    const whole = Math.floor(seconds);
+    const pad = (number) => String(number).padStart(2, "0");
+    if (whole < 60) return `${whole} s`;
+    if (whole < 3600) return `${Math.floor(whole / 60)} min ${pad(whole % 60)} s`;
+    return `${Math.floor(whole / 3600)} h ${pad(Math.floor(whole / 60) % 60)} min`;
+  }
+
+  // Time since the last valid state, on the station's clock. Empty if none has arrived since the station started.
+  function lostFor(agv) {
+    return agv.state_age_s === null ? "" : ` for ${duration(agv.state_age_s)}`;
+  }
+
   function agvStatus(agv) {
     const name = agv.serial.toUpperCase();
     if (agv.link === "mqtt_off") return { text: "MQTT off", kind: "warn", call: "AGV not connected: MQTT off" };
-    if (agv.link === "broker_down") {
-      const why = agv.link_reason ? `: ${agv.link_reason}` : "";
-      return { text: `Broker not reachable${why}`, kind: "bad", call: "AGV link lost" };
-    }
-    if (agv.connection && agv.connection !== "ONLINE") {
-      return { text: `${name} not online: ${agv.connection}`, kind: "bad", call: "AGV link lost" };
-    }
+    const lost = (why) => ({
+      text: `${name} not reachable${lostFor(agv)}${why}`, kind: "bad",
+      call: `AGV not reachable${lostFor(agv)}`,
+      trip: `Out of contact${lostFor(agv)}. The AGV keeps driving.`,
+    });
+    if (agv.link === "broker_down") return lost(`: broker down${agv.link_reason ? `, ${agv.link_reason}` : ""}`);
+    if (agv.connection && agv.connection !== "ONLINE") return lost(`: ${agv.connection}`);
     if (agv.state_age_s === null) return { text: "Waiting for AGV state", kind: "warn", call: "not confirmed yet" };
-    if (!agv.connection) return { text: `${name} not online: no message`, kind: "bad", call: "AGV link lost" };
-    if (agv.link === "stale") {
-      return { text: `${name} link lost, ${agv.state_age_s} s`, kind: "bad", call: `AGV link lost, ${agv.state_age_s} s` };
-    }
+    if (!agv.connection) return lost(": no connection message");
+    if (agv.link === "stale") return lost("");
     if (agv.operating_mode === "STARTUP") return { text: `${name} starting`, kind: "warn", call: "AGV starting" };
     if (!agv.confirmed) return { text: "Waiting for AGV state", kind: "warn", call: "not confirmed yet" };
     if (agv.operating_mode !== "AUTOMATIC") return { text: `${name} not in AUTO`, kind: "warn", live: true };
@@ -512,7 +523,7 @@
     currentBox.className = status.live ? "panel" : "panel frozen";
     const body = element("div", "panel-body");
     body.append(call ? callBlock(call) : idleBlock(data, agv, status));
-    if (!status.live) body.append(element("div", "link-note tag-bad", status.call));
+    if (!status.live) body.append(element("div", "link-note tag-bad", call && status.trip ? status.trip : status.call));
     // Off a frozen call: "Field: clear" from an old message must never read as true now (section 14.3).
     if (agv && status.live && agv.state_age_s !== null) body.append(factsRow(agv));
     currentBox.replaceChildren(element("div", "bar", "Current call"), body);
@@ -557,7 +568,7 @@
 
   function machineWords(machine, writesOn) {
     if (!machine.module_online) return "Buttons and LED unknown";
-    let words = writesOn ? `LED ${machine.led_intent}` : `LED would ${machine.led_intent === "off" ? "be off" : machine.led_intent}`;
+    let words = writesOn ? `LED ${machine.led_intent}` : `LED would ${machine.led_intent === "blink" ? "blink" : `be ${machine.led_intent}`}`;
     words += `, read ${machine.led_read ? "on" : "off"}`;
     if (machine.led_state === "mismatch") words += `. LED_MISMATCH: wanted ${machine.led_desired ? "on" : "off"}`;
     if (machine.led_state === "stopped") words += ". WRITER_STOPPED";

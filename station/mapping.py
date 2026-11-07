@@ -30,7 +30,7 @@ ROWS = {
     8: Row(8, TURNING, OFF, "Second START passed, moving through the U-turn"),
     9: Row(9, AT_RELEASE, OFF, "Stopped at MW-n, waiting for trolley removal and START"),
     10: Row(10, TO_MACHINE, SOLID, "First START passed, AGV left pickup"),
-    11: Row(11, AT_PICKUP, BLINK, "Stopped at ATT, waiting for trolley and START"),
+    11: Row(11, AT_PICKUP, SOLID, "Stopped at ATT, waiting for trolley and START"),  # owner, 2026-11-06: differs from the contract
     12: Row(12, TO_PICKUP, BLINK, "Accepted, warning horn or driving to ATT"),
 }
 

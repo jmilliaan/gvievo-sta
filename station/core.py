@@ -22,6 +22,7 @@ SAVE_RETRY_S = 10.0
 CYCLE_LOG_S = 60.0
 AMBIGUOUS_SHOWN_S = 10.0
 TOO_LATE_SHOWN_S = 30.0
+NOT_REACHABLE_SHOWN_S = 30.0
 DROPPED_LOG_S = 3600.0
 COMMAND_WAIT_S = 2.0
 LED_OFF_WAIT_S = 2.0
@@ -137,6 +138,7 @@ class Station:
         self.broker_reason = ""
         self.last_send = {}
         self.cancel_watch = {}
+        self.link_just_back = False
         self.last_cancel_send = {}
         self.refusal_seen = {}
         self.dropped = {}
@@ -288,6 +290,12 @@ class Station:
     # -- button events -------------------------------------------------------
     def _on_press(self, press):
         self.log.event("press", machine=press.machine, type=press.type, on_time=press.on_time)
+        if self.link and self.calls.open_for(press.machine) is None and not self._agv_reachable(self.clock()):
+            self.outcomes[(press.machine, press.rise)] = "refused"
+            self.log.event("press_refused_no_link", machine=press.machine, type=press.type)
+            self.notes[press.machine] = (self.clock() + NOT_REACHABLE_SHOWN_S,
+                                         f"{press.machine}: AGV not reachable, press again when it is back")
+            return
         call, open_call = self.calls.add_press(press.machine, press.type, self.wall())
         self.outcomes[(press.machine, press.rise)] = "call" if call else "ignored"
         self.save()
@@ -329,6 +337,7 @@ class Station:
             self.broker_reason = ""
             for view in self.views.values():
                 view.connection = None
+                view.state_since_link = False
             self.log.event("mqtt_connected")
         elif kind == "mqtt_disconnected":
             if self.broker_reason != event[1]:
@@ -336,6 +345,7 @@ class Station:
             self.broker_reason = event[1]
             for view in self.views.values():
                 view.connection = None
+                view.state_since_link = False
         elif kind == "mqtt_message":
             self._on_message(event[1], event[2], event[4])
         elif kind == "command":
@@ -410,6 +420,7 @@ class Station:
             view = self.views[serial]
             if view.connection != doc["connectionState"]:
                 self.log.event("agv_link", serial=serial, **{"from": view.connection, "to": doc["connectionState"]})
+                view.state_since_link = False  # a repeated ONLINE changes nothing, so it never lands here
             view.connection = doc["connectionState"]
         elif name == "state":
             problem = dispatch.state_problem(doc, agv["manufacturer"], serial)
@@ -421,6 +432,9 @@ class Station:
             self._dropped(topic, "unexpected topic")
 
     def _on_state(self, view, doc, t):
+        self.link_just_back = (not view.state_since_link or view.last_state_t is None
+                               or t - view.last_state_t > contract.FRESH_S)
+        view.state_since_link = True
         view.last_state = doc
         view.last_state_t = t
         view.last_header_id = doc["headerId"]
@@ -474,6 +488,8 @@ class Station:
             if call.send_stop:
                 self.log.event("send_stopped", seq=call.seq, machine=call.machine, order_id=order_id,
                                why=call.send_stop, requeues=call.requeues)
+            if self.link_just_back:  # cancelled during an outage: a retry now would be a late order
+                self._withdraw(call, self.clock())
         elif row.call_state == c.CLOSED:
             self.calls.finish(call, c.CLOSED)
             self.save()
@@ -596,9 +612,41 @@ class Station:
             del self.warnings[seq]
 
     # -- tick ----------------------------------------------------------------
+    def _agv_reachable(self, now):
+        """A state under 3 s old on a live broker connection. A retained ONLINE alone proves nothing."""
+        if not self.link or not self.link.connected():
+            return False
+        return any(view.state_since_link and view.last_state_t is not None
+                   and now - view.last_state_t <= contract.FRESH_S for view in self.views.values())
+
+    def _drop_held_over(self, now):
+        """No waiting call outlives the link: an order sent when it returns could start the AGV from
+        home with someone beside it. An order that may already have been taken goes through the cancel
+        path, which reads the AGV's state when the link returns."""
+        if not self.link or self._agv_reachable(now):
+            return
+        for call in [x for x in self.calls.open_calls() if x.state == c.QUEUED and not x.cancelling and not x.adopted]:
+            self._withdraw(call, now)
+
+    def _withdraw(self, call, now):
+        result = self.calls.request_cancel(call.seq)
+        self.log.event("call_dropped_no_link", seq=call.seq, machine=call.machine, type=call.type,
+                       order_id=call.order_id, result=result)
+        if result == "cancelling":
+            self.cancel_watch[call.seq] = now
+            text = (f"{call.machine} call withdrawn: AGV link lost. If the AGV already took the order, "
+                    "the call comes back on screen when the link returns.")
+        else:
+            self.log.event("call_cancelled", seq=call.seq, machine=call.machine, type=call.type,
+                           order_id=call.order_id, to=c.CANCELLED)
+            text = f"{call.machine} call dropped: AGV link lost. Press again when the AGV is reachable."
+        self._banner("dropped_no_link", call.seq, text)
+        self.save()
+
     def _tick(self, now):
         if not self.save_ok and self.next_save_retry is not None and now >= self.next_save_retry:
             self.save()
+        self._drop_held_over(now)
         self._dispatch(now)
         self._set_led_intents()
         if self.writers:
@@ -778,7 +826,7 @@ class Station:
             return "broker_down"
         if view.last_state_t is None or view.connection is None:
             return "no_state"
-        return "fresh" if now - view.last_state_t <= contract.FRESH_S else "stale"
+        return "fresh" if view.state_since_link and now - view.last_state_t <= contract.FRESH_S else "stale"
 
     def _alerts(self):
         alerts = []
