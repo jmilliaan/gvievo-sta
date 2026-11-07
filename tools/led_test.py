@@ -55,7 +55,7 @@ def run(config, machine, intent, seconds, app_dir=ROOT):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("machine", choices=("MRU1", "MRU2", "MRU3", "MRU4"))
+    parser.add_argument("machine", choices=station_config.MACHINES)
     parser.add_argument("intent", choices=("solid", "blink", "off"))
     parser.add_argument("config", nargs="?", default=str(ROOT / "config.json"))
     parser.add_argument("--seconds", type=float, default=10.0)

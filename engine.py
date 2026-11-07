@@ -1,10 +1,11 @@
-"""IO poller for CK-TP5163 modules over Modbus TCP.
+"""IO poller for remote IO modules over Modbus TCP.
 
 This file implements only FC01 (read outputs) and FC02 (read inputs), so by itself
 it cannot change a module. A caller may pass hooks that run on a poller's thread;
 station/dio_write.py is the one hook that writes, and only when configured to.
 Each module has its own thread, so one that is offline and timing out never delays
-the others.
+the others. A module's channel counts come from its config entry, and default to the
+CK-TP5163's 16 DI and 12 DO. A module with no outputs is never sent FC01.
 """
 import json
 import socket
@@ -18,6 +19,7 @@ DO_COUNT = 12
 FC_READ_OUTPUTS = 1
 FC_READ_INPUTS = 2
 RETRY_S = 1.0
+MAX_CHANNELS = 64
 
 
 def load_config(path):
@@ -28,9 +30,16 @@ def load_config(path):
     if len(set(ips)) != len(ips):
         raise ValueError(f"duplicate module IP in {path}")
     for module in config["modules"]:
-        module["di"] = _channel_names(module, "di", DI_COUNT)
-        module["do"] = _channel_names(module, "do", DO_COUNT)
+        module["di"] = _channel_names(module, "di", _count(module, "di_count", DI_COUNT))
+        module["do"] = _channel_names(module, "do", _count(module, "do_count", DO_COUNT))
     return config
+
+
+def _count(module, key, default):
+    count = module.get(key, default)
+    if isinstance(count, bool) or not isinstance(count, int) or not 0 <= count <= MAX_CHANNELS:
+        raise ValueError(f"{module['ip']}: {key} must be a whole number from 0 to {MAX_CHANNELS}")
+    return count
 
 
 def _channel_names(module, kind, count):
@@ -80,11 +89,14 @@ class ModulePoller(threading.Thread):
     so a dead link can't be mistaken for signals that are off.
     """
 
-    def __init__(self, ip, poll_s, timeout_s, on_sample=None, on_offline=None, between_cycles=None):
+    def __init__(self, ip, poll_s, timeout_s, on_sample=None, on_offline=None, between_cycles=None,
+                 di_count=DI_COUNT, do_count=DO_COUNT):
         super().__init__(name=f"poll-{ip}", daemon=True)
         self.ip = ip
         self.poll_s = poll_s
         self.timeout_s = timeout_s
+        self.di_count = di_count
+        self.do_count = do_count
         self.on_sample = on_sample
         self.on_offline = on_offline
         self.between_cycles = between_cycles
@@ -126,9 +138,9 @@ class ModulePoller(threading.Thread):
             last_cycle = None
             while not self.stopping:
                 transaction = (transaction + 1) & 0xFFFF
-                di = read_bits(sock, transaction, FC_READ_INPUTS, DI_COUNT)
+                di = read_bits(sock, transaction, FC_READ_INPUTS, self.di_count) if self.di_count else []
                 transaction = (transaction + 1) & 0xFFFF
-                do = read_bits(sock, transaction, FC_READ_OUTPUTS, DO_COUNT)
+                do = read_bits(sock, transaction, FC_READ_OUTPUTS, self.do_count) if self.do_count else []
                 if not self.state["online"]:
                     print(f"{self.ip} online\n", end="", flush=True)
                 state = {"online": True, "di": di, "do": do, "error": None}
@@ -152,7 +164,8 @@ class Engine:
         """`hooks` maps an IP to the on_sample, on_offline and between_cycles of its poller."""
         self.modules = config["modules"]
         self.pollers = [
-            ModulePoller(module["ip"], config["poll_s"], config["timeout_s"], **(hooks or {}).get(module["ip"], {}))
+            ModulePoller(module["ip"], config["poll_s"], config["timeout_s"], di_count=len(module["di"]),
+                         do_count=len(module["do"]), **(hooks or {}).get(module["ip"], {}))
             for module in self.modules
         ]
 

@@ -105,7 +105,7 @@ from the screen only while still queued. The type is shown on the screen and nev
 | Automatic departure, rear lidar, interlocks, MQTT bridge on the vehicle | AGV plan P1 to P9 |
 | Scanner safety configuration, FX3 logic, wiring | Owner and safety engineer (AGV plan O1, O2) |
 | Proving a manual trip | AGV plan P0, by hand on the AGV's own screen. A prerequisite here (section 20) |
-| BTU trips | Stay on the AGV's own screen (contract section 10) |
+| BTU trips | Stay on the AGV's own screen (contract section 10). BTU17 to BTU24 buttons and LEDs are mapped (2026-11-07), but a press makes no call and logs `press_not_served`, until the contract and the AGV take a BTU order. BTU9 to BTU16 are not active |
 | Factsheet, `startPause`, `stopPause`, `trigger`, traffic control | Not built (contract section 10). Section 18 keeps traffic control possible |
 | Any claim of compliance with VDA5050 or a safety standard | Not made |
 | Any screen route that creates a call or moves the vehicle | Must not exist. Pinned by `test_no_route_can_create_a_call_or_send_an_order` |

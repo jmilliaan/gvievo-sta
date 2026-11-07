@@ -153,7 +153,8 @@ def test_config_rejects_channel_out_of_range(tmp_path):
 def test_committed_config_still_names_every_channel():
     real = engine.load_config(ROOT / "config.json")
     assert [(m["ip"], sum(map(bool, m["di"])), sum(map(bool, m["do"]))) for m in real["modules"]] == [
-        ("192.168.2.10", 12, 2), ("192.168.2.11", 12, 2)]
+        ("192.168.2.10", 12, 2), ("192.168.2.11", 12, 2),
+        ("192.168.2.51", 24, 0), ("192.168.2.52", 24, 0), ("192.168.2.53", 0, 8)]
 
 
 @pytest.mark.skipif(find_browser() is None, reason="no Chrome or Edge on this PC")

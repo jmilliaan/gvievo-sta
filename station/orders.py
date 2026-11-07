@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from . import contract
 
+# The machines an order can name. A BTU has no release and take: it is not in contract v1.1, and the AGV refuses it.
 MACHINES = {
     "MRU1": ("MW-1", "ME-1"),
     "MRU2": ("MW-2", "ME-2"),

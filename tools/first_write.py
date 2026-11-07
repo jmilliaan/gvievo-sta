@@ -20,9 +20,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from engine import DO_COUNT, FC_READ_OUTPUTS, MODBUS_PORT, load_config, read_bits  # noqa: E402
-from station.config import LED_RE, MACHINES  # noqa: E402
+from station.config import LED_CHANNELS, LED_RE, MRU_MACHINES as MACHINES  # noqa: E402
 from station.core import AlreadyRunning, acquire_lock  # noqa: E402
-from station.dio_write import ALLOWED_CHANNELS, write_coil  # noqa: E402
+from station.dio_write import write_coil  # noqa: E402
 from station.orders import utc_stamp  # noqa: E402
 
 HOLD_S = 2.0
@@ -33,14 +33,17 @@ class Refused(RuntimeError):
 
 
 def led_outputs(config):
-    """{machine: (ip, channel)} for the four LEDs. Anything else in the config is refused, not skipped."""
+    """{machine: (ip, channel)} for the four MRU LEDs. BTU LEDs are skipped: DIO-WRITE-1 never covered them.
+    Anything else in the config is refused, not skipped."""
     outputs = {}
     for module in config["modules"]:
         for channel, name in enumerate(module["do"]):
             if not name:
                 continue
             match = LED_RE.match(name)
-            if not match or channel not in ALLOWED_CHANNELS:
+            if match and match.group(1).startswith("BTU"):
+                continue
+            if not match or channel not in LED_CHANNELS:
                 raise Refused(f"{module['ip']} DO{channel:X} is named {name}: this script only knows MRUn.LED on DO0 or DO6")
             outputs[match.group(1)] = (module["ip"], channel)
     if sorted(outputs) != list(MACHINES):

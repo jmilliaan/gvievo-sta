@@ -13,6 +13,9 @@ Everything is on `192.168.2.0/24`. See [network-diagram.html](network-diagram.ht
 | Station PC | `192.168.2.5` | Switch | Windows 11 |
 | DIO 1 | `192.168.2.10` | Switch, daisy chained | CK-TP5163 |
 | DIO 2 | `192.168.2.11` | Switch, daisy chained | CK-TP5163 |
+| DIO 3 | `192.168.2.51` | Planned | 32 DI, model not recorded yet. BTU17 to BTU20 buttons |
+| DIO 4 | `192.168.2.52` | Planned | 32 DI, model not recorded yet. BTU21 to BTU24 buttons |
+| DIO 5 | `192.168.2.53` | Planned | 16 DI 12 DO. BTU17 to BTU24 LEDs, DI unused |
 | Access point | `192.168.2.254` | Switch | SSID `agv_field` |
 | AGV 1 | `192.168.2.20` | Wi-Fi through `agv_field` | Ubuntu 22 industrial PC |
 | AGV 2 | `192.168.2.30` | Planned | |
@@ -39,11 +42,11 @@ The page shows every channel of every module:
 - **Module offline:** dashed lamps and a red `OFFLINE`, so a lost module never looks like its signals are off
 - **Top right:** modules online, such as `2/2`, or `NO SERVER` if `app.py` has stopped
 
-With `calling.leds.write_enabled` off, as shipped, the monitor only reads (Modbus FC01 and FC02). `station/dio_write.py` can switch the four LED outputs, and only they, once that flag is on and an approval file exists. Read [section 2 of PROTOCOL.md](PROTOCOL.md#2-safety-rules) first.
+With `calling.leds.write_enabled` off, as shipped, the monitor only reads (Modbus FC01 and FC02). `station/dio_write.py` can switch the mapped LED outputs, and only they, once that flag is on and an approval file covers them. A module the approval doesn't cover is left alone, and the log says so. Read [section 2 of PROTOCOL.md](PROTOCOL.md#2-safety-rules) first.
 
 ## Configuration
 
-[config.json](config.json) holds the web address, poll timing and one entry per module. To add a module, add an entry with its IP and channel names. Channel keys are hex, as on the IO sheet. Each module gets its own polling thread, so one offline module doesn't delay the others. The code assumes the CK-TP5163's 16 DI and 12 DO.
+[config.json](config.json) holds the web address, poll timing and one entry per module. To add a module, add an entry with its IP and channel names. Channel keys are hex, as on the IO sheet. Each module gets its own polling thread, so one offline module doesn't delay the others. A module has 16 DI and 12 DO unless its entry sets `di_count` and `do_count`. A module with `do_count` 0 is never asked for outputs.
 
 To open the page from another device, set `host` to `0.0.0.0` and allow the port through Windows Firewall. The page has no login. With calling on, anyone who can reach the page can cancel a queued call or acknowledge a banner, and `app.py` prints a warning at start-up. No route can create a call or move the vehicle.
 
@@ -76,6 +79,17 @@ Tests: `python3.11 -m pytest tests -q`. They use loopback only and never reach a
 |---|---|---|---|---|
 | `192.168.2.10` | `MRU1.A`, `.B`, `.C`, `.E`, `.F`, `.G` | `MRU2.A`, `.B`, `.C`, `.E`, `.F`, `.G` | `MRU1.LED` | `MRU2.LED` |
 | `192.168.2.11` | `MRU3.A`, `.B`, `.C`, `.E`, `.F`, `.G` | `MRU4.A`, `.B`, `.C`, `.E`, `.F`, `.G` | `MRU3.LED` | `MRU4.LED` |
+
+Each block of six inputs is `.A`, `.B`, `.C`, `.E`, `.F`, `.G`, in that order.
+
+| Module | DI 0 to 5 | DI 8 to D | DI 10 to 15 | DI 18 to 1D |
+|---|---|---|---|---|
+| `192.168.2.51` | `BTU17` | `BTU19` | `BTU18` | `BTU20` |
+| `192.168.2.52` | `BTU21` | `BTU23` | `BTU22` | `BTU24` |
+
+`192.168.2.53` drives the LEDs: DO 0 is `BTU17.LED`, up to DO 7 for `BTU24.LED`.
+
+A BTU press is shown and logged, and makes no call: the AGV doesn't accept a BTU order yet.
 
 All other channels are unassigned. The IO sheet has no `.D` signal.
 

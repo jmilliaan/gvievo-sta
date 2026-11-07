@@ -1,0 +1,134 @@
+BTU button log, started 2026-11-07 14:25:33, up to 600 s
+Modules: 192.168.2.51, 192.168.2.52. Read only, FC02.
+Expected order: BTU17 to BTU24, each A B C E F G. First: BTU17.A
+
+14:25:33.365  192.168.2.51 online
+14:25:33.365  192.168.2.52 online
+14:25:57.452  192.168.2.51 DI 0 BTU17.A ON
+14:25:57.452  192.168.2.51 DI 7 (unassigned) ON
+14:25:58.093  192.168.2.51 DI 0 BTU17.A OFF after 0.64 s   next: BTU17.B
+14:25:58.093  192.168.2.51 DI 7 (unassigned) OFF after 0.64 s   next: BTU17.B
+14:25:58.637  192.168.2.51 DI 1 BTU17.B ON
+14:25:58.638  192.168.2.51 DI 7 (unassigned) ON
+14:25:59.437  192.168.2.51 DI 1 BTU17.B OFF after 0.80 s   next: BTU17.C
+14:25:59.437  192.168.2.51 DI 7 (unassigned) OFF after 0.80 s   next: BTU17.C
+14:25:59.971  192.168.2.51 DI 2 BTU17.C ON
+14:25:59.976  192.168.2.51 DI 7 (unassigned) ON
+14:26:00.766  192.168.2.51 DI 2 BTU17.C OFF after 0.80 s   next: BTU17.E
+14:26:00.770  192.168.2.51 DI 7 (unassigned) OFF after 0.80 s   next: BTU17.E
+14:26:01.250  192.168.2.51 DI 3 BTU17.E ON
+14:26:01.250  192.168.2.51 DI 7 (unassigned) ON
+14:26:02.043  192.168.2.51 DI 3 BTU17.E OFF after 0.80 s   next: BTU17.F
+14:26:02.043  192.168.2.51 DI 7 (unassigned) OFF after 0.80 s   next: BTU17.F
+14:26:04.488  192.168.2.51 DI 4 BTU17.F ON
+14:26:04.488  192.168.2.51 DI 7 (unassigned) ON
+14:26:05.433  192.168.2.51 DI 4 BTU17.F OFF after 0.95 s   next: BTU17.G
+14:26:05.433  192.168.2.51 DI 7 (unassigned) OFF after 0.95 s   next: BTU17.G
+14:26:05.909  192.168.2.51 DI 5 BTU17.G ON
+14:26:05.912  192.168.2.51 DI 7 (unassigned) ON
+14:26:06.808  192.168.2.51 DI 5 BTU17.G OFF after 0.91 s   next: BTU18.A
+14:26:06.808  192.168.2.51 DI 7 (unassigned) OFF after 0.91 s   next: BTU18.A
+14:26:36.004  192.168.2.51 DI 8 BTU19.A ON
+14:26:37.067  192.168.2.51 DI 8 BTU19.A OFF after 1.06 s   next: BTU18.A
+14:26:38.596  192.168.2.51 DI A BTU19.C ON
+14:26:39.497  192.168.2.51 DI A BTU19.C OFF after 0.91 s   next: BTU18.A
+14:26:39.767  192.168.2.51 DI B BTU19.E ON
+14:26:40.671  192.168.2.51 DI B BTU19.E OFF after 0.91 s   next: BTU18.A
+14:26:40.993  192.168.2.51 DI D BTU19.G ON
+14:26:41.838  192.168.2.51 DI D BTU19.G OFF after 0.84 s   next: BTU18.A
+14:26:42.205  192.168.2.51 DI E (unassigned) ON
+14:26:43.372  192.168.2.51 DI E (unassigned) OFF after 1.17 s   next: BTU18.A
+14:27:24.500  192.168.2.52 DI 0 BTU21.A ON
+14:27:25.248  192.168.2.52 DI 0 BTU21.A OFF after 0.75 s   next: BTU18.A
+14:27:25.729  192.168.2.52 DI 1 BTU21.B ON
+14:27:26.482  192.168.2.52 DI 1 BTU21.B OFF after 0.75 s   next: BTU18.A
+14:27:26.857  192.168.2.52 DI 2 BTU21.C ON
+14:27:27.652  192.168.2.52 DI 2 BTU21.C OFF after 0.80 s   next: BTU18.A
+14:27:28.124  192.168.2.52 DI 3 BTU21.E ON
+14:27:28.874  192.168.2.52 DI 3 BTU21.E OFF after 0.75 s   next: BTU18.A
+14:27:29.262  192.168.2.52 DI 4 BTU21.F ON
+14:27:30.060  192.168.2.52 DI 4 BTU21.F OFF after 0.80 s   next: BTU18.A
+14:27:30.540  192.168.2.52 DI 5 BTU21.G ON
+14:27:31.655  192.168.2.52 DI 5 BTU21.G OFF after 1.11 s   next: BTU18.A
+14:27:41.276  192.168.2.52 DI 8 BTU23.A ON
+14:27:41.966  192.168.2.52 DI 8 BTU23.A OFF after 0.69 s   next: BTU18.A
+14:27:42.388  192.168.2.52 DI 9 BTU23.B ON
+14:27:43.073  192.168.2.52 DI 9 BTU23.B OFF after 0.69 s   next: BTU18.A
+14:27:43.401  192.168.2.52 DI A BTU23.C ON
+14:27:43.983  192.168.2.52 DI A BTU23.C OFF after 0.58 s   next: BTU18.A
+14:27:44.409  192.168.2.52 DI B BTU23.E ON
+14:27:45.095  192.168.2.52 DI B BTU23.E OFF after 0.69 s   next: BTU18.A
+14:27:45.468  192.168.2.52 DI D BTU23.G ON
+14:27:46.315  192.168.2.52 DI D BTU23.G OFF after 0.84 s   next: BTU18.A
+14:27:46.741  192.168.2.52 DI E (unassigned) ON
+14:27:47.809  192.168.2.52 DI E (unassigned) OFF after 1.06 s   next: BTU18.A
+
+14:29:16.263  ended: Ctrl+C
+
+======================================================================
+RESULT: NOT PASSED
+Buttons seen: 21 of 48
+
+BTU17  A:ok  B:ok  C:ok  E:ok  F:ok  G:ok
+BTU18  A:--  B:--  C:--  E:--  F:--  G:--
+BTU19  A:ok  B:--  C:ok  E:ok  F:--  G:ok
+BTU20  A:--  B:--  C:--  E:--  F:--  G:--
+BTU21  A:ok  B:ok  C:ok  E:ok  F:ok  G:ok
+BTU22  A:--  B:--  C:--  E:--  F:--  G:--
+BTU23  A:ok  B:ok  C:ok  E:ok  F:--  G:ok
+BTU24  A:--  B:--  C:--  E:--  F:--  G:--
+
+Missing (27):
+  BTU18.A
+  BTU18.B
+  BTU18.C
+  BTU18.E
+  BTU18.F
+  BTU18.G
+  BTU19.B
+  BTU19.F
+  BTU20.A
+  BTU20.B
+  BTU20.C
+  BTU20.E
+  BTU20.F
+  BTU20.G
+  BTU22.A
+  BTU22.B
+  BTU22.C
+  BTU22.E
+  BTU22.F
+  BTU22.G
+  BTU23.F
+  BTU24.A
+  BTU24.B
+  BTU24.C
+  BTU24.E
+  BTU24.F
+  BTU24.G
+
+Out of order or wrong button (6):
+  expected BTU18.A, got BTU19.A
+  expected BTU19.B, got BTU19.C
+  expected BTU19.F, got BTU19.G
+  expected BTU20.A, got BTU21.A
+  expected BTU22.A, got BTU23.A
+  expected BTU23.F, got BTU23.G
+
+Inputs with no name in the config (8):
+  (unassigned) [192.168.2.51 DI 7]
+  (unassigned) [192.168.2.51 DI 7]
+  (unassigned) [192.168.2.51 DI 7]
+  (unassigned) [192.168.2.51 DI 7]
+  (unassigned) [192.168.2.51 DI 7]
+  (unassigned) [192.168.2.51 DI 7]
+  (unassigned) [192.168.2.51 DI E]
+  (unassigned) [192.168.2.52 DI E]
+
+On at the same time (6):
+  BTU17.A [192.168.2.51 DI 0] and (unassigned) [192.168.2.51 DI 7]
+  BTU17.B [192.168.2.51 DI 1] and (unassigned) [192.168.2.51 DI 7]
+  BTU17.C [192.168.2.51 DI 2] and (unassigned) [192.168.2.51 DI 7]
+  BTU17.E [192.168.2.51 DI 3] and (unassigned) [192.168.2.51 DI 7]
+  BTU17.F [192.168.2.51 DI 4] and (unassigned) [192.168.2.51 DI 7]
+  BTU17.G [192.168.2.51 DI 5] and (unassigned) [192.168.2.51 DI 7]

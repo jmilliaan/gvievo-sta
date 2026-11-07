@@ -1,9 +1,11 @@
 """The only code outside _obsolete-code that can change a physical output.
 
 Imported only when calling.leds.write_enabled is true, or by tools/led_test.py. PROTOCOL.md requires named human
-approval before any write to a real module. CoilWriter refuses a non-loopback address unless the approval file exists.
+approval before any write to a real module. CoilWriter refuses a non-loopback address unless the approval file exists
+and covers those outputs.
 """
 import ipaddress
+import json
 import struct
 from pathlib import Path
 
@@ -14,12 +16,32 @@ from .leds import desired
 from .mapping import OFF
 
 FC_WRITE_COIL = 5
-ALLOWED_CHANNELS = (0, 6)
+ALLOWED_CHANNELS = tuple(range(8))  # a CoilWriter narrows this to the module's mapped LEDs
 APPROVAL_FILE = "dio_write_approved.json"
+# What DIO-WRITE-2 approved in the owner's words. A file with a `channels` key, {ip: [channels]}, replaces this.
+DIO_WRITE_2_OUTPUTS = {"192.168.2.10": [0, 6], "192.168.2.11": [0, 6]}
 MAX_REASSERTS = 3
 MAX_FAILURES = 3
 
 OK, MISMATCH, STOPPED = "ok", "mismatch", "stopped"
+
+
+def approval_exists(state_dir):
+    return (Path(state_dir) / APPROVAL_FILE).exists()
+
+
+def outputs_approved(ip, channels, state_dir):
+    """Loopback is always allowed. A real output needs the approval file, and that file must cover it."""
+    if ipaddress.ip_address(ip).is_loopback:
+        return True
+    if not approval_exists(state_dir):
+        return False
+    try:
+        doc = json.loads((Path(state_dir) / APPROVAL_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        doc = {}
+    scope = doc.get("channels", DIO_WRITE_2_OUTPUTS) if isinstance(doc, dict) else DIO_WRITE_2_OUTPUTS
+    return set(channels) <= set(scope.get(ip, ()))
 
 
 def write_coil(sock, transaction, channel, on):
@@ -41,8 +63,8 @@ class CoilWriter:
     """One per module, used as its poller's between_cycles hook. Writes run on the poller's own socket."""
 
     def __init__(self, ip, allowed, state_dir, on_s, off_s, clock, log=None):
-        if not ipaddress.ip_address(ip).is_loopback and not (Path(state_dir) / APPROVAL_FILE).exists():
-            raise WriteNotApproved(f"{ip}: writing to a real module needs {Path(state_dir) / APPROVAL_FILE}")
+        if not outputs_approved(ip, allowed, state_dir):
+            raise WriteNotApproved(f"{ip}: writing DO {sorted(allowed)} needs approval in {Path(state_dir) / APPROVAL_FILE}")
         self.ip = ip
         self.allowed = dict(allowed)
         self.on_s = on_s

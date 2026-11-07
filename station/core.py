@@ -13,7 +13,6 @@ from . import calls as c
 from . import contract, dispatch, leds, orders, persist
 from .applog import AppLog
 from .calls import CallList, CannotCancel, UnknownBanner, UnknownCall
-from .config import MACHINES
 from .mapping import LED_BY_STATE, map_state, refs
 from .presses import Ambiguous, Press, PressDetector, Samples, Stuck, StuckCleared, TooShort
 
@@ -23,6 +22,7 @@ CYCLE_LOG_S = 60.0
 AMBIGUOUS_SHOWN_S = 10.0
 TOO_LATE_SHOWN_S = 30.0
 NOT_REACHABLE_SHOWN_S = 30.0
+NOT_SERVED_SHOWN_S = 30.0
 DROPPED_LOG_S = 3600.0
 COMMAND_WAIT_S = 2.0
 LED_OFF_WAIT_S = 2.0
@@ -165,12 +165,20 @@ class Station:
     def _make_writers(self):
         if not self.cc.write_enabled:
             return {}
-        from .dio_write import CoilWriter  # read-only runs never import this
+        from .dio_write import CoilWriter, approval_exists, outputs_approved  # read-only runs never import this
 
-        return {
-            ip: CoilWriter(ip, allowed, self.cc.state_dir, self.cc.blink_on_s, self.cc.blink_off_s, self.clock, self.log)
-            for ip, allowed in self.cc.leds.items()
-        }
+        writers = {}
+        for ip, allowed in self.cc.leds.items():
+            if not allowed:
+                continue
+            # With no file at all CoilWriter refuses and the app stops. With a file that does not cover this
+            # module, approved outputs and the buttons carry on, and this module is left alone.
+            if approval_exists(self.cc.state_dir) and not outputs_approved(ip, allowed, self.cc.state_dir):
+                self.log.event("led_writes_not_approved", ip=ip, channels=sorted(allowed))
+                continue
+            writers[ip] = CoilWriter(ip, allowed, self.cc.state_dir, self.cc.blink_on_s, self.cc.blink_off_s,
+                                     self.clock, self.log)
+        return writers
 
     def _real_link(self, on_event):
         from .link import MqttLink
@@ -252,6 +260,8 @@ class Station:
         if not self.engine:
             return False
         for module, poller in zip(self.engine.modules, self.engine.pollers):
+            if module["ip"] not in self.writers:
+                continue
             state = poller.state
             if not state.get("online"):
                 return False
@@ -290,6 +300,14 @@ class Station:
     # -- button events -------------------------------------------------------
     def _on_press(self, press):
         self.log.event("press", machine=press.machine, type=press.type, on_time=press.on_time)
+        if press.machine not in orders.MACHINES:
+            # No call: the AGV would refuse the order, and a refused call at the head of the queue holds up the MRUs.
+            self.outcomes[(press.machine, press.rise)] = "not_served"
+            self.log.event("press_not_served", machine=press.machine, type=press.type)
+            self.notes[press.machine] = (self.clock() + NOT_SERVED_SHOWN_S,
+                                         f"{press.machine}: press seen, no call made. The station does not send "
+                                         "BTU trips yet: use the AGV screen")
+            return
         if self.link and self.calls.open_for(press.machine) is None and not self._agv_reachable(self.clock()):
             self.outcomes[(press.machine, press.rise)] = "refused"
             self.log.event("press_refused_no_link", machine=press.machine, type=press.type)
@@ -751,12 +769,15 @@ class Station:
         if self.engine:
             for module, poller in zip(self.engine.modules, self.engine.pollers):
                 modules[module["ip"]] = poller.state
+        button_ip = {machine: ip for ip, buttons in self.cc.buttons.items() for machine, _ in buttons.values()}
         rows = {}
         for ip, led_map in self.cc.leds.items():
             writer = self.writers.get(ip)
             for channel, machine in led_map.items():
                 state = modules.get(ip)
                 online = bool(state and state.get("online"))
+                buttons_state = modules.get(button_ip.get(machine))
+                buttons_online = bool(buttons_state and buttons_state.get("online"))
                 note = self.notes.get(machine)
                 note_text = note[1] if note and now < note[0] else ""
                 if not note_text and machine in self.stuck:
@@ -776,12 +797,14 @@ class Station:
                     "led_read": state["do"][channel] if online else None,
                     "led_state": led_state,
                     "led_cycles": self.cycle_base.get(machine, 0) + writer.cycles[channel] if writer else 0,
-                    "module_online": online,
+                    "module_online": online and buttons_online,
+                    "buttons_online": buttons_online,
+                    "led_online": online,
                     "stuck": self.stuck.get(machine),
                     "ignored": call.ignored if call else 0,
                     "note": note_text,
                 }
-        return {machine: rows[machine] for machine in MACHINES}
+        return {machine: rows[machine] for machine in self.cc.machines}
 
     def _agv_row(self, serial, now):
         view = self.views[serial]

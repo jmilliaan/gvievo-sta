@@ -74,7 +74,7 @@
   }
   .signal {
     display: grid;
-    grid-template-columns: 1.1em 11px minmax(0, 1fr);
+    grid-template-columns: 1.5em 11px minmax(0, 1fr);
     align-items: center;
     gap: 6px;
     min-height: 22px;
@@ -184,7 +184,7 @@
   .side { display: grid; gap: 10px; min-width: 0; }
 
   /* machines */
-  #machines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #machines { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); gap: 8px; }
   #machines > .tag-bad { grid-column: 1 / -1; }
   .machine { border: 2px solid var(--line); padding: 7px 9px; min-width: 0; }
   .machine.bad { border-color: var(--bad); background: var(--bad-tint); }
@@ -283,7 +283,8 @@
     title.append(status);
     const di = buildGroup("di", module.di_names);
     const doGroup = buildGroup("do", module.do_names);
-    panel.append(title, di.group, doGroup.group);
+    panel.append(title, di.group);
+    if (module.do_names.length) panel.append(doGroup.group); // an input-only module has no outputs to show
     container.append(panel);
     return { panel, status, di: di.signals, do: doGroup.signals };
   }
@@ -567,8 +568,11 @@
   }
 
   function machineWords(machine, writesOn) {
-    if (!machine.module_online) return "Buttons and LED unknown";
-    let words = writesOn ? `LED ${machine.led_intent}` : `LED would ${machine.led_intent === "blink" ? "blink" : `be ${machine.led_intent}`}`;
+    if (!machine.module_online) {
+      const lost = machine.buttons_online ? "LED" : (machine.led_online ? "Buttons" : "Buttons and LED");
+      return `${lost} unknown${machine.note ? `. ${machine.note}` : ""}`;
+    }
+    let words = writesOn && machine.led_state !== "writes_off" ? `LED ${machine.led_intent}` : `LED would ${machine.led_intent === "blink" ? "blink" : `be ${machine.led_intent}`}`;
     words += `, read ${machine.led_read ? "on" : "off"}`;
     if (machine.led_state === "mismatch") words += `. LED_MISMATCH: wanted ${machine.led_desired ? "on" : "off"}`;
     if (machine.led_state === "stopped") words += ". WRITER_STOPPED";

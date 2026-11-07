@@ -67,7 +67,7 @@ def load(tmp_path, doc, name="config.json"):
 def start_sims(config, allow_writes=False):
     sims = {}
     for module in config["modules"]:
-        sim = SimModule(module["ip"]).start()
+        sim = SimModule(module["ip"], di_count=len(module["di"]), do_count=len(module["do"])).start()
         sim.allow_writes(allow_writes)
         sims[module["ip"]] = sim
     return sims

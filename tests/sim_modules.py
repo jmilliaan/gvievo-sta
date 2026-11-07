@@ -1,4 +1,4 @@
-"""Fake CK-TP5163 modules on loopback addresses, for tests and for a person at the screen.
+"""Fake remote IO modules on loopback addresses, for tests and for a person at the screen.
 
 Runs a Modbus TCP server on port 502 of each 127.x.x.x address, because
 engine.MODBUS_PORT is fixed. Writes are refused unless allow_writes(True): any
@@ -31,13 +31,13 @@ def _recv_exact(conn, count):
 
 
 class SimModule:
-    def __init__(self, ip, port=502):
+    def __init__(self, ip, port=502, di_count=DI_COUNT, do_count=DO_COUNT):
         if not ipaddress.ip_address(ip).is_loopback:
             raise ValueError(f"the simulator only runs on loopback, not {ip}")
         self.ip = ip
         self.port = port
-        self.di = [False] * DI_COUNT
-        self.do = [False] * DO_COUNT
+        self.di = [False] * di_count
+        self.do = [False] * do_count
         self._writes_allowed = False
         self._writes = []
         self._forbidden = []
@@ -83,7 +83,7 @@ class SimModule:
     def reboot(self):
         """Link loss, and the outputs clear, as PROTOCOL.md:55 says they reportedly do."""
         self.drop()
-        self.do = [False] * DO_COUNT
+        self.do = [False] * len(self.do)
         self.start()
 
     # -- inputs and outputs ------------------------------------------------
@@ -142,6 +142,9 @@ class SimModule:
                 if self._delay:
                     time.sleep(self._delay)
                 function = pdu[0]
+                if function == 1 and not self.do:  # an input-only module has no outputs to read
+                    self._forbidden.append((self.ip, (head + pdu).hex(" ")))
+                    return
                 if function in (1, 2):
                     _, _, count = struct.unpack(">BHH", pdu[:5])
                     bits = (self.di if function == 2 else self.do)[:count]
@@ -181,7 +184,7 @@ class SimModule:
             body = bytes([0x85, 0x01])
             conn.sendall(struct.pack(">HHHB", tid, 0, len(body) + 1, unit) + body)
             return True
-        if channel not in self._stuck and channel < DO_COUNT:
+        if channel not in self._stuck and channel < len(self.do):
             self.do[channel] = on
         if mode == "bad_echo":
             wrong = struct.pack(">BHH", 5, channel, 0xFF00 if not on else 0)
@@ -202,7 +205,7 @@ def _cli():
     sims = {}
     names = {}
     for module in config["modules"]:
-        sim = SimModule(module["ip"]).start()
+        sim = SimModule(module["ip"], di_count=len(module["di"]), do_count=len(module["do"])).start()
         sim.allow_writes(allow)
         sims[module["ip"]] = sim
         for channel, name in enumerate(module["di"]):

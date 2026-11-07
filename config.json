@@ -19,6 +19,32 @@
         "8": "MRU4.A", "9": "MRU4.B", "A": "MRU4.C", "B": "MRU4.E", "C": "MRU4.F", "D": "MRU4.G"
       },
       "do": { "0": "MRU3.LED", "6": "MRU4.LED" }
+    },
+    {
+      "ip": "192.168.2.51",
+      "di_count": 32,
+      "do_count": 0,
+      "di": {
+        "0": "BTU17.A", "1": "BTU17.B", "2": "BTU17.C", "3": "BTU17.E", "4": "BTU17.F", "5": "BTU17.G",
+        "8": "BTU19.A", "9": "BTU19.B", "A": "BTU19.C", "B": "BTU19.E", "C": "BTU19.F", "D": "BTU19.G",
+        "10": "BTU18.A", "11": "BTU18.B", "12": "BTU18.C", "13": "BTU18.E", "14": "BTU18.F", "15": "BTU18.G",
+        "18": "BTU20.A", "19": "BTU20.B", "1A": "BTU20.C", "1B": "BTU20.E", "1C": "BTU20.F", "1D": "BTU20.G"
+      }
+    },
+    {
+      "ip": "192.168.2.52",
+      "di_count": 32,
+      "do_count": 0,
+      "di": {
+        "0": "BTU21.A", "1": "BTU21.B", "2": "BTU21.C", "3": "BTU21.E", "4": "BTU21.F", "5": "BTU21.G",
+        "8": "BTU23.A", "9": "BTU23.B", "A": "BTU23.C", "B": "BTU23.E", "C": "BTU23.F", "D": "BTU23.G",
+        "10": "BTU22.A", "11": "BTU22.B", "12": "BTU22.C", "13": "BTU22.E", "14": "BTU22.F", "15": "BTU22.G",
+        "18": "BTU24.A", "19": "BTU24.B", "1A": "BTU24.C", "1B": "BTU24.E", "1C": "BTU24.F", "1D": "BTU24.G"
+      }
+    },
+    {
+      "ip": "192.168.2.53",
+      "do": { "0": "BTU17.LED", "1": "BTU18.LED", "2": "BTU19.LED", "3": "BTU20.LED", "4": "BTU21.LED", "5": "BTU22.LED", "6": "BTU23.LED", "7": "BTU24.LED" }
     }
   ],
   "calling": {
