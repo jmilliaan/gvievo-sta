@@ -128,7 +128,7 @@ def test_abort_with_and_without_agv_fault(with_fault):
 def test_led_column_is_as_decided():
     assert {n: ROWS[n].led for n in ROWS} == {
         1: "blink", 2: "off", 3: "off", 4: "blink", 5: "off", 6: "off", 7: "off", 8: "off", 9: "off",
-        10: "solid", 11: "solid", 12: "blink"}
+        10: "solid", 11: "solid", 12: "blink", 13: "off", 14: "off", 15: "off"}  # 14, 15: BTU, owner B4
 
 
 def test_refused_start_does_not_change_state():

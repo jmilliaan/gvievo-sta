@@ -142,11 +142,10 @@ def test_nothing_sent_with_send_orders_off(tmp_path):
 
 def test_nothing_sent_without_fresh_state(rig):
     rig.feed(connect(rig))
-    assert press(rig) is None
-    rig.feed(state_message(rig, idle_doc()))
-    assert rig.link.published == []
     call = press(rig)
-    assert call is not None and len(rig.link.orders()) == 1
+    assert call is not None and rig.link.published == []  # the press is taken and waits (owner, 2026-11-11)
+    rig.feed(state_message(rig, idle_doc()))
+    assert len(rig.link.orders()) == 1
     rig.clock.advance(3.1)
     rig.step()
     assert len(rig.link.orders()) == 1

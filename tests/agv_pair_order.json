@@ -1,0 +1,21 @@
+{
+  "_source": "The AGV agent's reply of 2026-11-11: built by the AGV's own order builder from the live site mission. What the AGV accepts, byte for byte in value.",
+  "orderId": "MRU1+MRU3-20261111T101500",
+  "nodes": [
+    {"nodeId": "HOME-N2", "sequenceId": 0, "released": true, "actions": []},
+    {"nodeId": "ATT", "sequenceId": 2, "released": true, "actions": [{"actionId": "MRU1+MRU3-20261111T101500:ATT", "actionType": "waitForTrigger", "blockingType": "HARD", "actionParameters": [{"key": "triggerType", "value": ["LOCAL"]}]}]},
+    {"nodeId": "MW-1", "sequenceId": 4, "released": true, "actions": [{"actionId": "MRU1+MRU3-20261111T101500:MW-1", "actionType": "waitForTrigger", "blockingType": "HARD", "actionParameters": [{"key": "triggerType", "value": ["LOCAL"]}]}]},
+    {"nodeId": "MW-3", "sequenceId": 6, "released": true, "actions": [{"actionId": "MRU1+MRU3-20261111T101500:MW-3", "actionType": "waitForTrigger", "blockingType": "HARD", "actionParameters": [{"key": "triggerType", "value": ["LOCAL"]}]}]},
+    {"nodeId": "ME-3", "sequenceId": 8, "released": true, "actions": [{"actionId": "MRU1+MRU3-20261111T101500:ME-3", "actionType": "waitForTrigger", "blockingType": "HARD", "actionParameters": [{"key": "triggerType", "value": ["LOCAL"]}]}]},
+    {"nodeId": "ME-1", "sequenceId": 10, "released": true, "actions": [{"actionId": "MRU1+MRU3-20261111T101500:ME-1", "actionType": "waitForTrigger", "blockingType": "HARD", "actionParameters": [{"key": "triggerType", "value": ["LOCAL"]}]}]},
+    {"nodeId": "HOME-N2", "sequenceId": 12, "released": true, "actions": []}
+  ],
+  "edges": [
+    {"edgeId": "HOME-N2:ATT", "sequenceId": 1, "released": true, "actions": []},
+    {"edgeId": "ATT:MW-1", "sequenceId": 3, "released": true, "actions": []},
+    {"edgeId": "MW-1:MW-3", "sequenceId": 5, "released": true, "actions": []},
+    {"edgeId": "MW-3:ME-3", "sequenceId": 7, "released": true, "actions": []},
+    {"edgeId": "ME-3:ME-1", "sequenceId": 9, "released": true, "actions": []},
+    {"edgeId": "ME-1:HOME-N2", "sequenceId": 11, "released": true, "actions": []}
+  ]
+}

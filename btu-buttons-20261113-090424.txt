@@ -1,0 +1,6 @@
+BTU button log, started 2026-11-13 09:04:24, up to 600 s
+Modules: 192.168.2.51, 192.168.2.52. Read only, FC02.
+Expected order: BTU17 to BTU24, each A B C E F G. First: BTU17.A
+
+09:04:24.876  192.168.2.52 online
+09:04:24.877  192.168.2.51 online

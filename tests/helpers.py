@@ -29,7 +29,8 @@ def wait_until(predicate, timeout=5.0, step=0.01, what="condition"):
 def fresh_ips():
     """Two loopback addresses used by no other test, so a leftover poller finds nothing."""
     n = next(_address)
-    return f"127.20.{n}.10", f"127.20.{n}.11"
+    high, low = divmod(n, 250)  # past 250 tests, carry into the second octet
+    return f"127.{20 + high}.{low}.10", f"127.{20 + high}.{low}.11"
 
 
 def raw_config(tmp_path, *, ips=None, calling=True, mqtt=False, send_orders=False, leds=False,

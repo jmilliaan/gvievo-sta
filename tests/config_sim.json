@@ -32,7 +32,11 @@
       "port": 18830,
       "credentials_file": "C:/ProgramData/gvi-station/sim-mqtt.json"
     },
-    "dispatch": { "send_orders": true },
+    "dispatch": {
+      "send_orders": true,
+      "mru": { "calls": true, "pair_wait_s": 0 },
+      "btu": { "calls": false, "pair_wait_s": 240 }
+    },
     "agvs": [
       { "serial": "agv1", "manufacturer": "gvi", "home_node": "HOME-N", "attach_node": "ATT" }
     ],

@@ -56,7 +56,11 @@ The `calling` block is all off as shipped:
 |---|---|
 | `calling.enabled` | The `station` package is not imported, and the page looks as it always has |
 | `calling.mqtt.enabled` | No MQTT library loaded and no connection. The screen says "MQTT off" |
-| `calling.dispatch.send_orders` | The station listens and maps, and publishes nothing. The screen says "Orders off" |
+| `calling.dispatch.send_orders` | Master switch for MRU and BTU alike. The station listens and maps, and publishes nothing. The screen says "Orders off" |
+| `calling.dispatch.mru.calls` | An MRU1-4 press is shown and logged and makes no call. On (the normal setting): it makes a call |
+| `calling.dispatch.mru.pair_wait_s` (a number, not on/off) | 0: one MRU machine per trip. Above 0: the first two MRU callers share one trip, and a lone call waits this many seconds from its press, then goes alone. **Send now** on its queue row ends the wait. Needs the AGV's pair support (`MRU-PAIR-PLAN.md`) |
+| `calling.dispatch.btu.calls` | A BTU17-24 press is shown and logged and makes no call. On: it makes a call, served by a BTU lap (contract v1.3, `BTU-LAP-PLAN.md`). Needs the AGV's BTU support |
+| `calling.dispatch.btu.pair_wait_s` (a number) | 240: the first two BTU callers share one lap, closer first (BTU24 end first), and a lone BTU call waits this many seconds from its press, then goes alone. 0: one BTU per lap. When MRU and BTU calls wait at once, the group able to leave goes first |
 | `calling.leds.write_enabled` | No write code loaded. The screen says what each LED would do |
 
 ## Machine calls
@@ -87,9 +91,10 @@ Each block of six inputs is `.A`, `.B`, `.C`, `.E`, `.F`, `.G`, in that order.
 | `192.168.2.51` | `BTU17` | `BTU19` | `BTU18` | `BTU20` |
 | `192.168.2.52` | `BTU21` | `BTU23` | `BTU22` | `BTU24` |
 
-`192.168.2.53` drives the LEDs: DO 0 is `BTU17.LED`, up to DO 7 for `BTU24.LED`.
+`192.168.2.53` drives the LEDs: DO 4 is `BTU17.LED`, up to DO 11 (hex `B`, the last output) for `BTU24.LED`. Nothing is on DO 0 to DO 3.
 
-A BTU press is shown and logged, and makes no call: the AGV doesn't accept a BTU order yet.
+A BTU press makes a call only with `calling.dispatch.btu.calls` on (off in the committed config until the AGV's BTU
+support is deployed and a site test with no trolleys passes). Otherwise it is shown and logged, and makes no call.
 
 All other channels are unassigned. The IO sheet has no `.D` signal.
 

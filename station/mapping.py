@@ -2,11 +2,18 @@
 
 The function does not know about `cancelling` or `adopted`: core.py reads the cancel result first and
 decides what row 4 means for an adopted call. The table is not run on a STARTUP state.
+
+A pair order (MRUa+MRUb-...) is read per machine: each call looks at its own release and take actions. The
+closer machine is AWAY between its release and its take, while the AGV serves the other one.
+
+A BTU order (contract v1.3) has one swap stop per machine and no U-turn. Each call reads its own swap action: rows 14
+and 15. A BTU call never reaches the MRU rows 6 to 9 and 13.
 """
 from dataclasses import dataclass
 
-from .calls import (ABORTED, AT_ATTACH, AT_PICKUP, AT_RELEASE, CANCELLED, CLOSED, QUEUED, RETURNING, TO_MACHINE,
-                    TO_PICKUP, TURNING)
+from . import orders
+from .calls import (ABORTED, AT_ATTACH, AT_PICKUP, AT_RELEASE, AT_SWAP, AWAY, CANCELLED, CLOSED, QUEUED,
+                    RETURNING, TO_MACHINE, TO_PICKUP, TURNING)
 
 OFF, BLINK, SOLID = "off", "blink", "solid"
 
@@ -30,8 +37,11 @@ ROWS = {
     8: Row(8, TURNING, OFF, "Second START passed, moving through the U-turn"),
     9: Row(9, AT_RELEASE, OFF, "Stopped at MW-n, waiting for trolley removal and START"),
     10: Row(10, TO_MACHINE, SOLID, "First START passed, AGV left pickup"),
-    11: Row(11, AT_PICKUP, SOLID, "Stopped at ATT, waiting for trolley and START"),  # owner, 2026-11-06: differs from the contract
+    11: Row(11, AT_PICKUP, SOLID, "Stopped at ATT, waiting for trolley and START"),  # owner, 2026-11-06, in the contract since v1.2
     12: Row(12, TO_PICKUP, BLINK, "Accepted, warning horn or driving to ATT"),
+    13: Row(13, AWAY, OFF, "Pair: released at this machine, AGV serving the other one"),
+    14: Row(14, RETURNING, OFF, "BTU: swap START passed here, AGV moving on"),
+    15: Row(15, AT_SWAP, OFF, "BTU: stopped at R2-k, waiting for the swap and START"),
 }
 
 LED_BY_STATE = {row.call_state: row.led for row in ROWS.values()}
@@ -51,26 +61,37 @@ def _action_status(state, action_id):
     return None
 
 
-def map_state(order_id, shown, state):
-    """The Row for call order `order_id` and one state message. `shown` is as the caller has saved it."""
+def map_state(order_id, shown, state, machine=None):
+    """The Row for call order `order_id` and one state message. `shown` is as the caller has saved it.
+    `machine` is the call's own machine, which a pair order needs."""
     if state["orderId"] != order_id:
         return ROWS[2] if shown else ROWS[1]
+    pair = orders.machines_of(order_id)
     if not state["nodeStates"]:
-        if state["lastNodeSequenceId"] == 8:
+        if state["lastNodeSequenceId"] == (orders.final_seq(pair) if pair else orders.FINAL_SEQ[1]):
             return ROWS[3]
         for error in state["errors"]:
             if error.get("errorType") == "DEPARTURE_CANCELLED" and order_id in refs(error, "orderId"):
                 return ROWS[4]
         return ROWS[5]
     att = _action_status(state, f"{order_id}:ATT")
-    mw = _action_status(state, f"{order_id}:MW")
-    me = _action_status(state, f"{order_id}:ME")
+    if pair and orders.group_of(pair[0]) == "BTU":
+        swap = _action_status(state, orders.swap_action_id(order_id, machine if machine in pair else pair[0]))
+        if swap == "FINISHED":
+            return ROWS[14]
+        if swap == "RUNNING":
+            return ROWS[15]
+        return ROWS[10] if att == "FINISHED" else ROWS[11] if att == "RUNNING" else ROWS[12]
+    paired = len(pair) == 2 and machine in pair
+    release, take = orders.action_ids(order_id, machine, paired) if paired else (f"{order_id}:MW", f"{order_id}:ME")
+    mw = _action_status(state, release)
+    me = _action_status(state, take)
     if me == "FINISHED":
         return ROWS[6]
     if me == "RUNNING":
         return ROWS[7]
     if mw == "FINISHED":
-        return ROWS[8]
+        return ROWS[13] if paired and machine == pair[0] else ROWS[8]
     if mw == "RUNNING":
         return ROWS[9]
     if att == "FINISHED":

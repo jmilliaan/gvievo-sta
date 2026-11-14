@@ -66,7 +66,8 @@ def server(tmp_path):
 
 def test_no_route_can_create_a_call_or_send_an_order(server):
     assert app.ROUTES == (
-        ("GET", "/"), ("GET", "/api/state"), ("POST", "/api/calls/<seq>/cancel"), ("POST", "/api/banners/<id>/ack"))
+        ("GET", "/"), ("GET", "/api/state"), ("POST", "/api/calls/<seq>/cancel"), ("POST", "/api/calls/<seq>/go"),
+        ("POST", "/api/banners/<id>/ack"))
     for path in ("/api/calls", "/api/calls/1", "/api/orders", "/api/calls/new", "/api/leds", "/api/calls/1/start"):
         assert server.request("POST", path)[0] == 404, path
     assert server.station.calls.open_calls() == []

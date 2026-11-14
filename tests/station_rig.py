@@ -55,13 +55,15 @@ class FakeLink:
 
 class Rig:
     def __init__(self, tmp_path, *, keep_state=False, before=None, mqtt=False, send_orders=False, link=None, ips=None,
-                 engine=None):
+                 engine=None, edit=None):
         self.tmp_path = tmp_path
         if not keep_state and (tmp_path / "state" / "calls.json").exists():
             (tmp_path / "state" / "calls.json").unlink()
         if before:
             before()
         self.doc = raw_config(tmp_path, mqtt=mqtt, send_orders=send_orders, ips=ips)
+        if edit:
+            edit(self.doc)  # e.g. add the BTU modules and switch BTU calls on
         self.config = load(tmp_path, self.doc)
         self.cc = sc.parse(self.config, ROOT)
         self.clock = Clock()

@@ -5,14 +5,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 _MACHINE = r"(MRU[1-4]|BTU1[7-9]|BTU2[0-4])"
-BUTTON_RE = re.compile(rf"^{_MACHINE}\.([ABCEFG])$")
+_WIRED = r"(MRU[1-4]|BTU9|BTU1[0-9]|BTU2[0-4])"  # BTU9-16: buttons wired, not served yet (BTU9-16-PLAN.md)
+BUTTON_RE = re.compile(rf"^{_WIRED}\.([ABCEFG])$")
 LED_RE = re.compile(rf"^{_MACHINE}\.LED$")
 SERIAL_RE = re.compile(r"^agv[0-9]+$")
 MRU_MACHINES = ("MRU1", "MRU2", "MRU3", "MRU4")
 BTU_MACHINES = tuple(f"BTU{number}" for number in range(17, 25))
 MACHINES = MRU_MACHINES + BTU_MACHINES
+WIRED_ONLY = tuple(f"BTU{number}" for number in range(9, 17))  # read and logged, never a call: no LEDs, no contract yet
 TYPES = "ABCEFG"
-LED_CHANNELS = (0, 6)  # MRU. A BTU has one fixed output: BTU17 is DO0, up to BTU24 on DO7
+LED_CHANNELS = (0, 6)  # MRU. A BTU has one fixed output: BTU17 is DO4, up to BTU24 on DO11 (hex B), the last output. Nothing is on DO0 to DO3
 
 SHAPE = {
     "enabled": None,
@@ -20,7 +22,9 @@ SHAPE = {
     "log_dir": None,
     "press": {"min_on_s": None, "release_s": None, "held_warn_s": None},
     "mqtt": {"enabled": None, "host": None, "port": None, "credentials_file": None},
-    "dispatch": {"send_orders": None},
+    "dispatch": {"send_orders": None,
+                 "mru": {"calls": None, "pair_wait_s": None},
+                 "btu": {"calls": None, "pair_wait_s": None}},
     "agvs": [{"serial": None, "manufacturer": None, "home_node": None, "attach_node": None}],
     "leds": {"write_enabled": None, "blink_on_s": None, "blink_off_s": None, "cycle_warn": None},
 }
@@ -45,7 +49,11 @@ class CallingConfig:
     mqtt_host: str
     mqtt_port: int
     credentials_file: str
-    send_orders: bool
+    send_orders: bool  # calling.dispatch.send_orders: any order to the AGV at all, MRU or BTU
+    mru_calls: bool  # calling.dispatch.mru.calls: an MRU1-4 press makes a call. Off: press_not_served
+    pair_wait_s: float  # calling.dispatch.mru.pair_wait_s. 0: every MRU call goes alone, at once
+    btu_calls: bool  # calling.dispatch.btu.calls: a BTU17-24 press makes a call (contract v1.3). Off: press_not_served
+    btu_pair_wait_s: float  # calling.dispatch.btu.pair_wait_s. 0: every BTU call goes alone, at once
     agvs: list
     write_enabled: bool
     blink_on_s: float
@@ -63,6 +71,8 @@ class CallingConfig:
             "state_dir": str(self.state_dir), "log_dir": str(self.log_dir), "min_on_s": self.min_on_s,
             "release_s": self.release_s, "held_warn_s": self.held_warn_s, "mqtt_enabled": self.mqtt_enabled,
             "mqtt_host": self.mqtt_host, "mqtt_port": self.mqtt_port, "send_orders": self.send_orders,
+            "mru": {"calls": self.mru_calls, "pair_wait_s": self.pair_wait_s},
+            "btu": {"calls": self.btu_calls, "pair_wait_s": self.btu_pair_wait_s},
             "agvs": self.agvs, "write_enabled": self.write_enabled, "blink_on_s": self.blink_on_s,
             "blink_off_s": self.blink_off_s, "cycle_warn": self.cycle_warn,
         }
@@ -103,11 +113,11 @@ def _flag(block, key, where):
 
 
 def _led_channels(machine):
-    return LED_CHANNELS if machine in MRU_MACHINES else (BTU_MACHINES.index(machine),)
+    return LED_CHANNELS if machine in MRU_MACHINES else (BTU_MACHINES.index(machine) + 4,)  # BTU17 is DO4: nothing on DO0 to DO3
 
 
 def _io_maps(config):
-    """The MRUs are always required. The BTUs are all there or all absent."""
+    """The MRUs are always required. BTU17-24 are all there or all absent, and so are the BTU9-16 buttons."""
     buttons, leds = {}, {}
     seen = {}
     lamps = {}
@@ -120,7 +130,7 @@ def _io_maps(config):
                 continue
             match = BUTTON_RE.match(name)
             if not match:
-                raise ConfigError(f"{ip} DI {channel:X}: {name} is not a button name (MRU1 to MRU4, BTU17 to BTU24, A B C E F G)")
+                raise ConfigError(f"{ip} DI {channel:X}: {name} is not a button name (MRU1 to MRU4, BTU9 to BTU24, A B C E F G)")
             if name in seen:
                 raise ConfigError(f"{name} is on two channels")
             seen[name] = True
@@ -141,8 +151,11 @@ def _io_maps(config):
                 raise ConfigError(f"{name} is on two channels")
             lamps[match.group(1)] = True
             leds[ip][channel] = match.group(1)
-    has_btu = any(name.startswith("BTU") for name in [*seen, *lamps])
+    has_btu = any(name.split(".")[0] in BTU_MACHINES for name in [*seen, *lamps])
     machines = MACHINES if has_btu else MRU_MACHINES
+    wired = [name for name in seen if name.split(".")[0] in WIRED_ONLY]
+    if wired and len(wired) != len(WIRED_ONLY) * len(TYPES):
+        raise ConfigError(f"BTU9-16 buttons: found {len(wired)}, expected all {len(WIRED_ONLY) * len(TYPES)} or none")
     for machine in machines:
         for kind in TYPES:
             if f"{machine}.{kind}" not in seen:
@@ -200,12 +213,19 @@ def parse(config, app_dir):
 
     mqtt = block["mqtt"]
     mqtt_enabled = _flag(mqtt, "enabled", "calling.mqtt")
-    send_orders = _flag(block["dispatch"], "send_orders", "calling.dispatch")
+    dispatch = block["dispatch"]
+    send_orders = _flag(dispatch, "send_orders", "calling.dispatch")
+    mru_calls = _flag(dispatch["mru"], "calls", "calling.dispatch.mru")
+    pair_wait = _number(dispatch["mru"], "pair_wait_s", "calling.dispatch.mru", 0)
+    btu_calls = _flag(dispatch["btu"], "calls", "calling.dispatch.btu")
+    btu_pair_wait = _number(dispatch["btu"], "pair_wait_s", "calling.dispatch.btu", 0)
     if send_orders and not mqtt_enabled:
         raise ConfigError("calling.dispatch.send_orders needs calling.mqtt.enabled")
     username, password = _credentials(mqtt, app_dir) if mqtt_enabled else ("", "")
 
     buttons, leds, machines = _io_maps(config)
+    if btu_calls and machines == MRU_MACHINES:
+        raise ConfigError("calling.dispatch.btu.calls needs the BTU17-24 buttons and LEDs in modules")
 
     def folder(value):
         path = Path(value)
@@ -215,7 +235,8 @@ def parse(config, app_dir):
         state_dir=folder(block["state_dir"]), log_dir=folder(block["log_dir"]),
         min_on_s=min_on, release_s=release, held_warn_s=held,
         mqtt_enabled=mqtt_enabled, mqtt_host=mqtt["host"], mqtt_port=mqtt["port"],
-        credentials_file=str(mqtt["credentials_file"]), send_orders=send_orders, agvs=agvs,
+        credentials_file=str(mqtt["credentials_file"]), send_orders=send_orders, mru_calls=mru_calls,
+        pair_wait_s=pair_wait, btu_calls=btu_calls, btu_pair_wait_s=btu_pair_wait, agvs=agvs,
         write_enabled=_flag(leds_block, "write_enabled", "calling.leds"),
         blink_on_s=blink_on, blink_off_s=blink_off, cycle_warn=cycle_warn,
         buttons=buttons, leds=leds, machines=machines, username=username, password=password,

@@ -4,6 +4,7 @@ Not for starting the real AGV moving. Own client id, never gvi-station, which th
 Refuses any broker other than 127.0.0.1 without --real. Every send is logged.
 
   python3.11 tools/test_sender.py --machine MRU3 --seen 1042 --password-file creds.json
+  python3.11 tools/test_sender.py --machine MRU1+MRU3 --seen 1042 --password-file creds.json   (a pair, v1.2 proposal)
   python3.11 tools/test_sender.py --cancel MRU3-20261105T081530 --password-file creds.json
   python3.11 tools/test_sender.py --raw body.json --topic order --password-file creds.json
 """
@@ -29,6 +30,16 @@ def check_host(host, real):
         raise SystemExit(f"refusing broker {host}: pass --real to reach anything other than {LOOPBACK}")
 
 
+def machines_arg(text):
+    """MRUn, BTUn, or two of one group joined by +, as a list in circuit order."""
+    names = text.split("+")
+    groups = {orders.group_of(n) for n in names}
+    if not 1 <= len(names) <= 2 or len(set(names)) != len(names) or None in groups or len(groups) != 1:
+        raise argparse.ArgumentTypeError(f"{text!r}: give one of {', '.join(orders.CIRCUIT)}, or two of one group "
+                                         "joined by +")
+    return orders.circuit_order(names)
+
+
 def build_body(args, now_utc, now_local):
     agv = {"serial": args.serial, "manufacturer": args.manufacturer, "home_node": "HOME-N", "attach_node": "ATT"}
     if args.raw:
@@ -50,7 +61,7 @@ def parser():
     p.add_argument("--serial", default="agv1")
     p.add_argument("--manufacturer", default="gvi")
     p.add_argument("--header", type=int, default=0)
-    p.add_argument("--machine", choices=sorted(orders.MACHINES))
+    p.add_argument("--machine", type=machines_arg, help="MRUn, or MRUa+MRUb for a pair")
     p.add_argument("--order-id")
     p.add_argument("--seen", type=int, default=0, help="seenStateHeaderId")
     p.add_argument("--cancel", metavar="ORDER_ID")

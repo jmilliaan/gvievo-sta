@@ -23,12 +23,20 @@ AGV = {"serial": "agv1", "link": "fresh", "link_reason": "", "connection": "ONLI
        "emergency_stop": "NONE", "errors": []}
 BASE = {
     "enabled": True, "flags": {"mqtt": True, "send_orders": True, "led_writes": False}, "agvs": [AGV],
-    "current": None, "queue": [], "recent": [], "banners": [], "alerts": [],
+    "current": None, "trip": [], "queue": [], "recent": [], "banners": [], "alerts": [],
     "machines": {f"MRU{n}": MACHINE for n in range(1, 5)},
 }
 CALL = {"seq": 17, "machine": "MRU3", "type": "C", "state": "AT_PICKUP", "agv": "agv1",
         "order_id": "MRU3-20261105T081530", "cancelling": False, "adopted": False, "send_stop": None, "requeues": 0,
-        "note": "", "pressed_at": "", "ignored": 0}
+        "note": "", "pressed_at": "", "ignored": 0, "pair": []}
+PAIR_ID = "MRU1+MRU3-20261111T081530"
+
+
+def pair_case(near_state, far_state):
+    near = dict(CALL, seq=21, machine="MRU1", type="A", state=near_state, order_id=PAIR_ID, pair=["MRU3"])
+    far = dict(CALL, seq=20, machine="MRU3", type="C", state=far_state, order_id=PAIR_ID, pair=["MRU1"])
+    current = far if near_state == "AWAY" else near
+    return case(current=current, trip=[near, far])
 
 
 def case(agv=None, current=None, queue=None, **others):
@@ -88,6 +96,13 @@ CASES = {
     "two_waiting": case(agv={"not_free_reasons": ["STATE_STALE"], "free": False},
                         queue=[{}, {"seq": 18, "machine": "MRU1", "type": "A"}]),
     "not_ready_alone": case(agv={"not_free_reasons": ["NOT_READY"], "free": False}),
+    "pair_pickup": pair_case("AT_PICKUP", "AT_PICKUP"),
+    "pair_near_release": pair_case("AT_RELEASE", "TO_MACHINE"),
+    "pair_far_release": pair_case("AWAY", "AT_RELEASE"),
+    "pair_far_take": pair_case("AWAY", "AT_ATTACH"),
+    "pair_near_take": pair_case("AT_ATTACH", "RETURNING"),
+    "pair_waiting": case(queue=[{"pair_wait_until": "08:21"}]),
+    "pair_queued": case(queue=[{"pair": ["MRU1"]}, {"seq": 18, "machine": "MRU1", "type": "A", "pair": ["MRU3"]}]),
 }
 
 HARNESS = """
@@ -393,4 +408,38 @@ def test_unknown_reason_is_shown_raw(rendered):
 def test_page_has_no_button_that_could_start_anything():
     page = (ROOT / "index.html").read_text(encoding="utf-8")
     assert set(re.findall(r'element\("button", "", "([^"]+)"\)', page)) == {"Acknowledge", "Cancel"}
-    assert set(re.findall(r"post\(`([^`]+)`\)", page)) == {"/api/banners/${item.id}/ack", "/api/calls/${call.seq}/cancel"}
+    assert set(re.findall(r"post\(`([^`]+)`\)", page)) == {"/api/banners/${item.id}/ack", "/api/calls/${call.seq}/cancel",
+                                                              "/api/calls/${call.seq}/go"}
+
+
+def test_a_pair_says_how_to_hitch_both_trolleys(rendered):
+    text = rendered["pair_pickup"]["text"]
+    assert "Pair trip: MRU1 then MRU3" in text
+    assert "Hitch 2 empty trolleys in a row, any order: MRU1 type A, MRU3 type C." in text
+
+
+def test_a_pair_names_the_trolley_to_unhitch_and_the_one_that_stays(rendered):
+    assert "Unhitch only the MRU1 trolley (type A). The MRU3 trolley stays on." in rendered["pair_near_release"]["text"]
+    far = rendered["pair_far_release"]
+    assert "Take the last empty trolley off" in far["text"]
+    assert "MRU1 (type A): Released, AGV at the other machine" in far["text"]
+
+
+def test_a_pair_take_puts_the_full_trolleys_in_a_row(rendered):
+    assert "Hitch the full trolley, then press START." in rendered["pair_far_take"]["text"]
+    assert "Hitch the full MRU1 trolley in the row with the MRU3 one" in rendered["pair_near_take"]["text"]
+
+
+@pytest.mark.parametrize("name,step", [
+    ("pair_pickup", "Pickup"), ("pair_near_release", "MRU1 release"), ("pair_far_release", "MRU3 release"),
+    ("pair_far_take", "MRU3 take"), ("pair_near_take", "MRU1 take"),
+])
+def test_the_pair_stepper_marks_the_stop(rendered, name, step):
+    assert re.search(r'class="step\s+now"[^>]*aria-current="step"[^>]*>' + re.escape(step) + "<",
+                     rendered[name]["currentHtml"])
+
+
+def test_the_queue_says_when_a_lone_call_goes_alone(rendered):
+    assert "waiting for a second MRU call until 08:21, then goes alone" in rendered["pair_waiting"]["text"]
+    queued = rendered["pair_queued"]["text"]
+    assert "sending order with MRU1" in queued and "goes with MRU3" in queued

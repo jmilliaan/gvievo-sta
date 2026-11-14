@@ -13,15 +13,18 @@ from engine import Engine, load_config
 HERE = Path(__file__).resolve().parent
 MAX_BODY = 1024
 DRAIN_LIMIT = 65536
-# Every route there is. None creates a call, sends an order or switches an output.
+# Every route there is. None creates a call or switches an output. Only go makes an order leave sooner: it ends
+# the pair wait of a call that is already queued.
 ROUTES = (
     ("GET", "/"),
     ("GET", "/api/state"),
     ("POST", "/api/calls/<seq>/cancel"),
+    ("POST", "/api/calls/<seq>/go"),
     ("POST", "/api/banners/<id>/ack"),
 )
 _POST_PATHS = (
     (re.compile(r"^/api/calls/(\d+)/cancel$"), "cancel"),
+    (re.compile(r"^/api/calls/(\d+)/go$"), "go"),
     (re.compile(r"^/api/banners/(\d+)/ack$"), "ack"),
 )
 

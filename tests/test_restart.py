@@ -2,6 +2,7 @@
 import pytest
 
 from station import calls as c
+from station import contract
 from station_helpers import connect, free_agv, idle_doc, state_message, trip_doc
 from station_rig import Rig, press_event
 
@@ -71,16 +72,18 @@ def test_agv_lost_the_order_during_the_restart_aborts(tmp_path, after):
     assert rig.station.calls.recent[-1].state == c.ABORTED
 
 
-def test_restart_withdraws_a_queued_order_and_never_resends_it(tmp_path, after):
+def test_restart_keeps_a_queued_order_and_resends_it_only_after_a_fresh_state(tmp_path, after):
+    # Contract section 9: the list is reloaded and the queue waits (owner, 2026-11-11: nothing is dropped).
     order_id = first_run(tmp_path, None)
     rig = after()
     rig.step()
     call = rig.station.calls.open_for("MRU3")
-    assert call.state == c.QUEUED and call.order_id == order_id and call.cancelling
+    assert call.state == c.QUEUED and call.order_id == order_id and not call.cancelling
+    assert rig.link.orders() == []
     rig.feed(connect(rig), state_message(rig, idle_doc()))
-    rig.clock.advance(7)
-    rig.feed(state_message(rig, idle_doc()))
-    assert rig.link.orders() == [] and rig.station.calls.open_for("MRU3") is None
+    sent = rig.link.orders()
+    assert len(sent) == 1 and sent[0]["orderId"] == order_id
+    assert sent[0]["seenStateHeaderId"] == rig.station.views["agv1"].last_header_id
 
 
 def test_nothing_sent_until_a_fresh_state(tmp_path, after):
@@ -187,13 +190,17 @@ def test_button_held_over_restart_makes_no_call(tmp_path, after):
     assert rig.station.calls.open_calls() == []
 
 
-def test_restart_after_cancelled_warning_is_not_retried(tmp_path, after):
+def test_restart_after_cancelled_warning_waits_again_and_retries_with_a_new_id(tmp_path, after):
     order_id = first_run(tmp_path, "TO_PICKUP")
     rig = after()
     call = rig.station.calls.open_for("MRU3")
     rig.feed(connect(rig), state_message(rig, trip_doc("Requeued", order_id)))
-    assert call.state == c.CANCELLED and rig.station.calls.open_for("MRU3") is None
-    assert rig.link.orders() == [] and "Press again" in rig.station.calls.banners[0]["text"]
+    assert rig.station.calls.open_for("MRU3") is call and call.requeues == 1
+    assert rig.station.calls.banners == []
+    rig.clock.advance(contract.RESEND_S)
+    rig.feed(state_message(rig, idle_doc()))
+    sent = rig.link.orders()
+    assert len(sent) == 1 and sent[0]["orderId"] != order_id and call.order_id == sent[0]["orderId"]
 
 
 def test_adopted_call_row_4_does_not_send(tmp_path, after):

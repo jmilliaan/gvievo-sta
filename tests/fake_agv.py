@@ -14,7 +14,7 @@ import paho.mqtt.client as mqtt
 
 STATE_PERIOD_S = 0.2
 RECENT_S = 5.0
-_ORDER_ID = re.compile(r"^MRU[1-4]-")
+_ORDER_ID = re.compile(r"^MRU[1-4](\+MRU[1-4])?-")
 
 
 def _stamp():
@@ -336,9 +336,14 @@ class FakeAgv:
     def press_start(self):
         """True if it passes. Refused as contract section 7 says: the action stays RUNNING."""
         with self.lock:
-            need_trolley = self.current_action in ("ATT", "ME")
+            kind = self.current_action.split("-")[0]
+            # A pair (contract v1.2 proposal): at the near release one trolley is still towed for the far machine.
+            later_release = any(a["actionStatus"] == "WAITING" and ":MW" in a["actionId"] for a in self.actions)
+            need_trolley = kind in ("ATT", "ME") or (kind == "MW" and later_release)
             reason = None
-            if self.trolley is None:
+            if kind == "R2":
+                pass  # a BTU swap stop has no trolley interlock (AGV plan O10, contract v1.3 section 7)
+            elif self.trolley is None:
                 reason = "TROLLEY_UNKNOWN"
             elif need_trolley and self.trolley != "present":
                 reason = "NO_TROLLEY"
@@ -424,6 +429,40 @@ class FakeAgv:
         stage("RETURNING")
         self.arrive()
         stage("CLOSED")
+        self.set_trolley("none")
+
+
+    def run_pair_trip(self, on_stop=None):
+        """A pair, as the order lists it: ATT, near release, far release, U-turn, far take, near take, home.
+        `on_stop(action)` lets a test look at each stop, called with "ATT", "MW-1", ..., then "HOME"."""
+        for node in list(self.nodes):
+            self.arrive()
+            action = self.current_action
+            if on_stop:
+                on_stop(action or "HOME")
+            if action is None:
+                break
+            kind = action.split("-")[0]
+            later_release = any(a["actionStatus"] == "WAITING" and ":MW" in a["actionId"] for a in self.actions
+                                if not a["actionId"].endswith(f":{action}"))
+            self.set_trolley("present" if kind in ("ATT", "ME") or later_release else "none")
+            assert self.press_start(), self.errors
+            self.warning_done()
+        self.set_trolley("none")
+
+    def run_btu_trip(self, on_stop=None):
+        """A BTU lap (contract v1.3), as the order lists it: ATT, each swap stop, home. No U-turn.
+        `on_stop(action)` is called with "ATT", "R2-1", ..., then "HOME"."""
+        for node in list(self.nodes):
+            self.arrive()
+            action = self.current_action
+            if on_stop:
+                on_stop(action or "HOME")
+            if action is None:
+                break
+            self.set_trolley("present")
+            assert self.press_start(), self.errors
+            self.warning_done()
         self.set_trolley("none")
 
 

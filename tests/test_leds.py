@@ -123,7 +123,7 @@ def test_only_a_modules_mapped_outputs_can_be_written(channel):
 
     left, right = socket.socketpair()
     left.settimeout(0.2)  # without the guard this would wait for a reply: fail, don't hang
-    for beyond_the_leds in (8, 9, 10, 11):
+    for beyond_the_leds in (12, 13):
         with pytest.raises(ValueError):
             write_coil(left, 1, beyond_the_leds, True)
     writer = CoilWriter("127.0.0.1", {0: "MRU1", 6: "MRU2"}, ".", 1, 1, time.monotonic)

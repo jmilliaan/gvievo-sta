@@ -154,6 +154,7 @@ def test_committed_config_still_names_every_channel():
     real = engine.load_config(ROOT / "config.json")
     assert [(m["ip"], sum(map(bool, m["di"])), sum(map(bool, m["do"]))) for m in real["modules"]] == [
         ("192.168.2.10", 12, 2), ("192.168.2.11", 12, 2),
+        ("192.168.2.41", 24, 0), ("192.168.2.42", 24, 0),  # BTU9-16 buttons, wired, not served (2026-11-13)
         ("192.168.2.51", 24, 0), ("192.168.2.52", 24, 0), ("192.168.2.53", 0, 8)]
 
 

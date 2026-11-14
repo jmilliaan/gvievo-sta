@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BTU9-16 button test, 2026-11-13</title>
+<style>
+  @page { size: A4; margin: 12mm 14mm; }
+  :root { --ink: #1b1f24; --mute: #5b6470; --line: #c9ced6; --ok: #e3f1e6; --okt: #1f6b35;
+          --bad: #fbe1df; --badt: #a3261b; --sh: #fff1cf; --sht: #8a5a00; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 9.5pt/1.35 "Segoe UI", Arial, sans-serif; color: var(--ink); background: #fff; }
+  h1 { font-size: 15pt; margin: 0 0 1.5mm; }
+  h2 { font-size: 11pt; margin: 4.5mm 0 1.5mm; padding-bottom: 1mm; border-bottom: 1.5px solid var(--ink); }
+  .meta { color: var(--mute); font-size: 9.5pt; margin-bottom: 3mm; }
+  .verdict { display: inline-block; font-weight: 700; color: #fff; background: var(--badt); padding: 1mm 3mm; border-radius: 2px; margin-right: 3mm; }
+  code, .di { font-family: Consolas, "Courier New", monospace; font-size: 9.5pt; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid var(--line); padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #f1f3f6; font-size: 9.5pt; }
+  .grid td, .grid th { text-align: center; width: 12%; }
+  .grid td:first-child, .grid th:first-child { text-align: left; width: 16%; font-weight: 700; }
+  .grid td { font-size: 9pt; line-height: 1.15; height: 8mm; padding: 0.8mm 1.5mm; }
+  .grid td:first-child small { display: inline; margin-left: 1.5mm; }
+  .check td, .check th { padding: 1mm 2mm; }
+  .check td:nth-child(2), .check td:nth-child(3) { white-space: nowrap; }
+  .grid small { display: block; color: var(--mute); font-family: Consolas, monospace; font-size: 7.5pt; }
+  .ok { background: var(--ok); color: var(--okt); }
+  .no { background: var(--bad); color: var(--badt); font-weight: 700; }
+  .sh { background: var(--sh); color: var(--sht); font-weight: 700; }
+  .legend { margin-top: 2mm; font-size: 9pt; color: var(--mute); }
+  .legend span { display: inline-block; padding: 0 2mm; margin-right: 3mm; border: 1px solid var(--line); }
+  .check td:first-child { font-weight: 700; white-space: nowrap; }
+  .tag { font-weight: 700; }
+  .tag.no { background: none; }
+  .tag.sh { background: none; }
+  p { margin: 1.5mm 0; }
+  .foot { margin-top: 5mm; font-size: 8.5pt; color: var(--mute); }
+</style>
+</head>
+<body>
+  <h1>BTU9–16 button test</h1>
+  <div class="meta">2026-11-13, 16:00–16:03 · tool <code>btu9_16_button_log.py</code> (read only, CONFIG mode) · modules 192.168.2.41 (BTU9–12) and 192.168.2.42 (BTU13–16) · raw log <code>btu9-16-buttons-20261113-160013.txt</code></div>
+  <p><span class="verdict">NOT PASSED</span> 35 of 48 buttons seen on the input the config expects. <b>13 to check:</b> BTU14 and BTU16 gave nothing at all (12 buttons), and BTU11.G lands one input up.</p>
+
+  <h2>Result per button</h2>
+  <table class="grid">
+    <tr><th>Machine</th><th>A</th><th>B</th><th>C</th><th>E</th><th>F</th><th>G</th></tr>
+    <tr><td>BTU9 <small>.41</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU10 <small>.41</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU11 <small>.41</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="sh">on DI 16<small>exp. DI 15</small></td></tr>
+    <tr><td>BTU12 <small>.41</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU13 <small>.42</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU14 <small>.42</small></td><td class="no">none<small>DI 8</small></td><td class="no">none<small>DI 9</small></td><td class="no">none<small>DI A</small></td><td class="no">none<small>DI B</small></td><td class="no">none<small>DI C</small></td><td class="no">none<small>DI D</small></td></tr>
+    <tr><td>BTU15 <small>.42</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU16 <small>.42</small></td><td class="no">none<small>DI 18</small></td><td class="no">none<small>DI 19</small></td><td class="no">none<small>DI 1A</small></td><td class="no">none<small>DI 1B</small></td><td class="no">none<small>DI 1C</small></td><td class="no">none<small>DI 1D</small></td></tr>
+  </table>
+  <div class="legend"><span class="ok">ok</span> right input <span class="no">none</span> no input changed (the log can't tell whether it was pressed) <span class="sh">on DI x</span> works, but on another input than the config says</div>
+
+  <h2>What to check on site</h2>
+  <table class="check">
+    <tr><th>Button</th><th>Module · input</th><th>Seen</th><th>Check</th></tr>
+    <tr><td>BTU14, all six</td><td class="di">.42 · DI 8–D</td><td><span class="tag no">no signal</span></td><td rowspan="2">Was it pressed? If yes, a whole machine silent points at something shared, not six buttons: its cable, connector or supply. Both silent machines sit on the same terminal groups of .42 (DI 8–F and 18–1F), while the matching groups on .41 (BTU10, BTU12) work. Check the common/supply of those two groups on .42 first.</td></tr>
+    <tr><td>BTU16, all six</td><td class="di">.42 · DI 18–1D</td><td><span class="tag no">no signal</span></td></tr>
+    <tr><td>BTU11.G</td><td class="di">.41 · DI 16</td><td><span class="tag sh">G + 1</span></td><td>The G-moved-up wiring seen before on BTU22 and BTU24. DI 15 never changed. Either move G back to DI 15, or set BTU11.G on DI 16 in the config.</td></tr>
+  </table>
+
+  <h2>Also confirm</h2>
+  <p><b>Was BTU14 walked?</b> The gap between BTU13.G (16:01:56) and BTU15.A (16:02:22) is 26 s. Between the other machines it was 10–13 s. That fits someone stopping at BTU14 and getting no signal, but the log alone can't prove it.</p>
+  <p><b>Was BTU16 walked?</b> After BTU15.G at 16:02:29, nothing changed on either module for 86 s, until Ctrl+C at 16:03:55. If BTU16 was pressed in that time, its six inputs are dead too.</p>
+  <p>The tool's "out of order" list is left out. After BTU11.G went to DI 16, the tool kept expecting BTU11.G, so the later presses were reported against it. For the same reason it lists DI 16 as an input with no name in the config.</p>
+
+  <div class="foot">After the fixes, run <code>tools/btu9_16_button_log.py</code> again (station stopped) or <code>tools/btu9_16_button_check.py</code> (station running, restarted with the new config) to confirm all 48.</div>
+</body>
+</html>

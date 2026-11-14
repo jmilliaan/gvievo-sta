@@ -21,12 +21,34 @@
       "do": { "0": "MRU3.LED", "6": "MRU4.LED" }
     },
     {
+      "ip": "192.168.2.41",
+      "di_count": 32,
+      "do_count": 0,
+      "di": {
+        "0": "BTU9.A", "1": "BTU9.B", "2": "BTU9.C", "3": "BTU9.E", "4": "BTU9.F", "5": "BTU9.G",
+        "8": "BTU10.A", "9": "BTU10.B", "A": "BTU10.C", "B": "BTU10.E", "C": "BTU10.F", "D": "BTU10.G",
+        "10": "BTU11.A", "11": "BTU11.B", "12": "BTU11.C", "13": "BTU11.E", "14": "BTU11.F", "16": "BTU11.G",
+        "18": "BTU12.A", "19": "BTU12.B", "1A": "BTU12.C", "1B": "BTU12.E", "1C": "BTU12.F", "1D": "BTU12.G"
+      }
+    },
+    {
+      "ip": "192.168.2.42",
+      "di_count": 32,
+      "do_count": 0,
+      "di": {
+        "0": "BTU13.A", "1": "BTU13.B", "2": "BTU13.C", "3": "BTU13.E", "4": "BTU13.F", "5": "BTU13.G",
+        "8": "BTU14.A", "9": "BTU14.B", "A": "BTU14.C", "B": "BTU14.E", "C": "BTU14.F", "D": "BTU14.G",
+        "10": "BTU15.A", "11": "BTU15.B", "12": "BTU15.C", "13": "BTU15.E", "14": "BTU15.F", "15": "BTU15.G",
+        "18": "BTU16.A", "19": "BTU16.B", "1A": "BTU16.C", "1B": "BTU16.E", "1C": "BTU16.F", "1D": "BTU16.G"
+      }
+    },
+    {
       "ip": "192.168.2.51",
       "di_count": 32,
       "do_count": 0,
       "di": {
         "0": "BTU17.A", "1": "BTU17.B", "2": "BTU17.C", "3": "BTU17.E", "4": "BTU17.F", "5": "BTU17.G",
-        "8": "BTU19.A", "9": "BTU19.B", "A": "BTU19.C", "B": "BTU19.E", "C": "BTU19.F", "D": "BTU19.G",
+        "8": "BTU19.A", "9": "BTU19.B", "A": "BTU19.C", "B": "BTU19.E", "D": "BTU19.F", "E": "BTU19.G",
         "10": "BTU18.A", "11": "BTU18.B", "12": "BTU18.C", "13": "BTU18.E", "14": "BTU18.F", "15": "BTU18.G",
         "18": "BTU20.A", "19": "BTU20.B", "1A": "BTU20.C", "1B": "BTU20.E", "1C": "BTU20.F", "1D": "BTU20.G"
       }
@@ -37,14 +59,14 @@
       "do_count": 0,
       "di": {
         "0": "BTU21.A", "1": "BTU21.B", "2": "BTU21.C", "3": "BTU21.E", "4": "BTU21.F", "5": "BTU21.G",
-        "8": "BTU23.A", "9": "BTU23.B", "A": "BTU23.C", "B": "BTU23.E", "C": "BTU23.F", "D": "BTU23.G",
-        "10": "BTU22.A", "11": "BTU22.B", "12": "BTU22.C", "13": "BTU22.E", "14": "BTU22.F", "15": "BTU22.G",
-        "18": "BTU24.A", "19": "BTU24.B", "1A": "BTU24.C", "1B": "BTU24.E", "1C": "BTU24.F", "1D": "BTU24.G"
+        "8": "BTU22.A", "9": "BTU22.B", "A": "BTU22.C", "B": "BTU22.E", "D": "BTU22.F", "E": "BTU22.G",
+        "10": "BTU23.A", "11": "BTU23.B", "12": "BTU23.C", "13": "BTU23.E", "14": "BTU23.F", "16": "BTU23.G",
+        "18": "BTU24.A", "19": "BTU24.B", "1A": "BTU24.C", "1B": "BTU24.E", "1C": "BTU24.F", "1E": "BTU24.G"
       }
     },
     {
       "ip": "192.168.2.53",
-      "do": { "0": "BTU17.LED", "1": "BTU18.LED", "2": "BTU19.LED", "3": "BTU20.LED", "4": "BTU21.LED", "5": "BTU22.LED", "6": "BTU23.LED", "7": "BTU24.LED" }
+      "do": { "4": "BTU17.LED", "5": "BTU18.LED", "6": "BTU19.LED", "7": "BTU20.LED", "8": "BTU21.LED", "9": "BTU22.LED", "A": "BTU23.LED", "B": "BTU24.LED" }
     }
   ],
   "calling": {
@@ -58,7 +80,11 @@
       "port": 1883,
       "credentials_file": "C:/ProgramData/gvi-station/station-mqtt.json"
     },
-    "dispatch": { "send_orders": true },
+    "dispatch": {
+      "send_orders": true,
+      "mru": { "calls": true, "pair_wait_s": 300 },
+      "btu": { "calls": true, "pair_wait_s": 210 }
+    },
     "agvs": [
       { "serial": "agv1", "manufacturer": "gvi", "home_node": "HOME-N2", "attach_node": "ATT" }
     ],

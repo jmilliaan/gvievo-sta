@@ -1,4 +1,4 @@
-"""Logs BTU button presses for one person walking the machines. Only reads inputs (FC02): it cannot change a module.
+"""Logs BTU17-24 button presses for one person walking the machines (BTU9-16: tools/btu9_16_button_log.py). Only reads inputs (FC02): it cannot change a module.
 
 Run: python3.11 tools/btu_button_log.py
 Press every button in order: BTU17 A B C E F G, then BTU18, up to BTU24. Stops at 10 minutes, or on Ctrl+C.
@@ -19,14 +19,15 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from engine import FC_READ_INPUTS, MODBUS_PORT, load_config, read_bits  # noqa: E402
-from station.config import BTU_MACHINES, TYPES  # noqa: E402
+from station.config import TYPES  # noqa: E402
 
 DURATION_S = 600.0
 POLL_S = 0.05
 TIMEOUT_S = 1.0
 RETRY_S = 1.0
 MIN_ON_S = 0.08  # the station's calling.press.min_on_s: anything shorter would not make a press
-EXPECTED = tuple(f"{machine}.{kind}" for machine in BTU_MACHINES for kind in TYPES)
+ROW = tuple(f"BTU{number}" for number in range(17, 25))  # this row only, whatever else the station serves
+EXPECTED = tuple(f"{machine}.{kind}" for machine in ROW for kind in TYPES)
 
 
 class Refused(RuntimeError):
@@ -50,9 +51,10 @@ class Press:
 class Recorder:
     """Every line goes to the screen and straight to the file, so a crash or a lost window keeps what was seen."""
 
-    def __init__(self, path, quiet=False):
+    def __init__(self, path, quiet=False, expected=EXPECTED):
         self.file = open(path, "w", encoding="utf-8")
         self.quiet = quiet
+        self.expected = expected
         self.lock = threading.Lock()
         self.presses = []
         self.outages = []
@@ -70,7 +72,7 @@ class Recorder:
     def next_expected(self):
         with self.lock:
             done = {p.name for p in self.presses}
-        return next((name for name in EXPECTED if name not in done), "none, all seen")
+        return next((name for name in self.expected if name not in done), "none, all seen")
 
     def close(self):
         self.file.close()
@@ -147,8 +149,9 @@ class ModuleLog(threading.Thread):
             self._close(channel, now)
 
 
-def check_order(names):
+def check_order(names, expected=EXPECTED):
     """(problems, repeats). Walks the expected order. A repeat of the button just pressed is harmless."""
+    EXPECTED = expected  # noqa: N806, the walk below reads the order it was given
     problems, repeats = [], []
     step = 0
     previous = None
@@ -178,21 +181,22 @@ def overlapping(presses):
     return pairs
 
 
-def summary(presses, outages):
-    """The verdict, as (passed, lines). Pure, so that it can be tested."""
+def summary(presses, outages, expected=EXPECTED, row=ROW):
+    """The verdict, as (passed, lines). Pure, so that it can be tested. BTU9-16 passes its own row."""
+    EXPECTED, ROW = expected, row  # noqa: N806
     counted = sorted((p for p in presses if p.on_s >= MIN_ON_S), key=lambda p: p.start)
     short = [p for p in presses if p.on_s < MIN_ON_S]
     known = [p for p in counted if p.name]
     unassigned = [p for p in counted if not p.name]
     seen = {p.name for p in known}
     missing = [name for name in EXPECTED if name not in seen]
-    problems, repeats = check_order([p.name for p in known])
+    problems, repeats = check_order([p.name for p in known], EXPECTED)
     pairs = overlapping(counted)
     passed = not (missing or problems or unassigned or pairs or short or outages)
 
     lines = ["", "=" * 70, f"RESULT: {'PASS' if passed else 'NOT PASSED'}",
              f"Buttons seen: {len(seen)} of {len(EXPECTED)}", ""]
-    for machine in BTU_MACHINES:
+    for machine in ROW:
         marks = "  ".join(f"{kind}:{'ok' if f'{machine}.{kind}' in seen else '--'}" for kind in TYPES)
         lines.append(f"{machine}  {marks}")
     for title, items in (
@@ -210,8 +214,8 @@ def summary(presses, outages):
 
 
 def button_modules(config):
-    modules = [m for m in config["modules"] if any(name.startswith("BTU") for name in m["di"])]
-    named = {name for m in modules for name in m["di"] if name}
+    modules = [m for m in config["modules"] if set(m["di"]) & set(EXPECTED)]
+    named = {name for m in modules for name in m["di"] if name.startswith("BTU")}
     if not modules or named != set(EXPECTED):
         raise Refused(f"the config should name exactly the {len(EXPECTED)} BTU buttons, found {len(named)}")
     return modules

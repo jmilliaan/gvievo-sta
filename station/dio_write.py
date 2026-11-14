@@ -16,7 +16,7 @@ from .leds import desired
 from .mapping import OFF
 
 FC_WRITE_COIL = 5
-ALLOWED_CHANNELS = tuple(range(8))  # a CoilWriter narrows this to the module's mapped LEDs
+ALLOWED_CHANNELS = tuple(range(12))  # DO0 to DO11, all 12 outputs (BTU24 is DO11). A CoilWriter narrows this to the module's mapped LEDs
 APPROVAL_FILE = "dio_write_approved.json"
 # What DIO-WRITE-2 approved in the owner's words. A file with a `channels` key, {ip: [channels]}, replaces this.
 DIO_WRITE_2_OUTPUTS = {"192.168.2.10": [0, 6], "192.168.2.11": [0, 6]}

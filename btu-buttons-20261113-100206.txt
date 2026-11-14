@@ -1,0 +1,82 @@
+BTU button log, started 2026-11-13 10:02:07, up to 600 s
+Modules: 192.168.2.51, 192.168.2.52. Read only, FC02.
+Expected order: BTU17 to BTU24, each A B C E F G. First: BTU17.A
+
+10:02:07.050  192.168.2.52 online
+10:02:07.050  192.168.2.52 DI 1B BTU24.E ALREADY ON, not counted until it is released
+10:02:07.069  192.168.2.51 online
+10:02:07.165  192.168.2.52 DI 1B BTU24.E released
+10:02:07.636  192.168.2.52 DI 1C BTU24.F ON
+10:02:07.950  192.168.2.52 DI 1C BTU24.F OFF after 0.31 s   next: BTU17.A
+10:02:08.318  192.168.2.52 DI 1E (unassigned) ON
+10:02:08.788  192.168.2.52 DI 1E (unassigned) OFF after 0.47 s   next: BTU17.A
+
+10:02:12.228  ended: Ctrl+C
+
+======================================================================
+RESULT: NOT PASSED
+Buttons seen: 1 of 48
+
+BTU17  A:--  B:--  C:--  E:--  F:--  G:--
+BTU18  A:--  B:--  C:--  E:--  F:--  G:--
+BTU19  A:--  B:--  C:--  E:--  F:--  G:--
+BTU20  A:--  B:--  C:--  E:--  F:--  G:--
+BTU21  A:--  B:--  C:--  E:--  F:--  G:--
+BTU22  A:--  B:--  C:--  E:--  F:--  G:--
+BTU23  A:--  B:--  C:--  E:--  F:--  G:--
+BTU24  A:--  B:--  C:--  E:--  F:ok  G:--
+
+Missing (47):
+  BTU17.A
+  BTU17.B
+  BTU17.C
+  BTU17.E
+  BTU17.F
+  BTU17.G
+  BTU18.A
+  BTU18.B
+  BTU18.C
+  BTU18.E
+  BTU18.F
+  BTU18.G
+  BTU19.A
+  BTU19.B
+  BTU19.C
+  BTU19.E
+  BTU19.F
+  BTU19.G
+  BTU20.A
+  BTU20.B
+  BTU20.C
+  BTU20.E
+  BTU20.F
+  BTU20.G
+  BTU21.A
+  BTU21.B
+  BTU21.C
+  BTU21.E
+  BTU21.F
+  BTU21.G
+  BTU22.A
+  BTU22.B
+  BTU22.C
+  BTU22.E
+  BTU22.F
+  BTU22.G
+  BTU23.A
+  BTU23.B
+  BTU23.C
+  BTU23.E
+  BTU23.F
+  BTU23.G
+  BTU24.A
+  BTU24.B
+  BTU24.C
+  BTU24.E
+  BTU24.G
+
+Out of order or wrong button (1):
+  expected BTU17.A, got BTU24.F
+
+Inputs with no name in the config (1):
+  (unassigned) [192.168.2.52 DI 1E]

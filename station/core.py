@@ -1,11 +1,10 @@
 """station-core: the one thread that owns calls and dispatch. Everything else talks to it through a queue."""
 import json
 import queue
-import re
 import threading
 import time
 import traceback
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -21,15 +20,12 @@ SAVE_RETRY_S = 10.0
 CYCLE_LOG_S = 60.0
 AMBIGUOUS_SHOWN_S = 10.0
 TOO_LATE_SHOWN_S = 30.0
-NOT_REACHABLE_SHOWN_S = 30.0
 NOT_SERVED_SHOWN_S = 30.0
 DROPPED_LOG_S = 3600.0
 COMMAND_WAIT_S = 2.0
 LED_OFF_WAIT_S = 2.0
 LED_CYCLES_SAVE_S = 60.0
 CORE_DEAD_S = 2.0
-
-_ADOPT_RE = re.compile(r"^(MRU[1-4])-\d{8}T\d{6}$")
 
 
 class AlreadyRunning(RuntimeError):
@@ -138,7 +134,7 @@ class Station:
         self.broker_reason = ""
         self.last_send = {}
         self.cancel_watch = {}
-        self.link_just_back = False
+        self.queued_since = {}  # seq: core clock at the press, for the pair wait
         self.last_cancel_send = {}
         self.refusal_seen = {}
         self.dropped = {}
@@ -300,24 +296,24 @@ class Station:
     # -- button events -------------------------------------------------------
     def _on_press(self, press):
         self.log.event("press", machine=press.machine, type=press.type, on_time=press.on_time)
-        if press.machine not in orders.MACHINES:
-            # No call: the AGV would refuse the order, and a refused call at the head of the queue holds up the MRUs.
+        group = orders.group_of(press.machine)
+        switched_on = {"MRU": self.cc.mru_calls, "BTU": self.cc.btu_calls}.get(group, False)
+        if not switched_on:
+            # No call: the AGV would refuse the order, and a refused call holds up the queue.
             self.outcomes[(press.machine, press.rise)] = "not_served"
             self.log.event("press_not_served", machine=press.machine, type=press.type)
+            why = (f"{group} calls are switched off on the station (calling.dispatch.{group.lower()}.calls)" if group
+                   else "BTU9-16 are wired but not served yet: no LEDs, no AGV order (BTU9-16-PLAN.md)")
             self.notes[press.machine] = (self.clock() + NOT_SERVED_SHOWN_S,
-                                         f"{press.machine}: press seen, no call made. The station does not send "
-                                         "BTU trips yet: use the AGV screen")
+                                         f"{press.machine}: press seen, no call made. {why}")
             return
-        if self.link and self.calls.open_for(press.machine) is None and not self._agv_reachable(self.clock()):
-            self.outcomes[(press.machine, press.rise)] = "refused"
-            self.log.event("press_refused_no_link", machine=press.machine, type=press.type)
-            self.notes[press.machine] = (self.clock() + NOT_REACHABLE_SHOWN_S,
-                                         f"{press.machine}: AGV not reachable, press again when it is back")
-            return
+        # Taken even with the AGV out of contact (owner, 2026-11-11): it waits, and nothing is sent without a fresh
+        # state.
         call, open_call = self.calls.add_press(press.machine, press.type, self.wall())
         self.outcomes[(press.machine, press.rise)] = "call" if call else "ignored"
         self.save()
         if call:
+            self.queued_since[call.seq] = self.clock()
             self.log.event("call_new", seq=call.seq, machine=call.machine, type=call.type, to=call.state)
         else:
             self.log.event("press_ignored", machine=press.machine, type=press.type, open_seq=open_call.seq)
@@ -375,7 +371,25 @@ class Station:
             return self._cancel_command(number)
         if kind == "ack":
             return self._ack_command(number)
+        if kind == "go":
+            return self._go_command(number)
         return 404, {"ok": False, "error": "unknown command"}
+
+    def _go_command(self, seq):
+        """Send now (owner, 2026-11-12): a call waiting for a second call of its group stops waiting. It still goes only when
+        the AGV is free, and with a partner if one is already waiting."""
+        try:
+            call = self.calls.get(seq)
+        except UnknownCall:
+            return 404, {"ok": False, "error": f"no open call {seq}"}
+        if self._pair_wait_until(call, self.clock()) is None:
+            group = orders.group_of(call.machine) or "MRU"
+            return 409, {"ok": False, "error": f"call {seq} is not waiting for a second {group} call"}
+        call.go_alone = True
+        self.save()
+        self.log.event("go_now_requested", seq=seq, machine=call.machine,
+                       waited_s=round(self._waited(call, self.clock()), 1))
+        return 200, {"ok": True}
 
     def _cancel_command(self, seq):
         try:
@@ -450,8 +464,6 @@ class Station:
             self._dropped(topic, "unexpected topic")
 
     def _on_state(self, view, doc, t):
-        self.link_just_back = (not view.state_since_link or view.last_state_t is None
-                               or t - view.last_state_t > contract.FRESH_S)
         view.state_since_link = True
         view.last_state = doc
         view.last_state_t = t
@@ -462,12 +474,14 @@ class Station:
             return
         view.confirmed = True
         for call in [x for x in self.calls.open_calls() if x.agv == view.serial and x.order_id]:
+            if call not in self.calls.calls:
+                continue  # ended with its pair's other call in this same state
             if doc["orderId"] == call.order_id and not call.shown:
                 self._mark_shown(call)
             if call.cancelling:
                 self._cancel_step(call, view, doc, t)
             else:
-                self._apply_row(call, map_state(call.order_id, call.shown, doc), doc)
+                self._apply_row(call, map_state(call.order_id, call.shown, doc, call.machine), doc)
                 self._read_refusal(call, doc)
         self._maybe_adopt(view, doc)
         self._drop_ended_warnings()
@@ -506,8 +520,6 @@ class Station:
             if call.send_stop:
                 self.log.event("send_stopped", seq=call.seq, machine=call.machine, order_id=order_id,
                                why=call.send_stop, requeues=call.requeues)
-            if self.link_just_back:  # cancelled during an outage: a retry now would be a late order
-                self._withdraw(call, self.clock())
         elif row.call_state == c.CLOSED:
             self.calls.finish(call, c.CLOSED)
             self.save()
@@ -527,15 +539,21 @@ class Station:
         return "DEPARTURE_CANCELLED"
 
     def _abort(self, call, doc, row_number):
-        before = call.state
-        self.calls.finish(call, c.ABORTED)
-        name = call.machine or f"Unknown machine (order {call.order_id})"
+        """One trip, one banner: a pair's two calls end together."""
+        ended = [call, *self.calls.mates(call)]
+        names = " and ".join(x.machine or f"Unknown machine (order {x.order_id})" for x in ended)
+        if len(ended) > 1:
+            tail = "It may be holding trolleys. Both machines must press again."
+        else:
+            tail = "It may be holding a trolley. The machine must press again."
+        for x in ended:
+            before = x.state
+            self.calls.finish(x, c.ABORTED)
+            self.log.event("call_aborted", seq=x.seq, machine=x.machine, type=x.type, order_id=x.order_id,
+                           **{"from": before}, to=c.ABORTED, row=row_number)
         self._banner("aborted", call.seq,
-                     f"{name} trip aborted at {doc['lastNodeId'] or 'unknown'}. Recover the AGV by hand. "
-                     "It may be holding a trolley. The machine must press again.")
+                     f"{names} trip aborted at {doc['lastNodeId'] or 'unknown'}. Recover the AGV by hand. {tail}")
         self.save()
-        self.log.event("call_aborted", seq=call.seq, machine=call.machine, type=call.type, order_id=call.order_id,
-                       **{"from": before}, to=c.ABORTED, row=row_number)
 
     def _read_refusal(self, call, doc):
         if call.state != c.QUEUED or call.shown or not call.order_id:
@@ -553,8 +571,14 @@ class Station:
             self.save()
         if retryable or call.send_stop:
             return
+        stopped = next((m for m in self.calls.mates(call) if m.send_stop), None)
+        if stopped:  # a pair: one banner, raised for the first of its calls
+            call.send_stop = stopped.send_stop
+            self.save()
+            return
+        names = " and ".join(x.machine for x in [call, *self.calls.mates(call)])
         banner = self.calls.stop_sending(
-            call, text, f"{call.machine} refused by the AGV: {text}. Cancel the call, or fix it and acknowledge to retry.",
+            call, text, f"{names} refused by the AGV: {text}. Cancel the call, or fix it and acknowledge to retry.",
             self.wall())
         self.log.event("banner_raised", id=banner["id"], kind=banner["kind"], seq=call.seq)
         self.log.event("send_stopped", seq=call.seq, machine=call.machine, order_id=call.order_id, why=text,
@@ -573,12 +597,12 @@ class Station:
             self.save()
             self.log.event("cancel_result", seq=call.seq, order_id=call.order_id, result="too late")
             self.notes[call.machine] = (self.clock() + TOO_LATE_SHOWN_S, f"{call.machine}: too late to cancel")
-            self._apply_row(call, map_state(call.order_id, call.shown, doc), doc)
+            self._apply_row(call, map_state(call.order_id, call.shown, doc, call.machine), doc)
         elif doc["orderId"] == call.order_id:
             if doc["nodeStates"]:
                 self._send_cancel(call, view)
             else:
-                row = map_state(call.order_id, call.shown, doc)
+                row = map_state(call.order_id, call.shown, doc, call.machine)
                 if row.number == 4:
                     self._cancelled(call, "departure cancelled")
                 else:
@@ -613,58 +637,29 @@ class Station:
             return
         if any(call.order_id == order_id for call in self.calls.open_calls()):
             return
-        match = _ADOPT_RE.match(order_id)
-        machine = match.group(1) if match else None
-        other = self.calls.open_for(machine) if machine else None
-        row = map_state(order_id, True, doc)
-        state = row.call_state if row.call_state in c.OPEN_STATES else c.TO_PICKUP
-        call = self.calls.adopt(machine, order_id, state, view.serial, self.wall())
-        self.save()
-        self.log.event("call_new", seq=call.seq, machine=machine, type=None, order_id=order_id, to=state, adopted=True)
-        if other:
-            self.warnings[call.seq] = (f"{machine}: adopted order {order_id} beside open call #{other.seq}. "
-                                       "A person must look.")
+        for machine in orders.machines_of(order_id) or [None]:  # a pair: one call per machine
+            other = self.calls.open_for(machine) if machine else None
+            row = map_state(order_id, True, doc, machine)
+            state = row.call_state if row.call_state in c.OPEN_STATES else c.TO_PICKUP
+            call = self.calls.adopt(machine, order_id, state, view.serial, self.wall())
+            self.save()
+            self.log.event("call_new", seq=call.seq, machine=machine, type=None, order_id=order_id, to=state,
+                           adopted=True)
+            if other:
+                self.warnings[call.seq] = (f"{machine}: adopted order {order_id} beside open call #{other.seq}. "
+                                           "A person must look.")
 
     def _drop_ended_warnings(self):
         for seq in [s for s in self.warnings if s not in {x.seq for x in self.calls.open_calls()}]:
             del self.warnings[seq]
 
     # -- tick ----------------------------------------------------------------
-    def _agv_reachable(self, now):
-        """A state under 3 s old on a live broker connection. A retained ONLINE alone proves nothing."""
-        if not self.link or not self.link.connected():
-            return False
-        return any(view.state_since_link and view.last_state_t is not None
-                   and now - view.last_state_t <= contract.FRESH_S for view in self.views.values())
-
-    def _drop_held_over(self, now):
-        """No waiting call outlives the link: an order sent when it returns could start the AGV from
-        home with someone beside it. An order that may already have been taken goes through the cancel
-        path, which reads the AGV's state when the link returns."""
-        if not self.link or self._agv_reachable(now):
-            return
-        for call in [x for x in self.calls.open_calls() if x.state == c.QUEUED and not x.cancelling and not x.adopted]:
-            self._withdraw(call, now)
-
-    def _withdraw(self, call, now):
-        result = self.calls.request_cancel(call.seq)
-        self.log.event("call_dropped_no_link", seq=call.seq, machine=call.machine, type=call.type,
-                       order_id=call.order_id, result=result)
-        if result == "cancelling":
-            self.cancel_watch[call.seq] = now
-            text = (f"{call.machine} call withdrawn: AGV link lost. If the AGV already took the order, "
-                    "the call comes back on screen when the link returns.")
-        else:
-            self.log.event("call_cancelled", seq=call.seq, machine=call.machine, type=call.type,
-                           order_id=call.order_id, to=c.CANCELLED)
-            text = f"{call.machine} call dropped: AGV link lost. Press again when the AGV is reachable."
-        self._banner("dropped_no_link", call.seq, text)
-        self.save()
-
+    # Waiting calls are kept through a link loss (owner, 2026-11-11). Nothing is sent without a fresh state (the
+    # free check). An order already sent is resent with the same id and a current seenStateHeaderId, and the AGV
+    # refuses a copy delayed by the outage (contract section 8, check 4).
     def _tick(self, now):
         if not self.save_ok and self.next_save_retry is not None and now >= self.next_save_retry:
             self.save()
-        self._drop_held_over(now)
         self._dispatch(now)
         self._set_led_intents()
         if self.writers:
@@ -679,18 +674,31 @@ class Station:
             view = self.views[serial]
             head = self.calls.head(serial)
             if head is None or head.send_stop or head.adopted:
-                continue
+                continue  # a stopped head still holds the queue (Q15)
             if dispatch.choose_agv(head, self.cc.agvs) is not agv or dispatch.agv_free(view, open_calls, now):
                 continue
-            if head.order_id is None:
-                head.agv = serial
-                head.order_id = orders.new_order_id(head.machine, self.local_now(), self.calls.recent_order_ids)
-                self.calls.remember_order_id(head.order_id)
+            # An order already formed is sent again until the AGV shows it. It need not be the head's (B2).
+            head = min((x for x in open_calls if x.state == c.QUEUED and x.order_id and not x.cancelling
+                        and not x.send_stop and not x.adopted and x.agv in (None, serial)),
+                       key=lambda x: x.seq, default=None)
+            if head is None:
+                trip = self._trip_calls(serial, now)
+                if trip is None:
+                    continue  # no group ready: each waits for a second call of its own group
+                head = trip[0]
+                machines = orders.circuit_order([x.machine for x in trip])
+                order_id = orders.new_order_id(machines, self.local_now(), self.calls.recent_order_ids)
+                for x in trip:
+                    x.agv, x.order_id = serial, order_id
+                self.calls.remember_order_id(order_id)
                 self.save()
+                self.log.event("trip_formed", order_id=order_id, machines=machines, seqs=[x.seq for x in trip],
+                               waited_s=round(self._waited(head, now), 1))
             sent = self.last_send.get(head.order_id)
             if sent is not None and now - sent["t"] < contract.RESEND_S:
                 continue
-            message = orders.build_order(head.machine, head.order_id, agv, 0, view.last_header_id,
+            machines = orders.machines_of(head.order_id) or [head.machine]
+            message = orders.build_order(machines, head.order_id, agv, 0, view.last_header_id,
                                          datetime.now(timezone.utc))
             if not self.link.publish(serial, "order", message):
                 continue
@@ -701,6 +709,54 @@ class Station:
             else:
                 sent["t"] = now
                 sent["count"] += 1
+
+    def _waiting(self, serial):
+        """{group: [calls]}: calls with no order yet that may go in the next one, oldest first."""
+        groups = {}
+        for x in sorted(self.calls.open_calls(), key=lambda x: x.seq):
+            if (x.state == c.QUEUED and x.order_id is None and not x.cancelling and not x.send_stop and not x.adopted
+                    and x.agv in (None, serial) and orders.group_of(x.machine)):
+                groups.setdefault(orders.group_of(x.machine), []).append(x)
+        return groups
+
+    def _group_wait(self, group):
+        return self.cc.btu_pair_wait_s if group == "BTU" else self.cc.pair_wait_s
+
+    def _trip_calls(self, serial, now):
+        """The calls of the next order, or None to wait. Per group (MRU, BTU, never mixed): the first two waiting
+        calls make a pair at once, and a call alone waits its group's window from its press, then goes alone (owner,
+        2026-11-11 and 2026-11-12). The ready group goes first, and among ready groups the oldest first call (B2,
+        owner, 2026-11-13)."""
+        ready = []
+        for group, waiting in self._waiting(serial).items():
+            wait = self._group_wait(group)
+            if wait <= 0:
+                ready.append(waiting[:1])
+            elif len(waiting) >= 2:
+                ready.append(waiting[:2])
+            elif waiting[0].go_alone or self._waited(waiting[0], now) >= wait:
+                ready.append(waiting[:1])
+        return min(ready, key=lambda trip: trip[0].seq, default=None)
+
+    def _waited(self, call, now):
+        """Seconds since the press, on the core clock. After a restart, from the saved press time."""
+        since = self.queued_since.get(call.seq)
+        if since is None:
+            try:
+                elapsed = (self.local_now() - datetime.fromisoformat(call.pressed_at)).total_seconds()
+            except (TypeError, ValueError):
+                elapsed = 0.0
+            since = self.queued_since[call.seq] = now - max(0.0, elapsed)
+        return now - since
+
+    def _pair_wait_until(self, call, now):
+        """For the screen: the local time a call alone in its group leaves alone, or None."""
+        group = orders.group_of(call.machine)
+        wait = self._group_wait(group)
+        if group is None or wait <= 0 or call.go_alone or self._waiting(call.agv).get(group) != [call]:
+            return None
+        left = wait - self._waited(call, now)
+        return (self.local_now() + timedelta(seconds=left)).strftime("%H:%M") if left > 0 else None
 
     def save(self):
         """On station-core only. A failed save never stops a press being registered."""
@@ -762,6 +818,7 @@ class Station:
             "order_id": call.order_id, "cancelling": call.cancelling, "adopted": call.adopted,
             "send_stop": call.send_stop, "requeues": call.requeues, "note": call.note,
             "pressed_at": call.pressed_at, "ignored": call.ignored, "led": LED_BY_STATE.get(call.state, "off"),
+            "pair": [x.machine for x in self.calls.mates(call)], "go_alone": call.go_alone,
         }
 
     def _machine_rows(self, now):
@@ -875,13 +932,21 @@ class Station:
 
     def _build_snapshot(self, now):
         open_calls = self.calls.open_calls()
+        current = next((x for x in open_calls if x.state != c.QUEUED), None)
+        trip = []
+        if current is not None:  # the current order's calls, closer machine first
+            order = orders.CIRCUIT
+            trip = sorted([current, *self.calls.mates(current)],
+                          key=lambda x: order.index(x.machine) if x.machine in order else len(order))
         return {
             "enabled": True,
             "core_tick_t": now,
             "flags": self._flags(),
             "agvs": [self._agv_row(serial, now) for serial in self.agvs],
-            "current": next((self._call_row(x) for x in open_calls if x.state != c.QUEUED), None),
-            "queue": [self._call_row(x) for x in sorted(open_calls, key=lambda x: x.seq) if x.state == c.QUEUED],
+            "current": current and self._call_row(current),
+            "trip": [self._call_row(x) for x in trip],
+            "queue": [dict(self._call_row(x), pair_wait_until=self._pair_wait_until(x, now))
+                      for x in sorted(open_calls, key=lambda x: x.seq) if x.state == c.QUEUED],
             "recent": [self._call_row(x) for x in reversed(self.calls.recent)],
             "machines": self._machine_rows(now),
             "banners": [dict(b) for b in self.calls.banners],

@@ -10,16 +10,18 @@ from . import contract
 
 QUEUED, TO_PICKUP, AT_PICKUP, TO_MACHINE = "QUEUED", "TO_PICKUP", "AT_PICKUP", "TO_MACHINE"
 AT_RELEASE, TURNING, AT_ATTACH, RETURNING = "AT_RELEASE", "TURNING", "AT_ATTACH", "RETURNING"
+AWAY = "AWAY"  # a pair's closer machine, released, while the AGV serves the other one
+AT_SWAP = "AT_SWAP"  # a BTU: the AGV stopped at its swap stop (contract v1.3)
 CLOSED, ABORTED, CANCELLED = "CLOSED", "ABORTED", "CANCELLED"
 
-OPEN_STATES = (QUEUED, TO_PICKUP, AT_PICKUP, TO_MACHINE, AT_RELEASE, TURNING, AT_ATTACH, RETURNING)
+OPEN_STATES = (QUEUED, TO_PICKUP, AT_PICKUP, TO_MACHINE, AT_RELEASE, TURNING, AT_ATTACH, RETURNING, AWAY, AT_SWAP)
 TERMINAL_STATES = (CLOSED, ABORTED, CANCELLED)
 
 SCHEMA = 1
 RECENT_KEPT = 20
 ORDER_IDS_KEPT = 50
 
-_MACHINE_RE = re.compile(r"^MRU[1-4]$")
+_MACHINE_RE = re.compile(r"^(MRU[1-4]|BTU(1[7-9]|2[0-4]))$")
 
 
 class UnknownCall(LookupError):
@@ -50,6 +52,7 @@ class Call:
     send_stop: str | None = None
     note: str = ""
     ignored: int = 0
+    go_alone: bool = False  # Send now on the screen: do not wait for a second call of its group
 
     def to_dict(self):
         return asdict(self)
@@ -100,6 +103,12 @@ class CallList:
             if call.machine == machine:
                 return call
         return None
+
+    def mates(self, call):
+        """The other open calls in the same order: a pair's other machine, or nothing."""
+        if not call.order_id:
+            return []
+        return [c for c in self.calls if c is not call and c.order_id == call.order_id]
 
     def head(self, serial=None):
         """The lowest seq QUEUED call not being cancelled. A stopped call is still the head (Q15)."""
@@ -164,6 +173,8 @@ class CallList:
             raise CannotCancel(f"call {seq} is {call.state}{' and cancelling' if call.cancelling else ''}")
         self._drop_send_stop_banner(call)
         call.send_stop = None
+        for mate in self.mates(call):  # the other machine of a pair waits again, for a trip of its own
+            mate.order_id, mate.shown, mate.send_stop = None, False, None
         if call.order_id is None:
             self.finish(call, CANCELLED)
             return "cancelled"
@@ -192,8 +203,10 @@ class CallList:
 
     def _resume(self, seq):
         """The one acknowledge that gates dispatch. The next send is a new attempt with a new id."""
+        resumed = next((c for c in self.calls if c.seq == seq), None)
+        order_id = resumed.order_id if resumed else None
         for call in self.calls:
-            if call.seq == seq:
+            if call.seq == seq or (order_id and call.order_id == order_id):
                 call.send_stop = None
                 call.requeues = 0
                 call.order_id = None

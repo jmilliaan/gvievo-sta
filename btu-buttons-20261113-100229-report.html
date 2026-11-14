@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BTU17-24 button test, 2026-11-13</title>
+<style>
+  @page { size: A4; margin: 12mm 14mm; }
+  :root { --ink: #1b1f24; --mute: #5b6470; --line: #c9ced6; --ok: #e3f1e6; --okt: #1f6b35;
+          --bad: #fbe1df; --badt: #a3261b; --sh: #fff1cf; --sht: #8a5a00; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 9.5pt/1.35 "Segoe UI", Arial, sans-serif; color: var(--ink); background: #fff; }
+  h1 { font-size: 15pt; margin: 0 0 1.5mm; }
+  h2 { font-size: 11pt; margin: 4.5mm 0 1.5mm; padding-bottom: 1mm; border-bottom: 1.5px solid var(--ink); }
+  .meta { color: var(--mute); font-size: 9.5pt; margin-bottom: 3mm; }
+  .verdict { display: inline-block; font-weight: 700; color: #fff; background: var(--badt); padding: 1mm 3mm; border-radius: 2px; margin-right: 3mm; }
+  code, .di { font-family: Consolas, "Courier New", monospace; font-size: 9.5pt; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid var(--line); padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #f1f3f6; font-size: 9.5pt; }
+  .grid td, .grid th { text-align: center; width: 12%; }
+  .grid td:first-child, .grid th:first-child { text-align: left; width: 16%; font-weight: 700; }
+  .grid td { font-size: 9pt; line-height: 1.15; height: 8mm; padding: 0.8mm 1.5mm; }
+  .grid td:first-child small { display: inline; margin-left: 1.5mm; }
+  .check td, .check th { padding: 1mm 2mm; }
+  .check td:nth-child(2), .check td:nth-child(3) { white-space: nowrap; }
+  .grid small { display: block; color: var(--mute); font-family: Consolas, monospace; font-size: 7.5pt; }
+  .ok { background: var(--ok); color: var(--okt); }
+  .no { background: var(--bad); color: var(--badt); font-weight: 700; }
+  .sh { background: var(--sh); color: var(--sht); font-weight: 700; }
+  .legend { margin-top: 2mm; font-size: 9pt; color: var(--mute); }
+  .legend span { display: inline-block; padding: 0 2mm; margin-right: 3mm; border: 1px solid var(--line); }
+  .check td:first-child { font-weight: 700; white-space: nowrap; }
+  .tag { font-weight: 700; }
+  .tag.no { background: none; }
+  .tag.sh { background: none; }
+  p { margin: 1.5mm 0; }
+  .foot { margin-top: 5mm; font-size: 8.5pt; color: var(--mute); }
+</style>
+</head>
+<body>
+  <h1>BTU17–24 button test</h1>
+  <div class="meta">2026-11-13, 10:02–10:06 · tool <code>btu_button_log.py</code> (read only) · modules 192.168.2.51 (BTU17–20) and 192.168.2.52 (BTU21–24) · raw log <code>btu-buttons-20261113-100229.txt</code></div>
+  <p><span class="verdict">NOT PASSED</span> 40 of 48 buttons seen on the input the config expects. <b>8 to check:</b> 4 give no signal, 4 land on the wrong input.</p>
+
+  <h2>Result per button</h2>
+  <table class="grid">
+    <tr><th>Machine</th><th>A</th><th>B</th><th>C</th><th>E</th><th>F</th><th>G</th></tr>
+    <tr><td>BTU17 <small>.51</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU18 <small>.51</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU19 <small>.51</small></td><td class="ok">ok</td><td class="no">none<small>DI 9</small></td><td class="no">none<small>DI A</small></td><td class="ok">ok</td><td class="sh">on DI D<small>exp. DI C</small></td><td class="sh">on DI E<small>exp. DI D</small></td></tr>
+    <tr><td>BTU20 <small>.51</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="no">none<small>DI 1D / 1E</small></td></tr>
+    <tr><td>BTU21 <small>.52</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="no">none<small>DI 4</small></td><td class="ok">ok</td></tr>
+    <tr><td>BTU22 <small>.52</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="sh">on DI 16<small>exp. DI 15</small></td></tr>
+    <tr><td>BTU23 <small>.52</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="sh">on DI D<small>exp. DI C</small></td><td class="sh">on DI E<small>exp. DI D</small></td></tr>
+    <tr><td>BTU24 <small>.52</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="sh">on DI 1E<small>exp. DI 1D</small></td></tr>
+  </table>
+  <div class="legend"><span class="ok">ok</span> right input <span class="no">none</span> pressed, no input changed <span class="sh">on DI x</span> works, but on another input than the config says</div>
+
+  <h2>What to check on site</h2>
+  <table class="check">
+    <tr><th>Button</th><th>Module · input</th><th>Seen</th><th>Check</th></tr>
+    <tr><td>BTU19.B</td><td class="di">.51 · DI 9</td><td><span class="tag no">no signal</span></td><td rowspan="2">Button, wire and terminal. Neither input ever changed.</td></tr>
+    <tr><td>BTU19.C</td><td class="di">.51 · DI A</td><td><span class="tag no">no signal</span></td></tr>
+    <tr><td>BTU20.G</td><td class="di">.51 · DI 1D</td><td><span class="tag no">no signal</span></td><td>Button, wire and terminal. Nothing on DI 1D, and nothing on DI 1E (the "G + 1" spot) either.</td></tr>
+    <tr><td>BTU21.F</td><td class="di">.52 · DI 4</td><td><span class="tag no">no signal</span></td><td>Button, wire and terminal. G on DI 5 works.</td></tr>
+    <tr><td>BTU22.G</td><td class="di">.52 · DI 16</td><td><span class="tag sh">G + 1</span></td><td>The known G-moved-up wiring. Fix in the config: G on DI 16.</td></tr>
+    <tr><td>BTU24.G</td><td class="di">.52 · DI 1E</td><td><span class="tag sh">G + 1</span></td><td>Same. Fix in the config: G on DI 1E.</td></tr>
+    <tr><td>BTU19.F, G</td><td class="di">.51 · DI D, E</td><td><span class="tag sh">F + 1, G + 1</span></td><td rowspan="2">F <b>and</b> G both moved up one; DI C never changed. Either move F back to DI C, or set F on D and G on E in the config. Press F alone, then G alone, to confirm.</td></tr>
+    <tr><td>BTU23.F, G</td><td class="di">.52 · DI D, E</td><td><span class="tag sh">F + 1, G + 1</span></td></tr>
+  </table>
+
+  <h2>Also confirm</h2>
+  <p><b>Walk order BTU22 / BTU23.</b> The BTU23 inputs (.52 DI 8–E) fired at 10:05:14, before the BTU22 inputs (.52 DI 10–16) at 10:05:32. If BTU22 was pressed before BTU23 on the floor, the two cables are swapped against the config. If BTU23 really was walked first, nothing is wrong.</p>
+  <p>The tool's "out of order" list is left out. After BTU19.B gave no signal, the tool kept expecting it, so every later press was reported as out of order.</p>
+
+  <div class="foot">After the fixes, run <code>tools/btu_button_log.py</code> again (station stopped) or <code>tools/btu_button_check.py</code> (station running) to confirm all 48.</div>
+</body>
+</html>

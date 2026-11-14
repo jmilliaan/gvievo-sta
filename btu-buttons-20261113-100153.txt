@@ -1,0 +1,71 @@
+BTU button log, started 2026-11-13 10:01:54, up to 600 s
+Modules: 192.168.2.51, 192.168.2.52. Read only, FC02.
+Expected order: BTU17 to BTU24, each A B C E F G. First: BTU17.A
+
+10:01:54.159  192.168.2.51 online
+10:01:54.159  192.168.2.52 online
+
+10:02:01.665  ended: Ctrl+C
+
+======================================================================
+RESULT: NOT PASSED
+Buttons seen: 0 of 48
+
+BTU17  A:--  B:--  C:--  E:--  F:--  G:--
+BTU18  A:--  B:--  C:--  E:--  F:--  G:--
+BTU19  A:--  B:--  C:--  E:--  F:--  G:--
+BTU20  A:--  B:--  C:--  E:--  F:--  G:--
+BTU21  A:--  B:--  C:--  E:--  F:--  G:--
+BTU22  A:--  B:--  C:--  E:--  F:--  G:--
+BTU23  A:--  B:--  C:--  E:--  F:--  G:--
+BTU24  A:--  B:--  C:--  E:--  F:--  G:--
+
+Missing (48):
+  BTU17.A
+  BTU17.B
+  BTU17.C
+  BTU17.E
+  BTU17.F
+  BTU17.G
+  BTU18.A
+  BTU18.B
+  BTU18.C
+  BTU18.E
+  BTU18.F
+  BTU18.G
+  BTU19.A
+  BTU19.B
+  BTU19.C
+  BTU19.E
+  BTU19.F
+  BTU19.G
+  BTU20.A
+  BTU20.B
+  BTU20.C
+  BTU20.E
+  BTU20.F
+  BTU20.G
+  BTU21.A
+  BTU21.B
+  BTU21.C
+  BTU21.E
+  BTU21.F
+  BTU21.G
+  BTU22.A
+  BTU22.B
+  BTU22.C
+  BTU22.E
+  BTU22.F
+  BTU22.G
+  BTU23.A
+  BTU23.B
+  BTU23.C
+  BTU23.E
+  BTU23.F
+  BTU23.G
+  BTU24.A
+  BTU24.B
+  BTU24.C
+  BTU24.E
+  BTU24.F
+  BTU24.G

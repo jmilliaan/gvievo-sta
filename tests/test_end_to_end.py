@@ -19,12 +19,13 @@ TIMEOUT = 8.0
 
 
 class World:
-    def __init__(self, tmp_path, *, send_orders=True, agv_trolley="none", leds=False):
+    def __init__(self, tmp_path, *, send_orders=True, agv_trolley="none", leds=False, pair_wait_s=0):
         self.tmp_path = tmp_path
         self.broker = make_broker(tmp_path)
         creds = credentials_file(tmp_path)
         doc = raw_config(tmp_path, mqtt=True, send_orders=send_orders, broker_port=self.broker.port,
                          credentials=creds, leds=leds)
+        doc["calling"]["dispatch"]["mru"]["pair_wait_s"] = pair_wait_s
         self.config = load(tmp_path, doc)
         self.sims = start_sims(self.config, allow_writes=leds)
         self.agv = FakeAgv(self.broker.port, PASSWORD)

@@ -47,6 +47,27 @@ def test_test_sender_logs_each_send(tmp_path, broker):
     assert PASSWORD not in "".join(lines)
 
 
+def test_test_sender_builds_a_pair_closer_machine_first():
+    from datetime import datetime, timezone
+
+    parsed = test_sender.machines_arg("MRU3+MRU1")
+    assert parsed == ["MRU1", "MRU3"]
+    ns = type("A", (), dict(raw=None, cancel=None, order_id=None, machine=parsed, serial="agv1", manufacturer="gvi",
+                            header=0, seen=5))
+    topic, body = test_sender.build_body(ns, datetime.now(timezone.utc), datetime(2026, 11, 11, 8, 15, 30))
+    doc = json.loads(body)
+    assert topic == "order" and doc["orderId"] == "MRU1+MRU3-20261111T081530"
+    assert [n["nodeId"] for n in doc["nodes"]] == ["HOME-N", "ATT", "MW-1", "MW-3", "ME-3", "ME-1", "HOME-N"]
+
+
+@pytest.mark.parametrize("text", ["MRU1+MRU1", "MRU1+MRU2+MRU3", "MRU1+BTU17", "BTU16", "MRU5"])
+def test_test_sender_refuses_a_bad_machine(text):
+    import argparse
+
+    with pytest.raises(argparse.ArgumentTypeError):
+        test_sender.machines_arg(text)
+
+
 @pytest.mark.parametrize("retain", [True, False])
 def test_test_sender_can_send_raw_and_retained(tmp_path, broker, retain):
     raw = tmp_path / "bad.json"

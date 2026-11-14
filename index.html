@@ -162,6 +162,8 @@
   .facts { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 12px; font-size: 15px; }
   .fact { display: inline-block; padding: 3px 9px; border: 2px solid var(--line); font-weight: 700; }
   .call-order { font: 600 15px var(--mono); margin-top: 8px; overflow-wrap: anywhere; }
+  .pair-head { font: 700 20px var(--head); margin-bottom: 10px; }
+  .pair-line { font-size: 18px; font-weight: 600; color: var(--ink-2); margin-top: 10px; }
   .link-note { margin-top: 12px; font-size: 20px; }
 
   .idle-title { font: 700 30px/1.15 var(--head); }
@@ -171,7 +173,7 @@
   .reason-list li + li { margin-top: 3px; }
 
   /* queue */
-  .queue-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 8px 0; }
+  .queue-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; padding: 8px 0; }
   .queue-row + .queue-row { border-top: 2px solid var(--line); }
   .queue-type { font: 700 34px/1 var(--mono); border: 2px solid var(--ink); min-width: 48px; padding: 4px 6px; text-align: center; }
   .queue-who { font: 700 19px var(--head); }
@@ -318,6 +320,8 @@
     TURNING: () => "Turning",
     AT_ATTACH: (m) => `At ${m}, take`,
     RETURNING: () => "Returning",
+    AWAY: () => "Released, AGV at the other machine",
+    AT_SWAP: (m) => `At ${m}, swap`,
     CLOSED: () => "Closed",
     ABORTED: () => "Aborted",
     CANCELLED: () => "Cancelled",
@@ -330,6 +334,38 @@
     TURNING: () => "AGV is turning to come back.",
     AT_ATTACH: () => "Hitch the full trolley, then press START.",
     RETURNING: () => "AGV going home.",
+    AWAY: () => "AGV is serving the other machine. It comes back here for the full trolley.",
+  };
+  // A BTU lap (contract v1.3): ATT, one swap stop per BTU, home. No U-turn. The type is the trolley to bring.
+  const isBtu = (machine) => /^BTU/.test(machine || "");
+  const BTU_INSTRUCTION = {
+    TO_PICKUP: () => "Horn, then AGV drives to the attach point.",
+    AT_PICKUP: (t) => `Hitch trolley ${t}, then press START on the AGV.`,
+    TO_MACHINE: () => "AGV on its way with the trolley.",
+    AT_SWAP: (t) => `Swap the trolley (type ${t}), then press START.`,
+    RETURNING: () => "Served. AGV going home.",
+  };
+  const BTU_PAIR_INSTRUCTION = {
+    AT_PICKUP: (near, far) => `Hitch 2 trolleys in a row, any order: ${near.machine} type ${near.type || "?"}, `
+      + `${far.machine} type ${far.type || "?"}. Then press START on the AGV.`,
+    AT_SWAP: (me, other, isNear) => isNear
+      ? `Swap only the ${me.machine} trolley (type ${me.type || "?"}). The ${other.machine} trolley stays on. Then press START.`
+      : `Swap the ${me.machine} trolley (type ${me.type || "?"}), then press START.`,
+  };
+  const BTU_STEPS = [
+    ["TO_PICKUP", "To pickup"], ["AT_PICKUP", "Pickup"], ["TO_MACHINE", "To BTU"], ["AT_SWAP", "Swap"],
+    ["RETURNING", "Home"],
+  ];
+  // A pair trip (owner, 2026-11-11): the closer machine is released first and taken last.
+  const PAIR_INSTRUCTION = {
+    AT_PICKUP: (near, far) => `Hitch 2 empty trolleys in a row, any order: ${near.machine} type ${near.type || "?"}, `
+      + `${far.machine} type ${far.type || "?"}. Then press START on the AGV.`,
+    AT_RELEASE: (me, other, isNear) => isNear
+      ? `Unhitch only the ${me.machine} trolley (type ${me.type || "?"}). The ${other.machine} trolley stays on. Then press START.`
+      : "Take the last empty trolley off and move it clear, then press START.",
+    AT_ATTACH: (me, other, isNear) => isNear
+      ? `Hitch the full ${me.machine} trolley in the row with the ${other.machine} one, then press START.`
+      : "Hitch the full trolley, then press START.",
   };
   const STEPS = [
     ["TO_PICKUP", "To pickup"], ["AT_PICKUP", "Pickup"], ["TO_MACHINE", "To machine"], ["AT_RELEASE", "Release"],
@@ -446,10 +482,10 @@
     return lines;
   }
 
-  function stepper(state) {
-    const at = STEPS.findIndex(([name]) => name === state);
+  function stepper(state, steps = STEPS) {
+    const at = steps.findIndex(([name]) => name === state);
     const row = element("div", "steps");
-    STEPS.forEach(([, label], i) => {
+    steps.forEach(([, label], i) => {
       const step = element("div", `step ${i < at ? "done" : ""} ${i === at ? "now" : ""}`, label);
       if (i === at) step.setAttribute("aria-current", "step");
       row.append(step);
@@ -457,14 +493,83 @@
     return row;
   }
 
-  function callBlock(call) {
+  // The pair's steps, closer machine first. Each step is a state of the near and the far call.
+  function pairStepper(near, far) {
+    const labels = ["To pickup", "Pickup", `${near.machine} release`, `${far.machine} release`, "Turn",
+      `${far.machine} take`, `${near.machine} take`, "Home"];
+    const byNear = { TO_PICKUP: 0, AT_PICKUP: 1, TO_MACHINE: 2, AT_RELEASE: 2, AT_ATTACH: 6, RETURNING: 7 };
+    const byFar = { TO_MACHINE: 3, AT_RELEASE: 3, TURNING: 4, AT_ATTACH: 5, RETURNING: 6 };
+    const at = near.state === "AWAY" ? (byFar[far.state] ?? 3) : (byNear[near.state] ?? 0);
+    const row = element("div", "steps");
+    labels.forEach((label, i) => {
+      const step = element("div", `step ${i < at ? "done" : ""} ${i === at ? "now" : ""}`, label);
+      if (i === at) step.setAttribute("aria-current", "step");
+      row.append(step);
+    });
+    return row;
+  }
+
+  // A BTU lap's steps, closer machine first: it is served first, then RETURNING while the AGV serves the far one.
+  function btuPairStepper(near, far) {
+    const labels = ["To pickup", "Pickup", `${near.machine} swap`, `${far.machine} swap`, "Home"];
+    const byNear = { TO_PICKUP: 0, AT_PICKUP: 1, TO_MACHINE: 2, AT_SWAP: 2 };
+    const byFar = { TO_MACHINE: 3, AT_SWAP: 3, RETURNING: 4 };
+    const at = near.state === "RETURNING" ? (byFar[far.state] ?? 3) : (byNear[near.state] ?? 0);
+    const row = element("div", "steps");
+    labels.forEach((label, i) => {
+      const step = element("div", `step ${i < at ? "done" : ""} ${i === at ? "now" : ""}`, label);
+      if (i === at) step.setAttribute("aria-current", "step");
+      row.append(step);
+    });
+    return row;
+  }
+
+  function btuPairBlock(trip) {
+    const [near, far] = trip;
+    const now = near.state === "RETURNING" ? far : near;
+    const other = now === near ? far : near;
+    const block = element("div");
+    block.append(element("div", "pair-head", `BTU lap: ${near.machine} then ${far.machine}`));
+    const pick = BTU_PAIR_INSTRUCTION[now.state];
+    const shared = now.state === "TO_PICKUP" || now.state === "AT_PICKUP";
+    const words = pick ? pick(shared ? near : now, shared ? far : other, now === near) : null;
+    const main = callBlock(now, words, false);
+    main.append(element("div", "pair-line",
+      `${other.machine} (type ${other.type || "?"}): ${STATE_LABEL[other.state](other.machine)}`));
+    main.append(btuPairStepper(near, far));
+    block.append(main);
+    return block;
+  }
+
+  // The call the AGV is serving now: the near one, except while it is AWAY.
+  function pairBlock(trip) {
+    if (isBtu(trip[0].machine)) return btuPairBlock(trip);
+    const [near, far] = trip;
+    const now = near.state === "AWAY" ? far : near;
+    const other = now === near ? far : near;
+    const block = element("div");
+    block.append(element("div", "pair-head", `Pair trip: ${near.machine} then ${far.machine}`));
+    const pick = PAIR_INSTRUCTION[now.state];
+    const shared = now.state === "TO_PICKUP" || now.state === "AT_PICKUP";
+    const words = pick ? pick(shared ? near : now, shared ? far : other, now === near) : null;
+    const main = callBlock(now, words, false);
+    main.append(element("div", "pair-line",
+      `${other.machine} (type ${other.type || "?"}): ${STATE_LABEL[other.state](other.machine)}`));
+    main.append(pairStepper(near, far));
+    block.append(main);
+    return block;
+  }
+
+  function callBlock(call, instructionText, withSteps = true) {
     const block = element("div");
     const machine = call.machine || "Unknown machine";
     const top = element("div", "call-top");
     const info = element("div", "call-info");
     info.append(element("div", "call-machine", machine));
     info.append(element("div", "call-state", STATE_LABEL[call.state](machine)));
-    const instruction = call.type ? (INSTRUCTION[call.state] || (() => ""))(call.type) : "Type unknown: ask the machine";
+    const words = isBtu(call.machine) ? BTU_INSTRUCTION : INSTRUCTION;
+    const instruction = instructionText
+      || (call.type ? (words[call.state] || (() => ""))(call.type) : "Type unknown: ask the machine");
     info.append(element("div", "call-instruction", instruction));
     if (!call.machine) info.append(element("div", "call-order", `Order ${call.order_id}`));
     const large = call.state === "TO_PICKUP" || call.state === "AT_PICKUP";
@@ -472,7 +577,8 @@
     box.append(element("div", "type-label", "Trolley type"),
       element("div", `trolley-type ${large ? "" : "small"}`, call.type || "?"));
     top.append(info, box);
-    block.append(top, stepper(call.state));
+    block.append(top);
+    if (withSteps) block.append(stepper(call.state, isBtu(call.machine) ? BTU_STEPS : STEPS));
     return block;
   }
 
@@ -523,7 +629,8 @@
     const status = agv ? agvStatus(agv) : { live: true };
     currentBox.className = status.live ? "panel" : "panel frozen";
     const body = element("div", "panel-body");
-    body.append(call ? callBlock(call) : idleBlock(data, agv, status));
+    const pair = data.trip && data.trip.length === 2 && data.trip.every((x) => x.machine);
+    body.append(call ? (pair ? pairBlock(data.trip) : callBlock(call)) : idleBlock(data, agv, status));
     if (!status.live) body.append(element("div", "link-note tag-bad", call && status.trip ? status.trip : status.call));
     // Off a frozen call: "Field: clear" from an old message must never read as true now (section 14.3).
     if (agv && status.live && agv.state_age_s !== null) body.append(factsRow(agv));
@@ -536,9 +643,13 @@
     if (stoppedAhead) return `waiting behind ${stoppedAhead}`;
     if (!data.flags.mqtt) return "AGV not connected: MQTT off";
     if (!data.flags.send_orders) return "orders off";
-    if (!isNext) return "waiting in line";
+    const mates = call.pair || [];
+    const group = isBtu(call.machine) ? "BTU" : "MRU";
+    // Each group waits for its own second call, so this shows on any call alone in its group (B2, 2026-11-13).
+    if (call.pair_wait_until) return `waiting for a second ${group} call until ${call.pair_wait_until}, then goes alone`;
+    if (!isNext) return mates.length ? `goes with ${mates.join(", ")}` : "waiting in line";
     if (agv && agv.not_free_reasons.length) return `AGV not free: ${notFreeReasons(agv).map(reasonText).join("; ")}`;
-    return "sending order";
+    return mates.length ? `sending order with ${mates.join(", ")}` : "sending order";
   }
 
   function showQueue(data, agv) {
@@ -554,6 +665,12 @@
       text.append(who, element("div", "queue-words", words));
       row.append(element("div", "queue-type", call.type || "?"), text);
       row.title = `Trolley type ${call.type || "unknown"}`;
+      if (call.pair_wait_until && !call.cancelling) {
+        const go = element("button", "go-now", "Send now");
+        go.title = `Do not wait for a second ${isBtu(call.machine) ? "BTU" : "MRU"} call: go alone as soon as the AGV is free`;
+        go.onclick = () => post(`/api/calls/${call.seq}/go`);
+        row.append(go);
+      }
       if (!call.cancelling) {
         const cancel = element("button", "", "Cancel");
         cancel.onclick = () => {
@@ -644,7 +761,7 @@
     showStrip(data, online, total);
     ifChanged("alerts", data.alerts, () => showAlerts(data.alerts));
     ifChanged("banners", data.banners, () => showBanners(data.banners));
-    ifChanged("current", [data.current, agv && agvStatus(agv), agv && agv.trolley, agv && agv.field_violation,
+    ifChanged("current", [data.current, data.trip, agv && agvStatus(agv), agv && agv.trolley, agv && agv.field_violation,
       agv && agv.emergency_stop, agv && agv.errors, agv && agv.free, agv && agv.not_free_reasons,
       data.flags, data.queue.map((call) => [call.machine, call.send_stop])],
     () => showCurrent(data, agv));
