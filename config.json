@@ -67,6 +67,57 @@
     {
       "ip": "192.168.2.53",
       "do": { "4": "BTU17.LED", "5": "BTU18.LED", "6": "BTU19.LED", "7": "BTU20.LED", "8": "BTU21.LED", "9": "BTU22.LED", "A": "BTU23.LED", "B": "BTU24.LED" }
+    },
+    {
+      "ip": "192.168.2.43",
+      "do": { "0": "BTU9.LED", "1": "BTU10.LED", "2": "BTU13.LED", "3": "BTU14.LED", "6": "BTU11.LED", "7": "BTU12.LED", "8": "BTU15.LED", "9": "BTU16.LED" }
+    },
+    {
+      "ip": "192.168.2.31",
+      "di_count": 32,
+      "do_count": 0,
+      "di": {
+        "0": "BTU1.A", "1": "BTU1.B", "2": "BTU1.C", "3": "BTU1.E", "4": "BTU1.F", "5": "BTU1.G",
+        "8": "BTU2.A", "9": "BTU2.B", "A": "BTU2.C", "B": "BTU2.E", "C": "BTU2.F", "D": "BTU2.G",
+        "10": "BTU3.A", "11": "BTU3.B", "12": "BTU3.C", "13": "BTU3.E", "14": "BTU3.F", "15": "BTU3.G",
+        "18": "BTU4.A", "19": "BTU4.B", "1A": "BTU4.C", "1B": "BTU4.E", "1C": "BTU4.F", "1D": "BTU4.G"
+      }
+    },
+    {
+      "ip": "192.168.2.32",
+      "di_count": 32,
+      "do_count": 0,
+      "di": {
+        "0": "BTU5.A", "1": "BTU5.B", "2": "BTU5.C", "3": "BTU5.E", "4": "BTU5.F", "5": "BTU5.G",
+        "8": "BTU6.A", "9": "BTU6.B", "A": "BTU6.C", "B": "BTU6.E", "C": "BTU6.F", "D": "BTU6.G",
+        "10": "BTU7.A", "11": "BTU7.B", "12": "BTU7.C", "13": "BTU7.E", "14": "BTU7.F", "15": "BTU7.G",
+        "18": "BTU8.A", "19": "BTU8.B", "1A": "BTU8.C", "1B": "BTU8.E", "1C": "BTU8.F", "1D": "BTU8.G"
+      }
+    },
+    {
+      "ip": "192.168.2.33",
+      "do": { "0": "BTU1.LED", "1": "BTU2.LED", "2": "BTU5.LED", "3": "BTU6.LED", "6": "BTU3.LED", "7": "BTU4.LED", "8": "BTU7.LED", "9": "BTU8.LED" }
+    },
+    {
+      "ip": "192.168.2.21",
+      "di_count": 32,
+      "do_count": 0,
+      "di": {
+        "0": "STU1.A", "1": "STU1.B", "2": "STU1.C", "3": "STU1.E", "4": "STU1.F", "5": "STU1.G",
+        "8": "STU2.A", "9": "STU2.B", "A": "STU2.C", "B": "STU2.E", "C": "STU2.F", "D": "STU2.G",
+        "10": "STU3.A", "11": "STU3.B", "12": "STU3.C", "13": "STU3.E", "14": "STU3.F", "15": "STU3.G",
+        "18": "STU4.A", "19": "STU4.B", "1A": "STU4.C", "1B": "STU4.E", "1C": "STU4.F", "1D": "STU4.G"
+      }
+    },
+    {
+      "ip": "192.168.2.22",
+      "di_count": 16,
+      "do_count": 12,
+      "di": {
+        "0": "STU5.A", "1": "STU5.B", "2": "STU5.C", "3": "STU5.E", "4": "STU5.F", "5": "STU5.G",
+        "8": "STU6.A", "9": "STU6.B", "A": "STU6.C", "B": "STU6.E", "C": "STU6.F", "D": "STU6.G"
+      },
+      "do": { "0": "STU1.LED", "1": "STU2.LED", "2": "STU3.LED", "6": "STU4.LED", "7": "STU5.LED", "8": "STU6.LED" }
     }
   ],
   "calling": {
@@ -83,7 +134,7 @@
     "dispatch": {
       "send_orders": true,
       "mru": { "calls": true, "pair_wait_s": 300 },
-      "btu": { "calls": true, "pair_wait_s": 210 }
+      "btu": { "calls": true, "pair_wait_s": 210, "btu9_16_calls": false }
     },
     "agvs": [
       { "serial": "agv1", "manufacturer": "gvi", "home_node": "HOME-N2", "attach_node": "ATT" }

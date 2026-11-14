@@ -1,6 +1,6 @@
 """Turns one module's input samples into press events. Pure: no clock, no threads, no I/O.
 
-A channel's states (CODING-PLAN.md section 5.2):
+A channel's states (docs/CODING-PLAN.md section 5.2):
     UNKNOWN  module offline or no sample yet
     BLOCKED  on, but the rise was never seen, or the press was refused
     IDLE     seen off

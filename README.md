@@ -6,7 +6,7 @@ This project is a read-only monitor for the station's digital IO, plus a machine
 
 ## Network
 
-Everything is on `192.168.2.0/24`. See [network-diagram.html](network-diagram.html) for the drawing.
+Everything is on `192.168.2.0/24`. See [docs/network-diagram.html](docs/network-diagram.html) for the drawing.
 
 | Device | IP | Connection | Notes |
 |---|---|---|---|
@@ -17,8 +17,8 @@ Everything is on `192.168.2.0/24`. See [network-diagram.html](network-diagram.ht
 | DIO 4 | `192.168.2.52` | Planned | 32 DI, model not recorded yet. BTU21 to BTU24 buttons |
 | DIO 5 | `192.168.2.53` | Planned | 16 DI 12 DO. BTU17 to BTU24 LEDs, DI unused |
 | Access point | `192.168.2.254` | Switch | SSID `agv_field` |
-| AGV 1 | `192.168.2.20` | Wi-Fi through `agv_field` | Ubuntu 22 industrial PC |
-| AGV 2 | `192.168.2.30` | Planned | |
+| AGV 1 | `192.168.2.110` | Wi-Fi through `agv_field` | Ubuntu 22 industrial PC |
+| AGV 2 | `192.168.2.120` | Planned | |
 
 - The switch has 8 ports, and 3 are in use.
 - The station PC gets internet over Wi-Fi from a mobile hotspot. That connection is not shared with the LAN, so the AGV has no internet through this PC.
@@ -42,7 +42,7 @@ The page shows every channel of every module:
 - **Module offline:** dashed lamps and a red `OFFLINE`, so a lost module never looks like its signals are off
 - **Top right:** modules online, such as `2/2`, or `NO SERVER` if `app.py` has stopped
 
-With `calling.leds.write_enabled` off, as shipped, the monitor only reads (Modbus FC01 and FC02). `station/dio_write.py` can switch the mapped LED outputs, and only they, once that flag is on and an approval file covers them. A module the approval doesn't cover is left alone, and the log says so. Read [section 2 of PROTOCOL.md](PROTOCOL.md#2-safety-rules) first.
+With `calling.leds.write_enabled` off, as shipped, the monitor only reads (Modbus FC01 and FC02). `station/dio_write.py` can switch the mapped LED outputs, and only they, once that flag is on and an approval file covers them. A module the approval doesn't cover is left alone, and the log says so. Read [section 2 of PROTOCOL.md](docs/PROTOCOL.md#2-safety-rules) first.
 
 ## Configuration
 
@@ -58,8 +58,9 @@ The `calling` block is all off as shipped:
 | `calling.mqtt.enabled` | No MQTT library loaded and no connection. The screen says "MQTT off" |
 | `calling.dispatch.send_orders` | Master switch for MRU and BTU alike. The station listens and maps, and publishes nothing. The screen says "Orders off" |
 | `calling.dispatch.mru.calls` | An MRU1-4 press is shown and logged and makes no call. On (the normal setting): it makes a call |
-| `calling.dispatch.mru.pair_wait_s` (a number, not on/off) | 0: one MRU machine per trip. Above 0: the first two MRU callers share one trip, and a lone call waits this many seconds from its press, then goes alone. **Send now** on its queue row ends the wait. Needs the AGV's pair support (`MRU-PAIR-PLAN.md`) |
-| `calling.dispatch.btu.calls` | A BTU17-24 press is shown and logged and makes no call. On: it makes a call, served by a BTU lap (contract v1.3, `BTU-LAP-PLAN.md`). Needs the AGV's BTU support |
+| `calling.dispatch.mru.pair_wait_s` (a number, not on/off) | 0: one MRU machine per trip. Above 0: the first two MRU callers share one trip, and a lone call waits this many seconds from its press, then goes alone. **Send now** on its queue row ends the wait. Needs the AGV's pair support (`docs/plans/MRU-PAIR-PLAN.md`) |
+| `calling.dispatch.btu.calls` | A BTU17-24 press is shown and logged and makes no call. On: it makes a call, served by a BTU lap (contract v1.3, `docs/plans/BTU-LAP-PLAN.md`). Needs the AGV's BTU support |
+| `calling.dispatch.btu.btu9_16_calls` | A BTU9-16 press is shown and logged and makes no call. On (with `btu.calls` on, and the BTU9-16 buttons and LEDs in `modules`): it makes a call too. BTU9-16 face BTU17-24 and share their stops; two facing machines are one stop with one START (contract v1.4, `docs/plans/BTU9-16-PLAN.md`). Needs the AGV's v1.4 support |
 | `calling.dispatch.btu.pair_wait_s` (a number) | 240: the first two BTU callers share one lap, closer first (BTU24 end first), and a lone BTU call waits this many seconds from its press, then goes alone. 0: one BTU per lap. When MRU and BTU calls wait at once, the group able to leave goes first |
 | `calling.leds.write_enabled` | No write code loaded. The screen says what each LED would do |
 
@@ -73,9 +74,9 @@ A button press queues one call per machine, first come, first served. The trolle
 
 **If sending stops on a call:** the banner gives the AGV's reason, and later calls wait behind it. Either cancel the call, or fix the cause and acknowledge, which tries again with a new order.
 
-To try it with no hardware, run the module simulator with `python3.11 tests/sim_modules.py`, then `python3.11 app.py tests/config_sim.json`. That config also expects a broker on `127.0.0.1:18830`, and the fake AGV in `tests/fake_agv.py` to play the vehicle. It is not the vehicle: a pass here says nothing about the real AGV.
+To try it with no hardware, run the module simulator with `python3.11 tests/sim_modules.py`, then `python3.11 app.py tests/fixtures/config_sim.json`. That config also expects a broker on `127.0.0.1:18830`, and the fake AGV in `tests/fake_agv.py` to play the vehicle. It is not the vehicle: a pass here says nothing about the real AGV.
 
-Tests: `python3.11 -m pytest tests -q`. They use loopback only and never reach a real module or the AGV. They use Mosquitto when it is installed, and otherwise `tests/mini_broker.py`, in which case the ACL tests skip. The design and the interface contract are in [CODING-PLAN.md](CODING-PLAN.md).
+Tests: `python3.11 -m pytest -q`. They use loopback only and never reach a real module or the AGV. They use Mosquitto when it is installed, and otherwise `tests/mini_broker.py`, in which case the ACL tests skip. The design and the interface contract are in [docs/CODING-PLAN.md](docs/CODING-PLAN.md).
 
 ## IO mapping
 
@@ -92,6 +93,40 @@ Each block of six inputs is `.A`, `.B`, `.C`, `.E`, `.F`, `.G`, in that order.
 | `192.168.2.52` | `BTU21` | `BTU23` | `BTU22` | `BTU24` |
 
 `192.168.2.53` drives the LEDs: DO 4 is `BTU17.LED`, up to DO 11 (hex `B`, the last output) for `BTU24.LED`. Nothing is on DO 0 to DO 3.
+
+BTU9-16 (walk-tested 2026-11-13 and 2026-11-14):
+
+| Module | DI 0 to 5 | DI 8 to D | DI 10 to 15 | DI 18 to 1D |
+|---|---|---|---|---|
+| `192.168.2.41` | `BTU9` | `BTU10` | `BTU11` (G on DI 16) | `BTU12` |
+| `192.168.2.42` | `BTU13` | `BTU14` | `BTU15` | `BTU16` |
+
+`192.168.2.43` drives their LEDs: DO 0 `BTU9`, 1 `BTU10`, 2 `BTU13`, 3 `BTU14`, 6 `BTU11`, 7 `BTU12`, 8 `BTU15`,
+9 `BTU16`. DO 4, 5, A and B are unused.
+
+BTU1-8 (AGV-02's row; owner's sheet of 2026-11-14, not walked yet), wired the same way:
+
+| Module | DI 0 to 5 | DI 8 to D | DI 10 to 15 | DI 18 to 1D |
+|---|---|---|---|---|
+| `192.168.2.31` | `BTU1` | `BTU2` | `BTU3` | `BTU4` |
+| `192.168.2.32` | `BTU5` | `BTU6` | `BTU7` | `BTU8` |
+
+`192.168.2.33` (its 16 DI unused) drives their LEDs: DO 0 `BTU1`, 1 `BTU2`, 2 `BTU5`, 3 `BTU6`, 6 `BTU3`, 7 `BTU4`,
+8 `BTU7`, 9 `BTU8`. A BTU1-8 press is shown and logged and never makes a call: no order can name them until contract
+v1.5. Tools: `tools/btu1_8_button_log.py` (station stopped), `tools/btu1_8_button_check.py` (station running),
+`tools/btu1_8_leds_on.py` and `tools/btu1_8_leds_walk.py` (station stopped; they write the LEDs).
+
+STU1-6 (AGV-02's, facing BTU1-6; owner's sheet of 2026-11-14, not walked yet). Each STU's six inputs are taken as
+A B C E F G:
+
+| Module | DI 0 to 5 | DI 8 to D | DI 10 to 15 | DI 18 to 1D |
+|---|---|---|---|---|
+| `192.168.2.21` (32 DI) | `STU1` | `STU2` | `STU3` | `STU4` |
+| `192.168.2.22` (16 DI, 12 DO) | `STU5` | `STU6` | | |
+
+`192.168.2.22` also drives their LEDs: DO 0 `STU1`, 1 `STU2`, 2 `STU3`, 6 `STU4`, 7 `STU5`, 8 `STU6`. Shown and
+logged, never a call, as BTU1-8. Tools: `tools/stu1_6_button_log.py`, `tools/stu1_6_button_check.py`,
+`tools/stu1_6_leds_on.py`, `tools/stu1_6_leds_walk.py`.
 
 A BTU press makes a call only with `calling.dispatch.btu.calls` on (off in the committed config until the AGV's BTU
 support is deployed and a site test with no trolleys passes). Otherwise it is shown and logged, and makes no call.
@@ -118,21 +153,27 @@ Still open:
 
 ## Safety
 
-Read [section 2 of PROTOCOL.md](PROTOCOL.md#2-safety-rules) before sending anything to a DIO module. Outputs can be wired to real equipment and stay on after a program exits, so any write needs explicit human approval first. After a clean exit the station turns its LEDs off. After a killed process or a power cut, an output may stay as it was, and the next start corrects it.
+Read [section 2 of PROTOCOL.md](docs/PROTOCOL.md#2-safety-rules) before sending anything to a DIO module. Outputs can be wired to real equipment and stay on after a program exits, so any write needs explicit human approval first. After a clean exit the station turns its LEDs off. After a killed process or a power cut, an output may stay as it was, and the next start corrects it.
 
 ## Files
 
 | Path | Purpose |
 |---|---|
+| [start-station.cmd](start-station.cmd) | Start here: checks the network, starts the broker if needed, then runs `app.py` (via [scripts/start-station.ps1](scripts/start-station.ps1)) |
 | [app.py](app.py) | Web server and entry point |
-| [engine.py](engine.py) | Modbus poller. Reads only, with optional hooks |
-| [station/](station/) | The call system: presses, calls, mapping, orders, dispatch, MQTT link, LEDs, and `dio_write.py`, the only live code that can write |
-| [tools/](tools/) | Hardware test tools: `test_sender.py`, `led_test.py`, and `first_write.py`, which switches each real LED once with a person watching. Not run by the station |
-| [tests/](tests/) | Tests, module simulator, fake AGV and test broker |
-| [broker/](broker/) | Example Mosquitto config and ACL, no passwords |
+| [engine.py](engine.py) | Modbus poller. Reads only, with optional hooks. Kept beside `app.py` because the monitor runs without the `station` package |
+| [config.json](config.json) | Modules, channel names and the `calling` switches |
 | [requirements-station.txt](requirements-station.txt) | The MQTT library, needed only with `calling.mqtt.enabled` |
-| [index.html](index.html) | The monitor page |
-| [config.json](config.json) | Modules and channel names |
-| [network-diagram.html](network-diagram.html) | Network drawing, with PNG export |
-| [PROTOCOL.md](PROTOCOL.md) | Full DIO module protocol reference |
+| [pytest.ini](pytest.ini) | Runs `tests/` only, never the nested `gvievo-01/` or `VDA5050/` repos |
+| [web/index.html](web/index.html) | The monitor page |
+| [station/](station/) | The call system: presses, calls, mapping, orders, dispatch, MQTT link, LEDs, and `dio_write.py`, the only live code that can write |
+| [tools/](tools/) | Hardware test tools: `test_sender.py`, `led_test.py`, the BTU button logs and checks, and `first_write.py`, which switches each real LED once with a person watching. Not run by the station |
+| [tests/](tests/) | Tests, module simulator, fake AGV and test broker. Data files in [tests/fixtures/](tests/fixtures/) |
+| [broker/](broker/) | Example Mosquitto config and ACL, no passwords |
+| [docs/](docs/) | [CODING-PLAN.md](docs/CODING-PLAN.md) (design and the AGV interface contract), [PROTOCOL.md](docs/PROTOCOL.md) (DIO module protocol), [network-diagram.html](docs/network-diagram.html) |
+| [docs/plans/](docs/plans/) | Feature plans: MRU pairs, BTU laps, BTU9-16, BTU1-8, cancel buttons |
+| [docs/agv/](docs/agv/) | Prompts sent to the AGV agent and its answers |
+| [reports/button-tests/](reports/button-tests/) | Dated button-test results and their PDF reports. The button tools write here |
+| `state/`, `logs/` | Runtime files, not committed |
+| `gvievo-01/`, `VDA5050/` | Local clones of separate repos (the AGV code and the VDA5050 spec), not committed |
 | [_obsolete-code/do_on.py](_obsolete-code/do_on.py) | Old script that holds DO0 and DO6 on, on both modules. It switches real outputs, and is confirmed to light all four LEDs |

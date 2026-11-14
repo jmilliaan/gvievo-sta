@@ -2,7 +2,7 @@
 
 Run: python3.11 tools/btu_button_log.py
 Press every button in order: BTU17 A B C E F G, then BTU18, up to BTU24. Stops at 10 minutes, or on Ctrl+C.
-Saves btu-buttons-<date>-<time>.txt in the project folder. Each event is saved as it happens, and the verdict is
+Saves btu-buttons-<date>-<time>.txt in reports/button-tests/. Each event is saved as it happens, and the verdict is
 added at the end. The station app must be stopped: one client per module.
 """
 import argparse
@@ -16,6 +16,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+REPORTS = ROOT / "reports" / "button-tests"  # dated test results, committed
 sys.path.insert(0, str(ROOT))
 
 from engine import FC_READ_INPUTS, MODBUS_PORT, load_config, read_bits  # noqa: E402
@@ -52,6 +53,7 @@ class Recorder:
     """Every line goes to the screen and straight to the file, so a crash or a lost window keeps what was seen."""
 
     def __init__(self, path, quiet=False, expected=EXPECTED):
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.file = open(path, "w", encoding="utf-8")
         self.quiet = quiet
         self.expected = expected
@@ -197,7 +199,8 @@ def summary(presses, outages, expected=EXPECTED, row=ROW):
     lines = ["", "=" * 70, f"RESULT: {'PASS' if passed else 'NOT PASSED'}",
              f"Buttons seen: {len(seen)} of {len(EXPECTED)}", ""]
     for machine in ROW:
-        marks = "  ".join(f"{kind}:{'ok' if f'{machine}.{kind}' in seen else '--'}" for kind in TYPES)
+        marks = "  ".join(f"{kind}:{'ok' if f'{machine}.{kind}' in seen else '--'}" for kind in TYPES
+                          if f"{machine}.{kind}" in EXPECTED)  # a walk of single buttons shows only those
         lines.append(f"{machine}  {marks}")
     for title, items in (
         ("Missing", missing),
@@ -272,10 +275,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", default=str(ROOT / "config.json"))
     parser.add_argument("--seconds", type=float, default=DURATION_S)
-    parser.add_argument("--out", help="the text file to write. Default: a new dated file in the project folder")
+    parser.add_argument("--out", help="the text file to write. Default: a new dated file in reports/button-tests/")
     args = parser.parse_args(argv)
     signal.signal(signal.SIGBREAK, _interrupt)  # closing the console window still writes the verdict
-    out = Path(args.out) if args.out else ROOT / f"btu-buttons-{datetime.now():%Y%m%d-%H%M%S}.txt"
+    out = Path(args.out) if args.out else REPORTS / f"btu-buttons-{datetime.now():%Y%m%d-%H%M%S}.txt"
     config = load_config(args.config)
     try:
         check_app_is_stopped(config)

@@ -1,4 +1,4 @@
-"""Values fixed by the interface contract (CODING-PLAN.md, end of file). Changing one is a contract change."""
+"""Values fixed by the interface contract (docs/CODING-PLAN.md, end of file). Changing one is a contract change."""
 
 VERSION = "3.0.0"
 TOPIC_ROOT = "vda5050/v3"

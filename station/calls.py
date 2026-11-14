@@ -21,7 +21,7 @@ SCHEMA = 1
 RECENT_KEPT = 20
 ORDER_IDS_KEPT = 50
 
-_MACHINE_RE = re.compile(r"^(MRU[1-4]|BTU(1[7-9]|2[0-4]))$")
+_MACHINE_RE = re.compile(r"^(MRU[1-4]|BTU(9|1[0-9]|2[0-4]))$")
 
 
 class UnknownCall(LookupError):
@@ -110,10 +110,15 @@ class CallList:
             return []
         return [c for c in self.calls if c is not call and c.order_id == call.order_id]
 
-    def head(self, serial=None):
-        """The lowest seq QUEUED call not being cancelled. A stopped call is still the head (Q15)."""
+    def head(self, serial=None, machines=None):
+        """The lowest seq QUEUED call not being cancelled. A stopped call is still the head (Q15).
+
+        With `serial`, only that AGV's queue: its own calls, and calls not given to an AGV yet whose machine is in
+        `machines` (all of them when `machines` is None). With two AGVs, one AGV's waiting call never holds up the
+        other's queue."""
         waiting = [c for c in self.calls if c.state == QUEUED and not c.cancelling
-                   and (serial is None or c.agv in (None, serial))]
+                   and (serial is None or c.agv == serial
+                        or (c.agv is None and (machines is None or c.machine in machines)))]
         return min(waiting, key=lambda c: c.seq) if waiting else None
 
     # -- changing ------------------------------------------------------------

@@ -1,4 +1,4 @@
-# Copy to C:\Program Files\mosquitto\mosquitto.conf. No secrets here. See CODING-PLAN.md section 11.
+# Copy to C:\Program Files\mosquitto\mosquitto.conf. No secrets here. See docs/CODING-PLAN.md section 11.
 # This must stay the only listener: no loopback, and no default on all addresses.
 listener 1883 192.168.2.5
 protocol mqtt

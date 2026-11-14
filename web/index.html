@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DIO Monitor</title>
+<style>
+  /* Same language as network-diagram.html: light, high contrast, square, heavy rules. No external assets:
+     the station's network has no internet, so the diagram's fonts come first only if they are installed. */
+  :root {
+    --bg: #e9edf2;
+    --panel: #ffffff;
+    --line: #cbd2de;
+    --ink: #14171d;
+    --ink-2: #3d4553;
+    --muted: #636b7c;
+    --route: #1f3f7a;
+    --di: #2f8a57;
+    --di-tint: #d3eedd;
+    --ok-ink: #1e5c39;
+    --do: #e09a00;
+    --do-tint: #fde9b8;
+    --warn-ink: #5e4000;
+    --bad: #b3141d;
+    --bad-tint: #fbe3e4;
+    --lamp-off: #dfe3e8;
+    --head: Archivo, "Arial Black", Arial, Helvetica, sans-serif;
+    --body: "IBM Plex Sans", "Segoe UI", Arial, Helvetica, sans-serif;
+    --mono: "IBM Plex Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 500 14px/1.35 var(--body);
+    padding: 10px 16px 16px;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+  h1 { font: 700 18px var(--head); text-transform: uppercase; }
+  #summary { font: 600 14px var(--mono); }
+  #summary.bad { color: var(--bad); }
+
+  /* ---- IO view ---- */
+  #modules {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+    gap: 10px;
+  }
+  .module { background: var(--panel); border: 2px solid var(--ink); overflow: hidden; }
+  .module h2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    background: var(--route);
+    color: #fff;
+    font: 600 14px var(--mono);
+  }
+  .status { font-size: 11px; color: #fff; }
+  .offline h2 { background: var(--bad); }
+  .group { padding: 6px 8px 8px; }
+  .group + .group { border-top: 1px solid var(--line); }
+  h3 { font: 700 11px var(--mono); letter-spacing: .06em; color: var(--ink-2); margin: 0 2px 3px; }
+  .signals {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px 6px;
+  }
+  .signal {
+    display: grid;
+    grid-template-columns: 1.5em 11px minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    min-height: 22px;
+    padding: 0 5px;
+  }
+  .channel { font: 12px var(--mono); color: var(--muted); }
+  .lamp { width: 11px; height: 11px; border-radius: 50%; background: var(--lamp-off); }
+  .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .signal.on .name { font-weight: 700; }
+  .signal.on .channel { color: var(--ink); }
+  .di .signal.on { background: var(--di-tint); }
+  .di .signal.on .lamp { background: var(--di); }
+  .do .signal.on { background: var(--do-tint); }
+  .do .signal.on .lamp { background: var(--do); }
+  .offline .name { color: var(--muted); }
+  .offline .lamp { background: none; border: 1px dashed var(--muted); }
+  details > summary { cursor: pointer; font: 700 15px var(--head); text-transform: uppercase; margin-bottom: 8px; }
+
+  /* ---- Calls view ---- */
+  #calling { margin-bottom: 14px; }
+  #calling[hidden], summary[hidden] { display: none; }
+
+  .tag-ok, .tag-warn, .tag-bad { display: inline-block; padding: 3px 9px; border: 2px solid; font-weight: 700; }
+  .tag-ok { background: var(--di-tint); border-color: var(--di); color: var(--ok-ink); }
+  .tag-warn { background: var(--do-tint); border-color: var(--do); color: var(--warn-ink); }
+  .tag-bad { background: var(--bad); border-color: var(--bad); color: #fff; }
+
+  #strip {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+    background: var(--panel); border: 2px solid var(--ink); padding: 8px 10px; margin-bottom: 10px;
+    font-size: 16px;
+  }
+  .strip-title { font: 700 18px var(--head); text-transform: uppercase; margin-right: 8px; }
+
+  .banner {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px;
+    background: var(--bad); color: #fff; font-size: 18px; font-weight: 700;
+    padding: 10px 14px; margin-bottom: 10px;
+  }
+  .banner button { background: #fff; color: var(--bad); border-color: #fff; }
+
+  button {
+    min-height: 40px; padding: 4px 16px;
+    background: var(--panel); color: var(--ink); border: 2px solid var(--ink);
+    font: 700 14px var(--body); cursor: pointer;
+  }
+  button:hover { background: var(--ink); color: #fff; }
+  button:focus-visible { outline: 3px solid var(--route); outline-offset: 2px; }
+
+  .call-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 10px; }
+  .panel { background: var(--panel); border: 2px solid var(--ink); min-width: 0; }
+  .bar {
+    background: var(--ink); color: #fff; padding: 6px 12px;
+    font: 700 15px var(--head); text-transform: uppercase; letter-spacing: .02em;
+  }
+  .panel-body { padding: 12px; }
+
+  /* the current call: readable from across the aisle */
+  .currents { display: grid; gap: 10px; min-width: 0; align-content: start; }
+  .current-panel.frozen, .current-panel.dead { border: 3px dashed var(--muted); }
+  .current-panel.frozen .bar, .current-panel.dead .bar { background: var(--muted); }
+  .current-panel.frozen .call-machine, .current-panel.frozen .call-state,
+  .current-panel.frozen .call-instruction, .current-panel.frozen .trolley-type { color: var(--muted); }
+  .current-panel.frozen .call-state::before { content: "Last known: "; }
+  .call-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 20px; }
+  .call-info { flex: 1 1 280px; min-width: 0; }
+  .call-machine { font: 700 56px/1 var(--head); }
+  .call-state { font: 700 30px/1.15 var(--head); color: var(--route); margin-top: 8px; }
+  .call-instruction { font-size: 25px; font-weight: 600; line-height: 1.25; margin-top: 10px; }
+  .type-box {
+    flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    border: 3px solid var(--ink); padding: 6px 18px; min-width: 150px;
+  }
+  .type-label { font: 700 13px var(--mono); color: var(--ink-2); }
+  .trolley-type { font: 700 132px/1 var(--mono); }
+  .trolley-type.small { font-size: 56px; line-height: 1.15; }
+
+  .steps { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin-top: 14px; }
+  .step {
+    padding: 6px 2px; text-align: center; font: 700 13px var(--mono);
+    border: 2px solid var(--line); color: var(--muted); overflow-wrap: anywhere;
+  }
+  .step.done { background: var(--line); border-color: var(--line); color: var(--ink-2); }
+  .step.now { background: var(--route); border-color: var(--route); color: #fff; }
+
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 12px; font-size: 15px; }
+  .fact { display: inline-block; padding: 3px 9px; border: 2px solid var(--line); font-weight: 700; }
+  .call-order { font: 600 15px var(--mono); margin-top: 8px; overflow-wrap: anywhere; }
+  .pair-head { font: 700 20px var(--head); margin-bottom: 10px; }
+  .pair-line { font-size: 18px; font-weight: 600; color: var(--ink-2); margin-top: 10px; }
+  .link-note { margin-top: 12px; font-size: 20px; }
+
+  .idle-title { font: 700 30px/1.15 var(--head); }
+  .idle-title.ready { color: var(--ok-ink); }
+  .idle-title.blocked { color: var(--warn-ink); }
+  .reason-list { margin: 8px 0 0; padding-left: 22px; font-size: 20px; font-weight: 600; }
+  .reason-list li + li { margin-top: 3px; }
+
+  /* queue */
+  .queue-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; padding: 8px 0; }
+  .queue-row + .queue-row { border-top: 2px solid var(--line); }
+  .queue-type { font: 700 34px/1 var(--mono); border: 2px solid var(--ink); min-width: 48px; padding: 4px 6px; text-align: center; }
+  .queue-who { font: 700 19px var(--head); }
+  .queue-seq { font: 600 14px var(--mono); color: var(--ink-2); margin-right: 8px; }
+  .queue-words { font-size: 15px; font-weight: 600; color: var(--ink-2); }
+  .queue-row.stopped .queue-words { color: var(--bad); font-weight: 700; }
+  .empty { font-size: 16px; color: var(--ink-2); padding: 4px 0; }
+  #post-note { color: var(--bad); font-weight: 700; }
+  #post-note:not(:empty) { margin-top: 8px; }
+  .side { display: grid; gap: 10px; min-width: 0; }
+
+  /* machines */
+  #machines { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); gap: 8px; }
+  #machines > .tag-bad { grid-column: 1 / -1; }
+  .machine { border: 2px solid var(--line); padding: 7px 9px; min-width: 0; }
+  .machine.bad { border-color: var(--bad); background: var(--bad-tint); }
+  .machine-head { display: flex; align-items: center; justify-content: space-between; font: 700 17px var(--head); }
+  .led { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--ink); background: var(--panel); }
+  .led.on { background: var(--do); }
+  .led.unknown { border: 2px dashed var(--muted); }
+  .machine-words { font-size: 14px; font-weight: 600; margin-top: 3px; overflow-wrap: anywhere; }
+  .machine.bad .machine-words { color: var(--bad); font-weight: 700; }
+
+  #recent { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 10px; padding: 7px 12px; font-size: 14px; font-weight: 600; }
+  #recent:empty { display: none; }
+  .recent-title { font: 700 13px var(--head); text-transform: uppercase; }
+  .recent-item { color: var(--ink-2); }
+
+  @media (max-width: 820px) {
+    .call-grid { grid-template-columns: minmax(0, 1fr); }
+    .call-machine { font-size: 40px; }
+    .call-state { font-size: 24px; }
+    .call-instruction { font-size: 20px; }
+    .trolley-type { font-size: 96px; }
+    .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .queue-row { grid-template-columns: auto minmax(0, 1fr); }
+    .queue-row button { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>DIO Monitor</h1>
+  <span id="summary"></span>
+</header>
+<section id="calling" hidden>
+  <div id="strip"></div>
+  <div id="alerts"></div>
+  <div id="banners"></div>
+  <div class="call-grid">
+    <div id="currents" class="currents"><div id="current" class="panel current-panel"></div></div>
+    <div class="side">
+      <div class="panel">
+        <div class="bar">Queue</div>
+        <div class="panel-body">
+          <div id="queue"></div>
+          <div id="post-note"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="bar">Machines</div>
+        <div class="panel-body"><div id="machines"></div></div>
+      </div>
+    </div>
+  </div>
+  <div id="recent" class="panel"></div>
+</section>
+<details id="io-view" open>
+  <summary id="io-summary" hidden>IO view</summary>
+  <main id="modules"></main>
+</details>
+<script>
+  const POLL_MS = 200;
+  const container = document.getElementById("modules");
+  const summary = document.getElementById("summary");
+  const views = new Map();
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function buildGroup(kind, names) {
+    const group = element("section", `group ${kind}`);
+    group.append(element("h3", "", kind.toUpperCase()));
+    const list = element("div", "signals");
+    list.style.gridTemplateRows = `repeat(${names.length / 2}, auto)`;
+    const signals = names.map((name, channel) => {
+      const signal = element("div", "signal");
+      signal.title = name;
+      signal.append(
+        element("span", "channel", channel.toString(16).toUpperCase()),
+        element("span", "lamp"),
+        element("span", "name", name),
+      );
+      list.append(signal);
+      return signal;
+    });
+    group.append(list);
+    return { group, signals };
+  }
+
+  function buildModule(module) {
+    const panel = element("article", "module offline");
+    const title = element("h2", "", module.ip);
+    const status = element("span", "status");
+    title.append(status);
+    const di = buildGroup("di", module.di_names);
+    const doGroup = buildGroup("do", module.do_names);
+    panel.append(title, di.group);
+    if (module.do_names.length) panel.append(doGroup.group); // an input-only module has no outputs to show
+    container.append(panel);
+    return { panel, status, di: di.signals, do: doGroup.signals };
+  }
+
+  function showModule(view, online, di, doValues, error) {
+    view.panel.classList.toggle("offline", !online);
+    view.status.textContent = online ? "●" : "OFFLINE";
+    view.status.title = error || "";
+    view.di.forEach((signal, i) => signal.classList.toggle("on", online && di[i]));
+    view.do.forEach((signal, i) => signal.classList.toggle("on", online && doValues[i]));
+  }
+
+  // --- Calls view ---------------------------------------------------------
+  const calling = document.getElementById("calling");
+  const strip = document.getElementById("strip");
+  const alertsBox = document.getElementById("alerts");
+  const bannersBox = document.getElementById("banners");
+  const currentBox = document.getElementById("current");  // the first AGV's. Each further AGV gets its own panel
+  const currentsBox = document.getElementById("currents");
+  const queueBox = document.getElementById("queue");
+  const machinesBox = document.getElementById("machines");
+  const recentBox = document.getElementById("recent");
+  const postNote = document.getElementById("post-note");
+  const lastBuilt = {};
+
+  const STATE_LABEL = {
+    QUEUED: () => "Waiting",
+    TO_PICKUP: () => "Coming to pickup",
+    AT_PICKUP: () => "At pickup",
+    TO_MACHINE: (m) => `Going to ${m}`,
+    AT_RELEASE: (m) => `At ${m}, release`,
+    TURNING: () => "Turning",
+    AT_ATTACH: (m) => `At ${m}, take`,
+    RETURNING: () => "Returning",
+    AWAY: () => "Released, AGV at the other machine",
+    AT_SWAP: (m) => `At ${m}, swap`,
+    CLOSED: () => "Closed",
+    ABORTED: () => "Aborted",
+    CANCELLED: () => "Cancelled",
+  };
+  const INSTRUCTION = {
+    TO_PICKUP: () => "Horn, then AGV drives to the attach point.",
+    AT_PICKUP: (t) => `Hitch empty trolley ${t}, then press START on the AGV.`,
+    TO_MACHINE: () => "AGV on its way with the trolley.",
+    AT_RELEASE: () => "Take the empty trolley off and move it clear, then press START.",
+    TURNING: () => "AGV is turning to come back.",
+    AT_ATTACH: () => "Hitch the full trolley, then press START.",
+    RETURNING: () => "AGV going home.",
+    AWAY: () => "AGV is serving the other machine. It comes back here for the full trolley.",
+  };
+  // A BTU lap (contract v1.3): ATT, one swap stop per BTU, home. No U-turn. The type is the trolley to bring.
+  const isBtu = (machine) => /^BTU/.test(machine || "");
+  const BTU_INSTRUCTION = {
+    TO_PICKUP: () => "Horn, then AGV drives to the attach point.",
+    AT_PICKUP: (t) => `Hitch trolley ${t}, then press START on the AGV.`,
+    TO_MACHINE: () => "AGV on its way with the trolley.",
+    AT_SWAP: (t) => `Swap the trolley (type ${t}), then press START.`,
+    RETURNING: () => "Served. AGV going home.",
+  };
+  const BTU_PAIR_INSTRUCTION = {
+    AT_PICKUP: (near, far) => `Hitch 2 trolleys in a row, any order: ${near.machine} type ${near.type || "?"}, `
+      + `${far.machine} type ${far.type || "?"}. Then press START on the AGV.`,
+    AT_SWAP: (me, other, isNear) => isNear
+      ? `Swap only the ${me.machine} trolley (type ${me.type || "?"}). The ${other.machine} trolley stays on. Then press START.`
+      : `Swap the ${me.machine} trolley (type ${me.type || "?"}), then press START.`,
+  };
+  const BTU_STEPS = [
+    ["TO_PICKUP", "To pickup"], ["AT_PICKUP", "Pickup"], ["TO_MACHINE", "To BTU"], ["AT_SWAP", "Swap"],
+    ["RETURNING", "Home"],
+  ];
+  // A pair trip (owner, 2026-11-11): the closer machine is released first and taken last.
+  const PAIR_INSTRUCTION = {
+    AT_PICKUP: (near, far) => `Hitch 2 empty trolleys in a row, any order: ${near.machine} type ${near.type || "?"}, `
+      + `${far.machine} type ${far.type || "?"}. Then press START on the AGV.`,
+    AT_RELEASE: (me, other, isNear) => isNear
+      ? `Unhitch only the ${me.machine} trolley (type ${me.type || "?"}). The ${other.machine} trolley stays on. Then press START.`
+      : "Take the last empty trolley off and move it clear, then press START.",
+    AT_ATTACH: (me, other, isNear) => isNear
+      ? `Hitch the full ${me.machine} trolley in the row with the ${other.machine} one, then press START.`
+      : "Hitch the full trolley, then press START.",
+  };
+  const STEPS = [
+    ["TO_PICKUP", "To pickup"], ["AT_PICKUP", "Pickup"], ["TO_MACHINE", "To machine"], ["AT_RELEASE", "Release"],
+    ["TURNING", "Turn"], ["AT_ATTACH", "Take"], ["RETURNING", "Home"],
+  ];
+  // An unknown reason is shown raw, never hidden.
+  const REASON = {
+    NOT_AUTO: "AGV selector not in AUTO",
+    NOT_AT_HOME: "AGV not at home, or At home must be pressed again (after a restart, or after the AGV was moved by hand)",
+    LOCALIZATION_NOT_READY: "AGV has not confirmed its position by scan since At home",
+    TAPE_NOT_SEEN: "AGV line sensor does not see the tape",
+    TORQUE_TIMEOUT: "AGV drives did not get power during the warning: check the E-stop, then press Reset on the AGV",
+    FAULT: "AGV in fault: needs Reset",
+    TROLLEY_PRESENT: "Trolley still on the AGV: unhitch it",
+    TROLLEY_UNKNOWN: "AGV cannot tell if a trolley is on (rear lidar not reporting)",
+    REAR_FIELD_NOT_CLEAR: "Something in the rear field",
+    REAR_FIELD_UNKNOWN: "Rear field unknown (rear lidar not reporting)",
+    PREREQUISITE: "AGV prerequisite not met: see the AGV screen",
+    SITE_NOT_LIVE: "Trip engine not live on this AGV",
+    LOCAL_TRIP: "AGV has a local trip or call",
+    SETTLING: "AGV settling, a few seconds",
+    HOLDOFF: "Waiting after a cancelled departure, up to 15 s",
+    NO_TROLLEY: "START refused: no trolley detected",
+    TROLLEY_STILL_ON: "START refused: trolley still there, move it clear",
+    WARNING_CANCELLED: "START cancelled during the warning",
+    CONNECTION_NOT_ONLINE: "AGV is not online",
+    STATE_STALE: "no recent message from the AGV",
+    NOT_AUTOMATIC: "AGV is not in automatic mode",
+    ORDER_ACTIVE: "AGV has an order running",
+    CALL_ACTIVE: "another call is using the AGV",
+    CANCEL_PENDING: "a cancel is still being watched",
+    NOT_READY: "AGV not ready",
+    ROUTE: "AGV could not compile the route: see the AGV screen",
+  };
+  const reasonText = (reason) => REASON[reason] || reason;
+
+  function duration(seconds) {
+    const whole = Math.floor(seconds);
+    const pad = (number) => String(number).padStart(2, "0");
+    if (whole < 60) return `${whole} s`;
+    if (whole < 3600) return `${Math.floor(whole / 60)} min ${pad(whole % 60)} s`;
+    return `${Math.floor(whole / 3600)} h ${pad(Math.floor(whole / 60) % 60)} min`;
+  }
+
+  // Time since the last valid state, on the station's clock. Empty if none has arrived since the station started.
+  function lostFor(agv) {
+    return agv.state_age_s === null ? "" : ` for ${duration(agv.state_age_s)}`;
+  }
+
+  function agvStatus(agv) {
+    const name = agv.serial.toUpperCase();
+    if (agv.link === "mqtt_off") return { text: "MQTT off", kind: "warn", call: "AGV not connected: MQTT off" };
+    const lost = (why) => ({
+      text: `${name} not reachable${lostFor(agv)}${why}`, kind: "bad",
+      call: `AGV not reachable${lostFor(agv)}`,
+      trip: `Out of contact${lostFor(agv)}. The AGV keeps driving.`,
+    });
+    if (agv.link === "broker_down") return lost(`: broker down${agv.link_reason ? `, ${agv.link_reason}` : ""}`);
+    if (agv.connection && agv.connection !== "ONLINE") return lost(`: ${agv.connection}`);
+    if (agv.state_age_s === null) return { text: "Waiting for AGV state", kind: "warn", call: "not confirmed yet" };
+    if (!agv.connection) return lost(": no connection message");
+    if (agv.link === "stale") return lost("");
+    if (agv.operating_mode === "STARTUP") return { text: `${name} starting`, kind: "warn", call: "AGV starting" };
+    if (!agv.confirmed) return { text: "Waiting for AGV state", kind: "warn", call: "not confirmed yet" };
+    if (agv.operating_mode !== "AUTOMATIC") return { text: `${name} not in AUTO`, kind: "warn", live: true };
+    return { text: `${name}: ONLINE, AUTOMATIC`, kind: "ok", live: true };
+  }
+
+  function tag(text, kind) { return element("span", `tag-${kind}`, text); }
+
+  function showStrip(data, online, total) {
+    const items = [element("span", "strip-title", "Station calls")];
+    for (const agv of data.agvs) {
+      const status = agvStatus(agv);
+      items.push(tag(status.text, status.kind));
+    }
+    items.push(tag(`Modules ${online}/${total}`, online < total ? "bad" : "ok"));
+    if (data.flags.mqtt) items.push(data.flags.send_orders ? tag("Orders on", "ok") : tag("Orders off", "warn"));
+    if (!data.flags.led_writes) items.push(tag("LED writes off", "warn"));
+    strip.replaceChildren(...items);
+  }
+
+  function post(path) {
+    return fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+      .then(async (reply) => {
+        if (reply.ok) { postNote.textContent = ""; return; }
+        const detail = await reply.json().catch(() => ({}));
+        postNote.textContent = reply.status === 503 ? "The station did not answer. Try again."
+          : (detail.error || `Refused (${reply.status})`);
+      })
+      .catch(() => { postNote.textContent = "The server did not answer."; });
+  }
+
+  function showBanners(items) {
+    bannersBox.replaceChildren(...items.map((item) => {
+      const row = element("div", "banner");
+      row.append(element("span", "", item.text));
+      const ack = element("button", "", "Acknowledge");
+      ack.onclick = () => post(`/api/banners/${item.id}/ack`);
+      row.append(ack);
+      return row;
+    }));
+  }
+
+  function errorLines(agv) {
+    const lines = [];
+    for (const error of agv.errors) {
+      const reasons = (error.refs.reason || []).map(reasonText).join(", ");
+      if (error.type === "START_REFUSED") lines.push(reasons || "START refused");
+      else if (error.type === "AGV_HOLD") lines.push(`AGV hold: ${(error.refs.holdCause || []).join(", ")}`);
+      else if (error.type === "AGV_FAULT") lines.push(`AGV fault: ${(error.refs.code || []).join(", ")}`);
+      else if (error.type === "TRIP_ABORTED") lines.push("AGV reports the trip aborted");
+    }
+    return lines;
+  }
+
+  function stepper(state, steps = STEPS) {
+    const at = steps.findIndex(([name]) => name === state);
+    const row = element("div", "steps");
+    steps.forEach(([, label], i) => {
+      const step = element("div", `step ${i < at ? "done" : ""} ${i === at ? "now" : ""}`, label);
+      if (i === at) step.setAttribute("aria-current", "step");
+      row.append(step);
+    });
+    return row;
+  }
+
+  // The pair's steps, closer machine first. Each step is a state of the near and the far call.
+  function pairStepper(near, far) {
+    const labels = ["To pickup", "Pickup", `${near.machine} release`, `${far.machine} release`, "Turn",
+      `${far.machine} take`, `${near.machine} take`, "Home"];
+    const byNear = { TO_PICKUP: 0, AT_PICKUP: 1, TO_MACHINE: 2, AT_RELEASE: 2, AT_ATTACH: 6, RETURNING: 7 };
+    const byFar = { TO_MACHINE: 3, AT_RELEASE: 3, TURNING: 4, AT_ATTACH: 5, RETURNING: 6 };
+    const at = near.state === "AWAY" ? (byFar[far.state] ?? 3) : (byNear[near.state] ?? 0);
+    const row = element("div", "steps");
+    labels.forEach((label, i) => {
+      const step = element("div", `step ${i < at ? "done" : ""} ${i === at ? "now" : ""}`, label);
+      if (i === at) step.setAttribute("aria-current", "step");
+      row.append(step);
+    });
+    return row;
+  }
+
+  // A BTU lap's steps, closer machine first: it is served first, then RETURNING while the AGV serves the far one.
+  function btuPairStepper(near, far) {
+    const labels = ["To pickup", "Pickup", `${near.machine} swap`, `${far.machine} swap`, "Home"];
+    const byNear = { TO_PICKUP: 0, AT_PICKUP: 1, TO_MACHINE: 2, AT_SWAP: 2 };
+    const byFar = { TO_MACHINE: 3, AT_SWAP: 3, RETURNING: 4 };
+    const at = near.state === "RETURNING" ? (byFar[far.state] ?? 3) : (byNear[near.state] ?? 0);
+    const row = element("div", "steps");
+    labels.forEach((label, i) => {
+      const step = element("div", `step ${i < at ? "done" : ""} ${i === at ? "now" : ""}`, label);
+      if (i === at) step.setAttribute("aria-current", "step");
+      row.append(step);
+    });
+    return row;
+  }
+
+  // Contract v1.4: BTU9-16 face BTU17-24 and share stop R2-k: BTU(25-k) and BTU(17-k).
+  const btuStop = (machine) => { const n = Number((machine || "").slice(3)); return n >= 17 ? 25 - n : 17 - n; };
+
+  // Two BTUs facing each other: one stop, both trolleys swapped, one START. Both calls move together.
+  function btuSharedStopBlock(trip) {
+    const [near, far] = trip;
+    const block = element("div");
+    block.append(element("div", "pair-head",
+      `BTU lap: ${near.machine} and ${far.machine}, one stop (R2-${btuStop(near.machine)})`));
+    let words = null;
+    if (near.state === "AT_PICKUP") words = BTU_PAIR_INSTRUCTION.AT_PICKUP(near, far);
+    if (near.state === "AT_SWAP") {
+      words = `Swap both trolleys: ${near.machine} type ${near.type || "?"} and ${far.machine} type `
+        + `${far.type || "?"}. Then press START once.`;
+    }
+    const main = callBlock(near, words, false);
+    main.append(element("div", "pair-line",
+      `${far.machine} (type ${far.type || "?"}): ${STATE_LABEL[far.state](far.machine)}`));
+    main.append(stepper(near.state, BTU_STEPS));
+    block.append(main);
+    return block;
+  }
+
+  function btuPairBlock(trip) {
+    const [near, far] = trip;
+    if (btuStop(near.machine) === btuStop(far.machine)) return btuSharedStopBlock(trip);
+    const now = near.state === "RETURNING" ? far : near;
+    const other = now === near ? far : near;
+    const block = element("div");
+    block.append(element("div", "pair-head", `BTU lap: ${near.machine} then ${far.machine}`));
+    const pick = BTU_PAIR_INSTRUCTION[now.state];
+    const shared = now.state === "TO_PICKUP" || now.state === "AT_PICKUP";
+    const words = pick ? pick(shared ? near : now, shared ? far : other, now === near) : null;
+    const main = callBlock(now, words, false);
+    main.append(element("div", "pair-line",
+      `${other.machine} (type ${other.type || "?"}): ${STATE_LABEL[other.state](other.machine)}`));
+    main.append(btuPairStepper(near, far));
+    block.append(main);
+    return block;
+  }
+
+  // The call the AGV is serving now: the near one, except while it is AWAY.
+  function pairBlock(trip) {
+    if (isBtu(trip[0].machine)) return btuPairBlock(trip);
+    const [near, far] = trip;
+    const now = near.state === "AWAY" ? far : near;
+    const other = now === near ? far : near;
+    const block = element("div");
+    block.append(element("div", "pair-head", `Pair trip: ${near.machine} then ${far.machine}`));
+    const pick = PAIR_INSTRUCTION[now.state];
+    const shared = now.state === "TO_PICKUP" || now.state === "AT_PICKUP";
+    const words = pick ? pick(shared ? near : now, shared ? far : other, now === near) : null;
+    const main = callBlock(now, words, false);
+    main.append(element("div", "pair-line",
+      `${other.machine} (type ${other.type || "?"}): ${STATE_LABEL[other.state](other.machine)}`));
+    main.append(pairStepper(near, far));
+    block.append(main);
+    return block;
+  }
+
+  function callBlock(call, instructionText, withSteps = true) {
+    const block = element("div");
+    const machine = call.machine || "Unknown machine";
+    const top = element("div", "call-top");
+    const info = element("div", "call-info");
+    info.append(element("div", "call-machine", machine));
+    info.append(element("div", "call-state", STATE_LABEL[call.state](machine)));
+    const words = isBtu(call.machine) ? BTU_INSTRUCTION : INSTRUCTION;
+    const instruction = instructionText
+      || (call.type ? (words[call.state] || (() => ""))(call.type) : "Type unknown: ask the machine");
+    info.append(element("div", "call-instruction", instruction));
+    if (!call.machine) info.append(element("div", "call-order", `Order ${call.order_id}`));
+    const large = call.state === "TO_PICKUP" || call.state === "AT_PICKUP";
+    const box = element("div", "type-box");
+    box.append(element("div", "type-label", "Trolley type"),
+      element("div", `trolley-type ${large ? "" : "small"}`, call.type || "?"));
+    top.append(info, box);
+    block.append(top);
+    if (withSteps) block.append(stepper(call.state, isBtu(call.machine) ? BTU_STEPS : STEPS));
+    return block;
+  }
+
+  // "AGV not ready" says nothing beside the reasons that follow it, so it shows only when it is alone.
+  function notFreeReasons(agv) {
+    const reasons = agv.not_free_reasons.filter((reason) => reason !== "NOT_READY");
+    return reasons.length ? reasons : agv.not_free_reasons;
+  }
+
+  // With no call, the question at the station is why the next one would not go.
+  function idleBlock(data, agv, status) {
+    const block = element("div");
+    if (!agv || !status.live) {
+      block.append(element("div", "idle-title", "No call on the AGV"));
+      return block;
+    }
+    if (agv.free) {
+      const stopped = data.queue.find((call) => call.send_stop && ownedBy(data, call, agv));
+      if (stopped) {
+        block.append(element("div", "idle-title blocked", "Waiting for a person"),
+          element("ul", "reason-list").appendChild(element("li", "", `${stopped.machine} is not being sent: see the banner`)).parentNode);
+      } else if (!data.flags.send_orders) {
+        block.append(element("div", "idle-title blocked", "AGV free, orders off"));
+      } else {
+        block.append(element("div", "idle-title ready", "AGV ready for orders"));
+      }
+      return block;
+    }
+    block.append(element("div", "idle-title blocked", "AGV not free"));
+    const list = element("ul", "reason-list");
+    for (const reason of notFreeReasons(agv)) list.append(element("li", "", reasonText(reason)));
+    block.append(list);
+    return block;
+  }
+
+  function factsRow(agv) {
+    const row = element("div", "facts");
+    const trolley = { none: "Trolley: none", present: "Trolley: present", unknown: "Trolley: unknown" }[agv.trolley];
+    row.append(agv.trolley === "unknown" ? tag(trolley, "warn") : element("span", "fact", trolley));
+    row.append(agv.field_violation ? tag("Field: violated or unknown", "warn") : element("span", "fact", "Field: clear"));
+    if (agv.emergency_stop === "MANUAL") row.append(tag("hold: E-stop or torque lost", "bad"));
+    for (const line of errorLines(agv)) row.append(tag(line, "bad"));
+    return row;
+  }
+
+  // One AGV: the page-wide current call. Two or more: each AGV's own, from its row (plan section 18).
+  function currentOf(data, agv) {
+    if (data.agvs.length > 1 && agv) return { call: agv.current, trip: agv.trip || [] };
+    return { call: data.current, trip: data.trip };
+  }
+
+  // A queued call belongs to one AGV's queue. With one AGV, all of them do.
+  function ownedBy(data, call, agv) {
+    return data.agvs.length < 2 || !agv || !call.owner || call.owner === agv.serial;
+  }
+
+  function currentTitle(data, agv) {
+    return data.agvs.length > 1 && agv ? `Current call: ${agv.serial.toUpperCase()}` : "Current call";
+  }
+
+  function panelFor(index, agv) {
+    if (index === 0) return currentBox;
+    const id = `current-${agv.serial}`;
+    let box = document.getElementById(id);
+    if (!box) {
+      box = element("div", "panel current-panel");
+      box.id = id;
+      currentsBox.append(box);
+    }
+    return box;
+  }
+
+  function dropExtraPanels(agvs) {
+    const wanted = new Set(agvs.slice(1).map((agv) => `current-${agv.serial}`));
+    for (const box of [...currentsBox.children]) if (box !== currentBox && !wanted.has(box.id)) box.remove();
+  }
+
+  function showCurrent(data, agv, box = currentBox) {
+    const { call, trip } = currentOf(data, agv);
+    const status = agv ? agvStatus(agv) : { live: true };
+    box.className = status.live ? "panel current-panel" : "panel current-panel frozen";
+    const body = element("div", "panel-body");
+    const pair = trip && trip.length === 2 && trip.every((x) => x.machine);
+    body.append(call ? (pair ? pairBlock(trip) : callBlock(call)) : idleBlock(data, agv, status));
+    if (!status.live) body.append(element("div", "link-note tag-bad", call && status.trip ? status.trip : status.call));
+    // Off a frozen call: "Field: clear" from an old message must never read as true now (section 14.3).
+    if (agv && status.live && agv.state_age_s !== null) body.append(factsRow(agv));
+    box.replaceChildren(element("div", "bar", currentTitle(data, agv)), body);
+  }
+
+  function queueInstruction(call, stoppedAhead, isNext, data, agv) {
+    if (call.cancelling) return "cancelling...";
+    if (call.send_stop) return "not sending: see banner";
+    if (stoppedAhead) return `waiting behind ${stoppedAhead}`;
+    if (!data.flags.mqtt) return "AGV not connected: MQTT off";
+    if (!data.flags.send_orders) return "orders off";
+    const mates = call.pair || [];
+    const group = isBtu(call.machine) ? "BTU" : "MRU";
+    // Each group waits for its own second call, so this shows on any call alone in its group (B2, 2026-11-13).
+    if (call.pair_wait_until) return `waiting for a second ${group} call until ${call.pair_wait_until}, then goes alone`;
+    if (!isNext) return mates.length ? `goes with ${mates.join(", ")}` : "waiting in line";
+    if (agv && agv.not_free_reasons.length) return `AGV not free: ${notFreeReasons(agv).map(reasonText).join("; ")}`;
+    return mates.length ? `sending order with ${mates.join(", ")}` : "sending order";
+  }
+
+  function showQueue(data) {
+    // Each AGV has its own queue: its own next call, and a stopped call holds only its own AGV's calls.
+    const many = data.agvs.length > 1;
+    const agvOf = (call) => data.agvs.find((agv) => agv.serial === call.owner) || data.agvs[0];
+    const stoppedAheadOf = {};
+    const nextOf = {};
+    for (const call of data.queue) {
+      const key = many ? call.owner : "";
+      if (!call.cancelling && !(key in nextOf)) nextOf[key] = call;
+    }
+    const rows = data.queue.map((call) => {
+      const key = many ? call.owner : "";
+      const agv = agvOf(call);
+      const stoppedAhead = stoppedAheadOf[key] || null;
+      const next = nextOf[key];
+      const row = element("div", `queue-row ${call.send_stop ? "stopped" : ""}`);
+      const text = element("div");
+      const who = element("div", "queue-who");
+      who.append(element("span", "queue-seq", `#${call.seq}`), call.machine);
+      const words = queueInstruction(call, stoppedAhead, call === next, data, agv)
+        + (call.note && !call.cancelling ? ` (${reasonText(call.note)})` : "");
+      if (many && call.owner) who.append(element("span", "queue-agv", ` ${call.owner.toUpperCase()}`));
+      text.append(who, element("div", "queue-words", words));
+      row.append(element("div", "queue-type", call.type || "?"), text);
+      row.title = `Trolley type ${call.type || "unknown"}`;
+      if (call.pair_wait_until && !call.cancelling) {
+        const go = element("button", "go-now", "Send now");
+        go.title = `Do not wait for a second ${isBtu(call.machine) ? "BTU" : "MRU"} call: go alone as soon as the AGV is free`;
+        go.onclick = () => post(`/api/calls/${call.seq}/go`);
+        row.append(go);
+      }
+      if (!call.cancelling) {
+        const cancel = element("button", "", "Cancel");
+        cancel.onclick = () => {
+          if (confirm(`Cancel call #${call.seq} from ${call.machine}?`)) post(`/api/calls/${call.seq}/cancel`);
+        };
+        row.append(cancel);
+      }
+      if (call.send_stop && !stoppedAhead) stoppedAheadOf[key] = call.machine;
+      return row;
+    });
+    queueBox.replaceChildren(...(rows.length ? rows : [element("div", "empty", "Nothing waiting")]));
+  }
+
+  function machineWords(machine, writesOn) {
+    if (!machine.module_online) {
+      const lost = machine.buttons_online ? "LED" : (machine.led_online ? "Buttons" : "Buttons and LED");
+      return `${lost} unknown${machine.note ? `. ${machine.note}` : ""}`;
+    }
+    let words = writesOn && machine.led_state !== "writes_off" ? `LED ${machine.led_intent}` : `LED would ${machine.led_intent === "blink" ? "blink" : `be ${machine.led_intent}`}`;
+    words += `, read ${machine.led_read ? "on" : "off"}`;
+    if (machine.led_state === "mismatch") words += `. LED_MISMATCH: wanted ${machine.led_desired ? "on" : "off"}`;
+    if (machine.led_state === "stopped") words += ". WRITER_STOPPED";
+    if (machine.ignored) words += `. ${machine.ignored} press ignored`;
+    if (machine.note) words += `. ${machine.note}`;
+    return words;
+  }
+
+  function showMachines(data) {
+    machinesBox.replaceChildren(...Object.entries(data.machines).map(([name, machine]) => {
+      const bad = machine.led_state === "mismatch" || machine.led_state === "stopped" || !machine.module_online;
+      const tile = element("div", `machine ${bad ? "bad" : ""}`);
+      const head = element("div", "machine-head");
+      const lamp = !machine.module_online ? "unknown" : (machine.led_read ? "on" : "");
+      head.append(element("span", "", name), element("span", `led ${lamp}`));
+      tile.append(head, element("div", "machine-words", machineWords(machine, data.flags.led_writes)));
+      return tile;
+    }));
+  }
+
+  function showRecent(items) {
+    const words = items.slice(0, 5).map((call) =>
+      element("span", "recent-item", `#${call.seq} ${call.machine || "unknown"} ${STATE_LABEL[call.state]().toLowerCase()}`));
+    recentBox.replaceChildren(element("span", "recent-title", "Recent"),
+      ...(words.length ? words : [element("span", "recent-item", "none")]));
+  }
+
+  function showAlerts(items) {
+    alertsBox.replaceChildren(...items.map((text) => {
+      const row = element("div", "banner");
+      row.append(element("span", "", text));
+      return row;
+    }));
+  }
+
+  // Rows are rebuilt only on a change, so that a cancel button does not move under a finger.
+  function ifChanged(key, value, show) {
+    const text = JSON.stringify(value);
+    if (lastBuilt[key] !== text) {
+      lastBuilt[key] = text;
+      show();
+    }
+  }
+
+  function showDead(strong, words) {
+    for (const key of Object.keys(lastBuilt)) delete lastBuilt[key];
+    strip.replaceChildren(tag(strong, "bad"));
+    alertsBox.replaceChildren();
+    bannersBox.replaceChildren();
+    dropExtraPanels([]);
+    currentBox.className = "panel current-panel dead";
+    const body = element("div", "panel-body");
+    body.append(element("div", "link-note tag-bad", words));
+    currentBox.replaceChildren(element("div", "bar", "Current call"), body);
+    queueBox.replaceChildren(element("div", "tag-bad", "Queue unknown"));
+    machinesBox.replaceChildren(element("div", "tag-bad", "All unknown"));
+    recentBox.replaceChildren();
+  }
+
+  function renderCalling(data, online, total) {
+    const present = data !== undefined;
+    calling.hidden = !present;
+    document.getElementById("io-summary").hidden = !present;
+    if (!present) return;
+    if (data.core === "dead") {
+      showDead("STATION NOT RUNNING", "Calls are not being handled. Restart the station");
+      return;
+    }
+    showStrip(data, online, total);
+    ifChanged("alerts", data.alerts, () => showAlerts(data.alerts));
+    ifChanged("banners", data.banners, () => showBanners(data.banners));
+    dropExtraPanels(data.agvs);
+    const panels = data.agvs.length ? data.agvs : [undefined];
+    panels.forEach((agv, index) => {
+      const box = panelFor(index, agv);
+      ifChanged(`current-${index}`, [currentOf(data, agv), agv && agv.serial, agv && agvStatus(agv), agv && agv.trolley,
+        agv && agv.field_violation, agv && agv.emergency_stop, agv && agv.errors, agv && agv.free,
+        agv && agv.not_free_reasons, data.agvs.length, data.flags,
+        data.queue.map((call) => [call.machine, call.owner, call.send_stop])],
+      () => showCurrent(data, agv, box));
+    });
+    ifChanged("queue", [data.queue, data.flags, data.agvs.map((agv) => agv.not_free_reasons)], () => showQueue(data));
+    ifChanged("machines", [data.machines, data.flags], () => showMachines(data));
+    ifChanged("recent", data.recent, () => showRecent(data.recent));
+  }
+
+  async function poll() {
+    try {
+      const reply = await fetch("/api/state", { signal: AbortSignal.timeout(2000) });
+      if (!reply.ok) throw new Error(reply.status);
+      const { modules, calling: callingData } = await reply.json();
+      for (const module of modules) {
+        if (!views.has(module.ip)) views.set(module.ip, buildModule(module));
+        showModule(views.get(module.ip), module.online, module.di, module.do, module.error);
+      }
+      const online = modules.filter((module) => module.online).length;
+      summary.textContent = `${online}/${modules.length}`;
+      summary.classList.toggle("bad", online < modules.length);
+      renderCalling(callingData, online, modules.length);
+    } catch {
+      // The server is gone, so nothing on screen can be trusted as live.
+      for (const view of views.values()) showModule(view, false, null, null, "no server");
+      summary.textContent = "NO SERVER";
+      summary.classList.add("bad");
+      if (!calling.hidden) showDead("NO SERVER", "The page cannot reach the station. Nothing here is live");
+    }
+    setTimeout(poll, POLL_MS);
+  }
+
+  poll();
+</script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+{
+  "host": "127.0.0.1",
+  "port": 8099,
+  "poll_s": 0.05,
+  "timeout_s": 0.5,
+  "modules": [
+    {
+      "ip": "127.0.0.10",
+      "di": {
+        "0": "MRU1.A", "1": "MRU1.B", "2": "MRU1.C", "3": "MRU1.E", "4": "MRU1.F", "5": "MRU1.G",
+        "8": "MRU2.A", "9": "MRU2.B", "A": "MRU2.C", "B": "MRU2.E", "C": "MRU2.F", "D": "MRU2.G"
+      },
+      "do": { "0": "MRU1.LED", "6": "MRU2.LED" }
+    },
+    {
+      "ip": "127.0.0.11",
+      "di": {
+        "0": "MRU3.A", "1": "MRU3.B", "2": "MRU3.C", "3": "MRU3.E", "4": "MRU3.F", "5": "MRU3.G",
+        "8": "MRU4.A", "9": "MRU4.B", "A": "MRU4.C", "B": "MRU4.E", "C": "MRU4.F", "D": "MRU4.G"
+      },
+      "do": { "0": "MRU3.LED", "6": "MRU4.LED" }
+    }
+  ],
+  "calling": {
+    "enabled": true,
+    "state_dir": "state-sim",
+    "log_dir": "logs-sim",
+    "press": { "min_on_s": 0.08, "release_s": 0.08, "held_warn_s": 10 },
+    "mqtt": {
+      "enabled": true,
+      "host": "127.0.0.1",
+      "port": 18830,
+      "credentials_file": "C:/ProgramData/gvi-station/sim-mqtt.json"
+    },
+    "dispatch": {
+      "send_orders": true,
+      "mru": { "calls": true, "pair_wait_s": 0 },
+      "btu": { "calls": false, "pair_wait_s": 240, "btu9_16_calls": false }
+    },
+    "agvs": [
+      { "serial": "agv1", "manufacturer": "gvi", "home_node": "HOME-N", "attach_node": "ATT" }
+    ],
+    "leds": {
+      "write_enabled": false,
+      "blink_on_s": 1.0,
+      "blink_off_s": 1.0,
+      "cycle_warn": 0
+    }
+  }
+}

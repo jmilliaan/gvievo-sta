@@ -33,7 +33,7 @@ class Refused(RuntimeError):
 
 
 def led_outputs(config):
-    """{machine: (ip, channel)} for the four MRU LEDs. BTU LEDs are skipped: DIO-WRITE-1 never covered them.
+    """{machine: (ip, channel)} for the four MRU LEDs. BTU and STU LEDs are skipped: DIO-WRITE-1 never covered them.
     Anything else in the config is refused, not skipped."""
     outputs = {}
     for module in config["modules"]:
@@ -41,7 +41,7 @@ def led_outputs(config):
             if not name:
                 continue
             match = LED_RE.match(name)
-            if match and match.group(1).startswith("BTU"):
+            if match and match.group(1).startswith(("BTU", "STU")):
                 continue
             if not match or channel not in LED_CHANNELS:
                 raise Refused(f"{module['ip']} DO{channel:X} is named {name}: this script only knows MRUn.LED on DO0 or DO6")
@@ -218,7 +218,7 @@ def main(argv=None):
         raise SystemExit("Interrupted. The output in progress was switched off first: check the LED.") from None
     if len(results) != len(machines) or not all(r["passed"] for r in results):
         raise SystemExit(1)
-    print("All passed. Record the result in section 21 of CODING-PLAN.md.", flush=True)
+    print("All passed. Record the result in section 21 of docs/CODING-PLAN.md.", flush=True)
 
 
 if __name__ == "__main__":

@@ -1,12 +1,14 @@
 """Walks the BTU9-16 buttons on the two 32 DI modules, reading them directly. Only reads inputs (FC02): it cannot
-change a module. BTU17-24 have their own tools: tools/btu_button_log.py and tools/btu_button_check.py.
+change a module. BTU17-24 have their own tools: tools/btu_button_log.py and tools/btu_button_check.py. BTU1-8 are
+wired the same way on .31 and .32: tools/btu1_8_button_log.py runs this tool with their row (use_bank). STU1-6 are
+on .21 (32 DI) and .22 (16 DI): tools/stu1_6_button_log.py runs it with their layout (use_layout).
 
 Run, with the station app STOPPED (it reads .41 and .42 too, and a module takes one client):
     python3.11 tools/btu9_16_button_log.py
 With the station running, use tools/btu9_16_button_check.py instead: it reads the same inputs through the station.
 
 Press every button in order: BTU9 A B C E F G, then BTU10, up to BTU16. One at a time, each about half a second.
-Stops when all 48 are seen, at 10 minutes, or on Ctrl+C. Saves btu9-16-buttons-<date>-<time>.txt in the project folder.
+Stops when all 48 are seen, at 10 minutes, or on Ctrl+C. Saves btu9-16-buttons-<date>-<time>.txt in reports/button-tests/.
 
 Three modes:
 - CONFIG (config.json names all 48, as it does since 2026-11-13): checks config.json, as tools/btu_button_log.py
@@ -30,6 +32,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+REPORTS = ROOT / "reports" / "button-tests"  # dated test results, committed
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 
@@ -42,8 +45,17 @@ ROW = FULL_ROW  # the machines walked: all eight, or fewer after use_row (tools/
 EXPECTED = tuple(f"{machine}.{kind}" for machine in ROW for kind in TYPES)
 PREFIX = "btu9-16-buttons"
 MODULES = ("192.168.2.41", "192.168.2.42")  # 2x 32 DI. 192.168.2.43 (16 DI unused, 12 DO for the LEDs) is not read
+LED_MODULE = "192.168.2.43"
+CHECK_TOOL = "tools/btu9_16_button_check.py"  # the same walk through the running station
 DI_COUNT = 32
 BANKS = (0x00, 0x08, 0x10, 0x18)  # first input of each BTU on a module, from the sheet
+# Where each machine of FULL_ROW starts: (module index in MODULES, first input), six inputs A B C E F G from there.
+LAYOUT = tuple((index // len(BANKS), BANKS[index % len(BANKS)]) for index in range(len(FULL_ROW)))
+DI_COUNTS = (DI_COUNT, DI_COUNT)  # per module in MODULES
+DO_COUNTS = (0, 0)
+BUTTONS_ONLY = ""  # use_buttons: the title of a walk of single buttons, which only checks config.json
+_STATE = ("FULL_ROW", "MODULES", "LAYOUT", "DI_COUNTS", "DO_COUNTS", "LED_MODULE", "CHECK_TOOL", "ROW", "EXPECTED",
+          "PREFIX", "BUTTONS_ONLY")
 DURATION_S = 600.0
 POLL_S = 0.05
 TIMEOUT_S = 1.0
@@ -166,27 +178,85 @@ def use_row(machines, prefix):
     PREFIX = prefix
 
 
+def saved():
+    """The row this tool walks, for restore(). use_bank and use_layout change it."""
+    return {name: globals()[name] for name in _STATE}
+
+
+def restore(state):
+    globals().update(state)
+
+
+def use_layout(machines, layout, modules, di_counts, do_counts, led_module, prefix, check_tool):
+    """Walk any row: machine k starts at input layout[k][1] of module modules[layout[k][0]], six inputs A B C E F G
+    (STU1-6 on .21 and .22, tools/stu1_6_button_log.py). Before run() or main()."""
+    global FULL_ROW, MODULES, LAYOUT, DI_COUNTS, DO_COUNTS, LED_MODULE, CHECK_TOOL
+    if len(layout) != len(machines) or not len(modules) == len(di_counts) == len(do_counts):
+        raise ValueError(f"one start per machine and one count per module: {machines}, {layout}, {modules}")
+    for index, start in layout:
+        if not 0 <= index < len(modules) or start + len(TYPES) > di_counts[index]:
+            raise ValueError(f"input {start:X} + {len(TYPES)} is outside module {modules[index]}")
+    FULL_ROW, MODULES, LAYOUT = tuple(machines), tuple(modules), tuple(layout)
+    DI_COUNTS, DO_COUNTS, LED_MODULE, CHECK_TOOL = tuple(di_counts), tuple(do_counts), led_module, check_tool
+    use_row(FULL_ROW, prefix)
+
+
+def use_bank(machines, modules, led_module, prefix, check_tool):
+    """Walk another row of eight wired as BTU9-16 are: four BTUs per 32 DI module, six inputs from each bank start
+    (BTU1-8 on .31 and .32, tools/btu1_8_button_log.py). Before run() or main()."""
+    if len(machines) != len(BANKS) * len(modules):
+        raise ValueError(f"{len(BANKS)} machines per module: {machines} on {modules}")
+    layout = [(index // len(BANKS), BANKS[index % len(BANKS)]) for index in range(len(machines))]
+    use_layout(machines, layout, modules, [DI_COUNT] * len(modules), [0] * len(modules), led_module, prefix,
+               check_tool)
+
+
+def module_counts(ips=None):
+    """{ip: (di count, do count)} for the row's modules, in MODULES order (or these stand-ins for them)."""
+    return dict(zip(ips or MODULES, zip(DI_COUNTS, DO_COUNTS)))
+
+
+def use_buttons(names, prefix, label):
+    """Walk only these buttons, in this order, on any modules (tools/problem_buttons_log.py). CONFIG mode only:
+    config.json must name every one, since no sheet covers a mixed list. Before run() or main()."""
+    global ROW, EXPECTED, PREFIX, BUTTONS_ONLY, CHECK_TOOL
+    names = tuple(names)
+    bad = [name for name in names if name.count(".") != 1 or name.split(".")[1] not in TYPES]
+    if bad or not names or len(set(names)) != len(names):
+        raise ValueError(f"give buttons like STU5.A, each once: {bad or names}")
+    ROW = tuple(dict.fromkeys(name.split(".")[0] for name in names))
+    EXPECTED, PREFIX, BUTTONS_ONLY, CHECK_TOOL = names, prefix, label, ""
+
+
 def title():
-    return "BTU9-16" if ROW == FULL_ROW else " and ".join(ROW)
+    if BUTTONS_ONLY:
+        return BUTTONS_ONLY
+    return f"{FULL_ROW[0]}-{FULL_ROW[-1][3:]}" if ROW == FULL_ROW else " and ".join(ROW)
 
 
-def sheet(ips=MODULES):
-    """{(ip, channel): name} from the owner's sheet: four BTUs per module, six inputs from each bank start.
+def sheet(ips=None):
+    """{(ip, channel): name} from the owner's sheet (LAYOUT): six inputs from each machine's start.
     Only the machines walked."""
-    full = {(ips[index // 4], BANKS[index % 4] + offset): f"{machine}.{kind}"
-            for index, machine in enumerate(FULL_ROW) for offset, kind in enumerate(TYPES)}
+    ips = ips or MODULES
+    full = {(ips[module], start + offset): f"{machine}.{kind}"
+            for machine, (module, start) in zip(FULL_ROW, LAYOUT) for offset, kind in enumerate(TYPES)}
     return {spot: name for spot, name in full.items() if name in EXPECTED}
 
 
-def plan_modules(config, ips=MODULES, learn=False):
-    """(mode, {ip: di count}, {(ip, channel): name}). Refuses a config that names only some BTU9-16 buttons."""
+def plan_modules(config, ips=None, learn=False):
+    """(mode, {ip: di count}, {(ip, channel): name}). Refuses a config that names only some of the row's buttons."""
+    ips = ips or MODULES
     named = {(m["ip"], channel): name for m in config["modules"]
              for channel, name in enumerate(m["di"]) if name in EXPECTED}
+    if BUTTONS_ONLY and (learn or not named):
+        raise Refused(f"{title()}: name every button in config.json first. A list of single buttons has no sheet "
+                      "and no learn mode")
+    inputs = {ip: di for ip, (di, _) in module_counts(ips).items()}
     if learn:
-        return "LEARN", {ip: DI_COUNT for ip in ips}, {}
+        return "LEARN", inputs, {}
     if not named:
         names = sheet(ips)
-        return "SHEET", {ip: DI_COUNT for ip in ips if any(spot[0] == ip for spot in names)}, names
+        return "SHEET", {ip: di for ip, di in inputs.items() if any(spot[0] == ip for spot in names)}, names
     found = set(named.values())
     if found != set(EXPECTED) or len(named) != len(EXPECTED):
         raise Refused(f"config.json names {len(named)} {title()} inputs, {len(found)} different, not all "
@@ -195,13 +265,15 @@ def plan_modules(config, ips=MODULES, learn=False):
     return "CONFIG", counts, named
 
 
-def config_blocks(names, ips):
-    """The modules entries for config.json, from the learned names. Keys as config.json writes them: hex, no padding."""
+def config_blocks(names, ips, counts=None):
+    """The modules entries for config.json, from the learned names. Keys as config.json writes them: hex, no padding.
+    counts: {ip: (di count, do count)}, by default the row's modules in the order of ips."""
+    counts = counts or module_counts(ips)
     blocks = []
     for ip in ips:
         mine = sorted((channel, name) for (where, channel), name in names.items() if where == ip)
         if mine:
-            blocks.append({"ip": ip, "di_count": DI_COUNT, "do_count": 0,
+            blocks.append({"ip": ip, "di_count": counts[ip][0], "do_count": counts[ip][1],
                            "di": {f"{channel:X}": name for channel, name in mine}})
     return blocks
 
@@ -219,7 +291,7 @@ def where_table(names):
     return lines
 
 
-def run(config, out, seconds=DURATION_S, poll_s=POLL_S, quiet=False, should_stop=None, ips=MODULES, learn=False):
+def run(config, out, seconds=DURATION_S, poll_s=POLL_S, quiet=False, should_stop=None, ips=None, learn=False):
     """Returns (passed, why it ended). Ctrl+C ends it early and still writes the verdict."""
     mode, counts, names = plan_modules(config, ips, learn)
     learning = mode == "LEARN"
@@ -229,7 +301,10 @@ def run(config, out, seconds=DURATION_S, poll_s=POLL_S, quiet=False, should_stop
     recorder.line(f"{title()} button walk, {mode} mode, started "
                   f"{datetime.now():%Y-%m-%d %H:%M:%S}, up to {seconds:.0f} s")
     recorder.line(f"Modules: {', '.join(counts)}. Read only, FC02.")
-    recorder.line(f"Order: {', '.join(ROW)}, each {' '.join(TYPES)}. First: {EXPECTED[0]}")
+    if BUTTONS_ONLY:
+        recorder.line(f"Order: {' '.join(EXPECTED)}")
+    else:
+        recorder.line(f"Order: {', '.join(ROW)}, each {' '.join(TYPES)}. First: {EXPECTED[0]}")
     recorder.line()
     deadline = time.monotonic() + seconds
     why = "time limit"
@@ -264,10 +339,10 @@ def run(config, out, seconds=DURATION_S, poll_s=POLL_S, quiet=False, should_stop
             recorder.line(f"  {text}")
         recorder.line()
         if passed:
-            recorder.line("Paste into config.json \"modules\" (LEDs on .43 are not in these):")
+            recorder.line(f"Paste into config.json \"modules\" (LEDs on {LED_MODULE} are not in these):")
         else:
             recorder.line("NOT PASSED, so do not paste this. What was learned, for reference:")
-        for block in config_blocks(walk.names, list(counts)):
+        for block in config_blocks(walk.names, list(counts), module_counts(ips)):
             recorder.line(json.dumps(block))
     recorder.close()
     return passed, why
@@ -277,15 +352,15 @@ def _interrupt(signum, frame):
     raise KeyboardInterrupt
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def main(argv=None, description=__doc__):
+    parser = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", default=str(ROOT / "config.json"))
     parser.add_argument("--seconds", type=float, default=DURATION_S)
     parser.add_argument("--learn", action="store_true", help="ignore the sheet and learn the inputs from the walk")
-    parser.add_argument("--out", help="the text file to write. Default: a new dated file in the project folder")
+    parser.add_argument("--out", help="the text file to write. Default: a new dated file in reports/button-tests/")
     args = parser.parse_args(argv)
     signal.signal(signal.SIGBREAK, _interrupt)  # closing the console window still writes the verdict
-    out = Path(args.out) if args.out else ROOT / f"{PREFIX}-{datetime.now():%Y%m%d-%H%M%S}.txt"
+    out = Path(args.out) if args.out else REPORTS / f"{PREFIX}-{datetime.now():%Y%m%d-%H%M%S}.txt"
     config = load_config(args.config)
     try:
         _, counts, _ = plan_modules(config, learn=args.learn)
@@ -293,7 +368,8 @@ def main(argv=None):
             try:
                 check_app_is_stopped(config)  # the station reads these modules once config.json has them
             except Refused as error:
-                raise Refused(f"{error}, or run tools/btu9_16_button_check.py, which reads through it") from error
+                raise Refused(f"{error}, or run {CHECK_TOOL}, which reads through it" if CHECK_TOOL
+                              else str(error)) from error
         passed, why = run(config, out, args.seconds, learn=args.learn)
     except Refused as error:
         raise SystemExit(f"Refused, nothing logged: {error}") from error

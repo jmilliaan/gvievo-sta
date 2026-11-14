@@ -3,7 +3,7 @@ no Modbus client and cannot change anything.
 
 Run: python3.11 tools/btu_button_check.py
 Press every button in order: BTU17 A B C E F G, then BTU18, up to BTU24. Hold each about half a second.
-Stops when all 48 are seen, at 10 minutes, or on Ctrl+C. Saves btu-buttons-<date>-<time>.txt in the project folder,
+Stops when all 48 are seen, at 10 minutes, or on Ctrl+C. Saves btu-buttons-<date>-<time>.txt in reports/button-tests/,
 with the same verdict as tools/btu_button_log.py. BTU9-16: tools/btu9_16_button_check.py, which runs this with its row.
 """
 import json
@@ -14,6 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+REPORTS = ROOT / "reports" / "button-tests"  # dated test results, committed
 sys.path.insert(0, str(ROOT / "tools"))
 
 from btu_button_log import EXPECTED, MIN_ON_S, ROW, Press, Recorder, summary  # noqa: E402
@@ -32,7 +33,7 @@ def read_inputs(expected=EXPECTED):
 
 
 def main(expected=EXPECTED, row=ROW, prefix="btu-buttons"):
-    out = ROOT / f"{prefix}-{datetime.now():%Y%m%d-%H%M%S}.txt"
+    out = REPORTS / f"{prefix}-{datetime.now():%Y%m%d-%H%M%S}.txt"
     try:
         modules = read_inputs(expected)
     except OSError as error:

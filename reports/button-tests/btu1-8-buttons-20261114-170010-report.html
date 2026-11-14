@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BTU1-8 button test, 2026-11-14</title>
+<style>
+  @page { size: A4; margin: 12mm 14mm; }
+  :root { --ink: #1b1f24; --mute: #5b6470; --line: #c9ced6; --ok: #e3f1e6; --okt: #1f6b35;
+          --bad: #fbe1df; --badt: #a3261b; --sh: #fff1cf; --sht: #8a5a00; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 9.5pt/1.35 "Segoe UI", Arial, sans-serif; color: var(--ink); background: #fff; }
+  h1 { font-size: 15pt; margin: 0 0 1.5mm; }
+  h2 { font-size: 11pt; margin: 4.5mm 0 1.5mm; padding-bottom: 1mm; border-bottom: 1.5px solid var(--ink); }
+  .meta { color: var(--mute); font-size: 9.5pt; margin-bottom: 3mm; }
+  .verdict { display: inline-block; font-weight: 700; color: #fff; background: var(--badt); padding: 1mm 3mm; border-radius: 2px; margin-right: 3mm; }
+  code, .di { font-family: Consolas, "Courier New", monospace; font-size: 9.5pt; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid var(--line); padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #f1f3f6; font-size: 9.5pt; }
+  .grid td, .grid th { text-align: center; width: 12%; }
+  .grid td:first-child, .grid th:first-child { text-align: left; width: 16%; font-weight: 700; }
+  .grid td { font-size: 9pt; line-height: 1.15; height: 8mm; padding: 0.8mm 1.5mm; }
+  .grid td:first-child small { display: inline; margin-left: 1.5mm; }
+  .check td, .check th { padding: 1mm 2mm; }
+  .check td:nth-child(2), .check td:nth-child(3) { white-space: nowrap; }
+  .grid small { display: block; color: var(--mute); font-family: Consolas, monospace; font-size: 7.5pt; }
+  .ok { background: var(--ok); color: var(--okt); }
+  .no { background: var(--bad); color: var(--badt); font-weight: 700; }
+  .sh { background: var(--sh); color: var(--sht); font-weight: 700; }
+  .legend { margin-top: 2mm; font-size: 9pt; color: var(--mute); }
+  .legend span { display: inline-block; padding: 0 2mm; margin-right: 3mm; border: 1px solid var(--line); }
+  .check td:first-child { font-weight: 700; white-space: nowrap; }
+  .tag { font-weight: 700; }
+  .tag.no { background: none; }
+  .tag.sh { background: none; }
+  p { margin: 1.5mm 0; }
+  .foot { margin-top: 5mm; font-size: 8.5pt; color: var(--mute); }
+</style>
+</head>
+<body>
+  <h1>BTU1–8 button test</h1>
+  <div class="meta">2026-11-14, 17:00–17:03 · tool <code>btu1_8_button_log.py</code> (read only, CONFIG mode) · modules 192.168.2.31 (BTU1–4) and 192.168.2.32 (BTU5–8) · raw log <code>btu1-8-buttons-20261114-170010.txt</code></div>
+  <p><span class="verdict">NOT PASSED</span> 47 of 48 buttons seen on the input the config expects. <b>1 to fix:</b> BTU4.C gave no signal. <b>1 to recheck:</b> BTU8.E and F overlapped, most likely from pressing too fast.</p>
+
+  <h2>Result per button</h2>
+  <table class="grid">
+    <tr><th>Machine</th><th>A</th><th>B</th><th>C</th><th>E</th><th>F</th><th>G</th></tr>
+    <tr><td>BTU1 <small>.31</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU2 <small>.31</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU3 <small>.31</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU4 <small>.31</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="no">none<small>DI 1A</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU5 <small>.32</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU6 <small>.32</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU7 <small>.32</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU8 <small>.32</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="sh">ok, overlap<small>DI 1B</small></td><td class="sh">ok, overlap<small>DI 1C</small></td><td class="ok">ok</td></tr>
+  </table>
+  <div class="legend"><span class="ok">ok</span> right input <span class="no">none</span> no input changed <span class="sh">overlap</span> right input, but on together with the next button</div>
+
+  <h2>What to check on site</h2>
+  <table class="check">
+    <tr><th>Button</th><th>Module · input</th><th>Seen</th><th>Check</th></tr>
+    <tr><td>BTU4.C</td><td class="di">.31 · DI 1A</td><td><span class="tag no">no signal</span></td><td>Button, wire and terminal. DI 1A never changed, and no other input changed at that time either, so the press did not land somewhere else. B was released at 17:01:21.4 and E went on at 17:01:22.4. That 1 s gap fits a press of C that gave nothing.</td></tr>
+    <tr><td>BTU8.E, F</td><td class="di">.32 · DI 1B, 1C</td><td><span class="tag sh">overlap 0.1 s</span></td><td>Probably not wiring. E went on at 17:02:24.829 and F only at 17:02:25.768, almost a second later. E then let go 0.1 s after F went on, so the presses overlapped. Wiring that joins two inputs would make both go on together. Press E alone, then F alone, to confirm.</td></tr>
+  </table>
+
+  <h2>Also noted</h2>
+  <p><b>BTU8 was pressed fast.</b> At C to E, and again at F to G, the next button went on in the same sample (within 1 ms) as the previous one went off. Every button still counted. The E and F overlap above is the same rolling press, slightly too early.</p>
+  <p><b>BTU3.G pressed twice.</b> The second press, at 17:01:18.8, lasted 0.20 s. That is harmless.</p>
+  <p>The tool's "out of order" line (expected BTU4.C, got BTU4.E) only follows from BTU4.C giving no signal. It is not a separate fault.</p>
+  <p><b>Sheet header.</b> The I/O sheet labels both input modules ".2.32". The config and this walk use .31 for BTU1–4 and .32 for BTU5–8, and all of BTU1–4 answered on .31.</p>
+
+  <div class="foot">After the fix, run <code>tools/btu1_8_button_log.py</code> again (station stopped), at least for BTU4 and BTU8, to confirm all 48.</div>
+</body>
+</html>

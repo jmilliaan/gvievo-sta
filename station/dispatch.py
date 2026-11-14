@@ -93,9 +93,11 @@ def agv_free(view, calls, now):
     return reasons
 
 
-def choose_agv(call, agvs):
-    """The first configured AGV. One line today, so that a second AGV has a place to grow."""
-    return agvs[0]
+def choose_agv(call, agvs, owner):
+    """The AGV entry for this call: the one it is already given to, else the one that serves its machine (owner,
+    2026-11-14: agv1 MRU1-4 and BTU9-24, agv2 BTU1-8 and STU1-10). None when no configured AGV serves it."""
+    serial = call.agv or owner.get(call.machine)
+    return next((agv for agv in agvs if agv["serial"] == serial), None)
 
 
 def find_refusal(state, order_id):

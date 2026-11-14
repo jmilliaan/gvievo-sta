@@ -1,9 +1,12 @@
 """Builds the contract's order and cancelOrder messages. Pure. The trolley type is never an input.
 
 An order serves one machine, or two of one group (a pair), closer machine first: circuit order, the first met on the
-lap. MRU: MW-1 first. BTU: R2-1 (BTU24) first (contract v1.3, owner 2026-11-12/13).
+lap. MRU: MW-1 first. BTU: R2-1 (BTU24 and BTU16) first (contract v1.3 and v1.4, owner 2026-11-12/13/14).
 Contract v1.2 section 2: one MRU keeps the v1.1 shape and action ids exactly. Every other shape names its stop actions
 by their node.
+Contract v1.4: BTU9-16 face BTU17-24 and share their stops. Two machines facing each other are one stop with one
+START. A swap stop's wait action names its machines when they are not just the stop's own BTU17-24 machine, so every
+v1.3 order is unchanged.
 """
 import re
 from datetime import timedelta
@@ -17,14 +20,15 @@ MACHINES = {
     "MRU3": ("MW-3", "ME-3"),
     "MRU4": ("MW-4", "ME-4"),
 }
-# The BTU machines an order can name: {machine: swap node}, in circuit order. R2-k is BTU(25-k). BTU9-16 share these
-# stops and are never put in an order: the AGV reads the machine from the node, so it cannot refuse them.
-SWAPS = {f"BTU{25 - k}": f"R2-{k}" for k in range(1, 9)}
+# The BTU machines an order can name: {machine: swap node}, in circuit order. R2-k is BTU(25-k) on the BTU17-24 side
+# and BTU(17-k) facing it (v1.4). At one stop the BTU17-24 side comes first.
+SWAPS = {name: f"R2-{k}" for k in range(1, 9) for name in (f"BTU{25 - k}", f"BTU{17 - k}")}
+OWN = {f"R2-{k}": f"BTU{25 - k}" for k in range(1, 9)}  # the machine a v1.3 stop serves when it names none
 GROUPS = {"MRU": tuple(MACHINES), "BTU": tuple(SWAPS)}
 GROUP_OF = {machine: group for group, members in GROUPS.items() for machine in members}
 CIRCUIT = list(MACHINES) + list(SWAPS)  # one list, so sorting within a group is circuit order
 FINAL_SEQ = {1: 8, 2: 12}  # MRU: lastNodeSequenceId once home. Any shape: final_seq()
-_NAME = r"(?:MRU[1-4]|BTU(?:1[7-9]|2[0-4]))"
+_NAME = r"(?:MRU[1-4]|BTU(?:9|1[0-9]|2[0-4]))"
 _ORDER_ID_RE = re.compile(rf"^({_NAME}(?:\+{_NAME})?)-\d{{8}}T\d{{6}}$")
 
 
@@ -50,10 +54,18 @@ def machines_of(order_id):
     return circuit_order(names)
 
 
+def swap_stops(machines):
+    """[(node, [machines])] in driving order. Two machines facing each other share one stop (v1.4)."""
+    stops = {}
+    for machine in circuit_order(machines):
+        stops.setdefault(SWAPS[machine], []).append(machine)
+    return list(stops.items())
+
+
 def final_seq(machines):
-    """lastNodeSequenceId once home: 2 x (nodes - 1). MRU 8 or 12, BTU 6 or 8."""
+    """lastNodeSequenceId once home: 2 x (nodes - 1). MRU 8 or 12. BTU 6 for one stop, 8 for two."""
     if group_of(machines[0]) == "BTU":
-        return 2 * (len(machines) + 2)
+        return 2 * (len(swap_stops(machines)) + 2)
     return FINAL_SEQ[len(machines)]
 
 
@@ -86,12 +98,15 @@ def new_order_id(machines, now_local, recent):
         when += timedelta(seconds=1)
 
 
-def _wait(action_id):
+def _wait(action_id, machines=None):
+    parameters = [{"key": "triggerType", "value": ["LOCAL"]}]
+    if machines:
+        parameters.append({"key": "machines", "value": list(machines)})
     return {
         "actionId": action_id,
         "actionType": "waitForTrigger",
         "blockingType": "HARD",
-        "actionParameters": [{"key": "triggerType", "value": ["LOCAL"]}],
+        "actionParameters": parameters,
     }
 
 
@@ -104,17 +119,19 @@ def _edge(start, end, sequence):
 
 
 def _stops(machines, order_id, home, attach):
-    """[(node id, action id or None)] in driving order."""
-    if group_of(machines[0]) == "BTU":  # v1.3: ATT, each swap in circuit order, home. No U-turn
-        swaps = [(SWAPS[m], swap_action_id(order_id, m)) for m in machines]
-        return [(home, None), (attach, f"{order_id}:ATT"), *swaps, (home, None)]
+    """[(node id, action id or None, machines to name or None)] in driving order."""
+    if group_of(machines[0]) == "BTU":  # v1.3: ATT, each swap stop in circuit order, home. No U-turn
+        swaps = [(node, f"{order_id}:{node}", None if served == [OWN[node]] else served)
+                 for node, served in swap_stops(machines)]
+        return [(home, None, None), (attach, f"{order_id}:ATT", None), *swaps, (home, None, None)]
     if len(machines) == 1:
         release, take = MACHINES[machines[0]]
-        return [(home, None), (attach, f"{order_id}:ATT"), (release, f"{order_id}:MW"), (take, f"{order_id}:ME"),
-                (home, None)]
+        return [(home, None, None), (attach, f"{order_id}:ATT", None), (release, f"{order_id}:MW", None),
+                (take, f"{order_id}:ME", None), (home, None, None)]
     near, far = (MACHINES[m] for m in machines)
     middle = [near[0], far[0], far[1], near[1]]  # release both, then take back on the way home
-    return [(home, None), (attach, f"{order_id}:ATT"), *[(n, f"{order_id}:{n}") for n in middle], (home, None)]
+    return [(home, None, None), (attach, f"{order_id}:ATT", None), *[(n, f"{order_id}:{n}", None) for n in middle],
+            (home, None, None)]
 
 
 def build_order(machines, order_id, agv, header_id, seen_state_header_id, now_utc):
@@ -135,7 +152,8 @@ def build_order(machines, order_id, agv, header_id, seen_state_header_id, now_ut
         "orderId": order_id,
         "orderUpdateId": 0,
         "seenStateHeaderId": seen_state_header_id,
-        "nodes": [_node(node, 2 * i, [_wait(action)] if action else None) for i, (node, action) in enumerate(stops)],
+        "nodes": [_node(node, 2 * i, [_wait(action, names)] if action else None)
+                  for i, (node, action, names) in enumerate(stops)],
         "edges": [_edge(stops[i][0], stops[i + 1][0], 2 * i + 1) for i in range(len(stops) - 1)],
     }
 

@@ -33,7 +33,7 @@ def make_handler(engine, station=None, host=None, port=None):
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path == "/":
-                self._send((HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
+                self._send((HERE / "web" / "index.html").read_bytes(), "text/html; charset=utf-8")
             elif self.path == "/api/state":
                 state = engine.snapshot()
                 if station is not None:

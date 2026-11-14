@@ -12,6 +12,7 @@ from . import calls as c
 from . import contract, dispatch, leds, orders, persist
 from .applog import AppLog
 from .calls import CallList, CannotCancel, UnknownBanner, UnknownCall
+from .config import BTU9_16, NOT_YET_SERVED
 from .mapping import LED_BY_STATE, map_state, refs
 from .presses import Ambiguous, Press, PressDetector, Samples, Stuck, StuckCleared, TooShort
 
@@ -131,6 +132,8 @@ class Station:
         self.warnings = {}
         self.agvs = {agv["serial"]: agv for agv in cc.agvs}
         self.views = {serial: dispatch.AgvView(serial) for serial in self.agvs}
+        # The machines each AGV serves. A call goes only to its machine's AGV, and pairs only within one AGV.
+        self.serves = {serial: frozenset(m for m, owner in cc.owner.items() if owner == serial) for serial in self.agvs}
         self.broker_reason = ""
         self.last_send = {}
         self.cancel_watch = {}
@@ -298,12 +301,21 @@ class Station:
         self.log.event("press", machine=press.machine, type=press.type, on_time=press.on_time)
         group = orders.group_of(press.machine)
         switched_on = {"MRU": self.cc.mru_calls, "BTU": self.cc.btu_calls}.get(group, False)
+        why = f"{group} calls are switched off on the station (calling.dispatch.{(group or '').lower()}.calls)"
+        if switched_on and press.machine in BTU9_16:
+            if press.machine not in self.cc.machines:
+                switched_on, why = False, "BTU9-16 LEDs are not in the config, so they are not served"
+            elif not self.cc.btu9_16_calls:
+                switched_on, why = False, "BTU9-16 calls are switched off (calling.dispatch.btu.btu9_16_calls)"
+        for label, row, _ in NOT_YET_SERVED:
+            if press.machine in row:
+                why = f"{label} have no AGV route yet: AGV-02's road and stops are not mapped (contract v1.5)"
+        if switched_on and press.machine not in self.cc.owner:
+            switched_on, why = False, "no AGV serves this machine (calling.agvs machines)"
         if not switched_on:
             # No call: the AGV would refuse the order, and a refused call holds up the queue.
             self.outcomes[(press.machine, press.rise)] = "not_served"
             self.log.event("press_not_served", machine=press.machine, type=press.type)
-            why = (f"{group} calls are switched off on the station (calling.dispatch.{group.lower()}.calls)" if group
-                   else "BTU9-16 are wired but not served yet: no LEDs, no AGV order (BTU9-16-PLAN.md)")
             self.notes[press.machine] = (self.clock() + NOT_SERVED_SHOWN_S,
                                          f"{press.machine}: press seen, no call made. {why}")
             return
@@ -672,14 +684,14 @@ class Station:
         open_calls = self.calls.open_calls()
         for serial, agv in self.agvs.items():
             view = self.views[serial]
-            head = self.calls.head(serial)
+            head = self.calls.head(serial, self.serves[serial])
             if head is None or head.send_stop or head.adopted:
-                continue  # a stopped head still holds the queue (Q15)
-            if dispatch.choose_agv(head, self.cc.agvs) is not agv or dispatch.agv_free(view, open_calls, now):
+                continue  # a stopped head still holds this AGV's queue (Q15), and only this AGV's
+            if dispatch.choose_agv(head, self.cc.agvs, self.cc.owner) is not agv or dispatch.agv_free(view, open_calls, now):
                 continue
             # An order already formed is sent again until the AGV shows it. It need not be the head's (B2).
             head = min((x for x in open_calls if x.state == c.QUEUED and x.order_id and not x.cancelling
-                        and not x.send_stop and not x.adopted and x.agv in (None, serial)),
+                        and not x.send_stop and not x.adopted and self._for_agv(x, serial)),
                        key=lambda x: x.seq, default=None)
             if head is None:
                 trip = self._trip_calls(serial, now)
@@ -710,12 +722,16 @@ class Station:
                 sent["t"] = now
                 sent["count"] += 1
 
+    def _for_agv(self, call, serial):
+        """True for a call given to this AGV, or not given to one yet and on a machine this AGV serves."""
+        return call.agv == serial or (call.agv is None and call.machine in self.serves.get(serial, ()))
+
     def _waiting(self, serial):
-        """{group: [calls]}: calls with no order yet that may go in the next one, oldest first."""
+        """{group: [calls]}: this AGV's calls with no order yet that may go in its next one, oldest first."""
         groups = {}
         for x in sorted(self.calls.open_calls(), key=lambda x: x.seq):
             if (x.state == c.QUEUED and x.order_id is None and not x.cancelling and not x.send_stop and not x.adopted
-                    and x.agv in (None, serial) and orders.group_of(x.machine)):
+                    and self._for_agv(x, serial) and orders.group_of(x.machine)):
                 groups.setdefault(orders.group_of(x.machine), []).append(x)
         return groups
 
@@ -753,7 +769,8 @@ class Station:
         """For the screen: the local time a call alone in its group leaves alone, or None."""
         group = orders.group_of(call.machine)
         wait = self._group_wait(group)
-        if group is None or wait <= 0 or call.go_alone or self._waiting(call.agv).get(group) != [call]:
+        serial = call.agv or self.cc.owner.get(call.machine)
+        if group is None or wait <= 0 or call.go_alone or self._waiting(serial).get(group) != [call]:
             return None
         left = wait - self._waited(call, now)
         return (self.local_now() + timedelta(seconds=left)).strftime("%H:%M") if left > 0 else None
@@ -819,6 +836,7 @@ class Station:
             "send_stop": call.send_stop, "requeues": call.requeues, "note": call.note,
             "pressed_at": call.pressed_at, "ignored": call.ignored, "led": LED_BY_STATE.get(call.state, "off"),
             "pair": [x.machine for x in self.calls.mates(call)], "go_alone": call.go_alone,
+            "owner": call.agv or self.cc.owner.get(call.machine),  # the AGV whose queue it is in
         }
 
     def _machine_rows(self, now):
@@ -863,6 +881,16 @@ class Station:
                 }
         return {machine: rows[machine] for machine in self.cc.machines}
 
+    def _current_and_trip(self, open_calls):
+        """The first call past QUEUED, and its order's calls, closer machine first."""
+        current = next((x for x in open_calls if x.state != c.QUEUED), None)
+        trip = []
+        if current is not None:
+            order = orders.CIRCUIT
+            trip = sorted([current, *self.calls.mates(current)],
+                          key=lambda x: order.index(x.machine) if x.machine in order else len(order))
+        return current, trip
+
     def _agv_row(self, serial, now):
         view = self.views[serial]
         state = view.last_state
@@ -880,6 +908,9 @@ class Station:
             "field_violation": None, "emergency_stop": None, "errors": [],
         }
         row["free"] = not row["not_free_reasons"]
+        current, trip = self._current_and_trip([x for x in self.calls.open_calls() if x.agv == serial])
+        row["current"] = current and self._call_row(current)  # this AGV's own current call
+        row["trip"] = [self._call_row(x) for x in trip]
         if state is not None:
             safety = state["safetyState"] if isinstance(state["safetyState"], dict) else {}
             row.update(
@@ -932,12 +963,7 @@ class Station:
 
     def _build_snapshot(self, now):
         open_calls = self.calls.open_calls()
-        current = next((x for x in open_calls if x.state != c.QUEUED), None)
-        trip = []
-        if current is not None:  # the current order's calls, closer machine first
-            order = orders.CIRCUIT
-            trip = sorted([current, *self.calls.mates(current)],
-                          key=lambda x: order.index(x.machine) if x.machine in order else len(order))
+        current, trip = self._current_and_trip(open_calls)  # one AGV: its current call. Two: see each AGV row
         return {
             "enabled": True,
             "core_tick_t": now,
