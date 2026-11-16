@@ -385,7 +385,7 @@
     TROLLEY_UNKNOWN: "AGV cannot tell if a trolley is on (rear lidar not reporting)",
     REAR_FIELD_NOT_CLEAR: "Something in the rear field",
     REAR_FIELD_UNKNOWN: "Rear field unknown (rear lidar not reporting)",
-    PREREQUISITE: "AGV prerequisite not met: see the AGV screen",
+    PREREQUISITE: "AGV not ready: E-stop pressed or not yet reset, low supply, or another prerequisite. See the AGV screen",
     SITE_NOT_LIVE: "Trip engine not live on this AGV",
     LOCAL_TRIP: "AGV has a local trip or call",
     SETTLING: "AGV settling, a few seconds",
@@ -472,12 +472,22 @@
     }));
   }
 
+  // AGV_HOLD causes with their own words (AGV, 2026-11-16). Any other cause is shown raw.
+  const HOLD_CAUSE = {
+    estop: "AGV hold after E-stop: release it, press Reset, then Start on the AGV",
+    chain: "AGV hold: drives lost power with the E-stop not pressed (safety chain): press Start on the AGV",
+  };
+  const holdText = (cause) => HOLD_CAUSE[cause] || `AGV hold: ${cause}`;
+
   function errorLines(agv) {
     const lines = [];
     for (const error of agv.errors) {
       const reasons = (error.refs.reason || []).map(reasonText).join(", ");
       if (error.type === "START_REFUSED") lines.push(reasons || "START refused");
-      else if (error.type === "AGV_HOLD") lines.push(`AGV hold: ${(error.refs.holdCause || []).join(", ")}`);
+      else if (error.type === "AGV_HOLD") {
+        const causes = error.refs.holdCause || [];
+        lines.push(causes.length ? causes.map(holdText).join("; ") : "AGV hold");
+      }
       else if (error.type === "AGV_FAULT") lines.push(`AGV fault: ${(error.refs.code || []).join(", ")}`);
       else if (error.type === "TRIP_ABORTED") lines.push("AGV reports the trip aborted");
     }
@@ -645,7 +655,7 @@
     const trolley = { none: "Trolley: none", present: "Trolley: present", unknown: "Trolley: unknown" }[agv.trolley];
     row.append(agv.trolley === "unknown" ? tag(trolley, "warn") : element("span", "fact", trolley));
     row.append(agv.field_violation ? tag("Field: violated or unknown", "warn") : element("span", "fact", "Field: clear"));
-    if (agv.emergency_stop === "MANUAL") row.append(tag("hold: E-stop or torque lost", "bad"));
+    if (agv.emergency_stop === "MANUAL") row.append(tag("hold: E-stop pressed or not yet restarted", "bad"));
     for (const line of errorLines(agv)) row.append(tag(line, "bad"));
     return row;
   }

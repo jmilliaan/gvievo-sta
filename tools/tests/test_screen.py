@@ -88,7 +88,12 @@ CASES = {
     "start_refused": case(current={"state": "AT_PICKUP"}, agv={"errors": [
         {"type": "START_REFUSED", "level": "WARNING", "refs": {"reason": ["NO_TROLLEY"]}, "text": ""}]}),
     "estop": case(current={"state": "TO_MACHINE"}, agv={"emergency_stop": "MANUAL"}),
+    "estop_hold": case(current={"state": "TURNING"}, agv={"emergency_stop": "MANUAL", "errors": [
+        {"type": "AGV_HOLD", "level": "WARNING", "refs": {"holdCause": ["estop"]}, "text": ""}]}),
+    "chain_hold": case(current={"state": "TO_MACHINE"}, agv={"errors": [
+        {"type": "AGV_HOLD", "level": "WARNING", "refs": {"holdCause": ["chain"]}, "text": ""}]}),
     "torque": reasons_case("NOT_READY", "TORQUE_TIMEOUT"),
+    "prerequisite": reasons_case("NOT_READY", "PREREQUISITE"),
     "localization": reasons_case("NOT_READY", "LOCALIZATION_NOT_READY"),
     "tape": reasons_case("NOT_READY", "TAPE_NOT_SEEN"),
     "unknown_reason": reasons_case("NOT_READY", "SOME_NEW_REASON"),
@@ -419,7 +424,23 @@ def test_power_supply_never_displayed(rendered):
 def test_no_estop_clear_text(rendered):
     for name, result in rendered.items():
         assert not re.search(r"e-?stop[^.\n]*clear", result["text"], re.IGNORECASE), name
-    assert "hold: E-stop or torque lost" in rendered["estop"]["text"]
+    assert "hold: E-stop pressed or not yet restarted" in rendered["estop"]["text"]
+    assert "torque lost" not in rendered["estop"]["text"]
+
+
+def test_estop_and_chain_holds_say_what_to_do(rendered):
+    """AGV 2026-11-16: an E-stop hold continues after release, Reset, Start; a chain hold (torque lost, E-stop
+    not pressed, activeEmergencyStop NONE) waits for Start. Neither ends the call."""
+    estop, chain = rendered["estop_hold"]["text"], rendered["chain_hold"]["text"]
+    assert "hold: E-stop pressed or not yet restarted" in estop
+    assert "AGV hold after E-stop: release it, press Reset, then Start on the AGV" in estop
+    assert "(safety chain): press Start on the AGV" in chain and "hold: E-stop pressed" not in chain
+    assert "Aborted" not in estop and "Aborted" not in chain
+
+
+def test_an_estop_at_home_reads_as_prerequisite(rendered):
+    """AGV 2026-11-16: E-stop pressed at home is NOT_READY PREREQUISITE until the Reset completes, no own code."""
+    assert "E-stop pressed or not yet reset" in rendered["prerequisite"]["text"]
 
 
 def test_no_cancel_button_past_queued(rendered):

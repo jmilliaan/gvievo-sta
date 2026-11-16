@@ -1282,8 +1282,11 @@ type is unknown on an adopted call, so the instruction becomes "Type unknown: as
 | `station-core` dead (`{"core":"dead"}`, section 3.4) | `STATION NOT RUNNING`, red | Greyed with dashed border, no current call or queue shown. "Calls are not being handled. Restart the station" | All unknown |
 
 A frozen call never looks live: it has the "AGV link lost" text and a dashed border. `powerSupply` is never shown
-(contract section 5). `activeEmergencyStop` is shown only when `MANUAL`, as "hold: E-stop or torque lost", since
-`NONE` does not prove that no E-stop is pressed (contract section 5). Never display "E-stop clear".
+(contract section 5). `activeEmergencyStop` is shown only when `MANUAL`, as "hold: E-stop pressed or not yet restarted", since
+`NONE` does not prove that no E-stop is pressed (contract section 5). Never display "E-stop clear". An `AGV_HOLD`
+with `holdCause` `estop` reads "AGV hold after E-stop: release it, press Reset, then Start on the AGV", and `chain`
+reads "AGV hold: drives lost power with the E-stop not pressed (safety chain): press Start on the AGV". Any other
+cause is shown raw as "AGV hold: <cause>" (AGV, 2026-11-16).
 
 ### 14.4 Cancel and acknowledge
 
@@ -1314,7 +1317,7 @@ A table in the page. An unknown reason is shown raw, never hidden.
 | `TROLLEY_UNKNOWN` | AGV cannot tell if a trolley is on (rear lidar not reporting) |
 | `REAR_FIELD_NOT_CLEAR` | Something in the rear field |
 | `REAR_FIELD_UNKNOWN` | Rear field unknown (rear lidar not reporting) |
-| `PREREQUISITE` | AGV prerequisite not met: see the AGV screen |
+| `PREREQUISITE` | AGV not ready: E-stop pressed or not yet reset, low supply, or another prerequisite. See the AGV screen |
 | `SITE_NOT_LIVE` | Trip engine not live on this AGV |
 | `LOCAL_TRIP` | AGV has a local trip or call |
 | `SETTLING` | AGV settling, a few seconds |
@@ -1893,7 +1896,7 @@ Facts from the AGV, 2026-11-06. Reported by the Claude Code agent on the vehicle
 | DIO MAC addresses | 192.168.2.10 is `08:2c:14:ac:00:00` and 192.168.2.11 is `08:2c:18:46:00:00`. The AGV's panel DIO at 192.168.1.30 also reports the first one, on another network | No clash here unless those networks are bridged | This PC's ARP table; vehicle |
 | Departure warning | 2.0 s measured. Torque wait up to 4.0 s for a station order | The 6 s cancel watch is check 4's 5 s plus 1 s, not the warning, so it stands | Vehicle trip logs |
 | Trip times, MRU1 | HOME to `ATT` about 57 s, `ATT` to `MW-1` about 142 s, `MW-1` to `ME-1` 29 to 33 s, `ME-1` to HOME at least 135 s, never logged to arrival. Time at stops is extra | The station has no trip time limit, so nothing needs changing | Vehicle trip logs |
-| E-stop | Inferred from torque loss, not read. **AGV O13, owner's decision 2026-11-06: "does not abort trip".** Reset after an E-stop must not abort the trip. The AGV code still aborts it today, and contract item 10 still describes that | The screen's "E-stop or torque lost" wording stands. No station code depends on it. Contract item 10 changes in both copies when the AGV code does | Vehicle; AGV plan; owner |
+| E-stop | Inferred from torque loss, not read. **AGV O13, owner's decision 2026-11-06: "does not abort trip".** Reset after an E-stop must not abort the trip. The AGV code still aborts it today, and contract item 10 still describes that | AGV side, 2026-11-16, uncommitted and not yet on the vehicle: `MANUAL` comes from the panel E-stop (Flexi Soft Q3) or a run still held as `estop`; Release, Reset, Start continues the trip; torque lost with the E-stop not pressed is hold cause `chain`, `MANUAL` not set. The screen says "hold: E-stop pressed or not yet restarted" and words both causes (section 14.3). No station code depends on it. Contract item 10 changes in both copies when the AGV code does | Vehicle; AGV plan; owner |
 | AGV 2 | `.30` does not answer and there is no `agv-02` profile. Plans not confirmed | Nothing changes | Vehicle |
 | LED sequence, owner 2026-11-06 | Blinking from the press until the AGV reaches `ATT`, solid from arrival at `ATT` until it stops at `MW-n`, then off | Built in `station/mapping.py`, row 11. **This differs from row 11 of the contract's mapping table, which says blink.** The contract text changes in both copies later. Writes stay off until `tools/first_write.py` and W4 are done | `tests/test_mapping.py`, `tests/test_leds.py` |
 | Link rule, asked for by the AGV side | With MQTT on, the AGV counts as reachable only with a state under 3 s old. A press otherwise makes no call. Every waiting call is withdrawn when the link goes, and after a station restart. A trip under way is never touched. A departure cancelled during an outage is not retried. An order names a state received since the last link change, and a repeated `ONLINE` is not a link change | Built in `station/core.py` and `station/dispatch.py`. **This differs from contract section 9 ("Queue waits", "reloads its saved call list") and sections 6 and 8 on the queue.** The contract text changes in both copies later | `tests/test_no_held_over.py` |
