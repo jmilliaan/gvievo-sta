@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>All buttons test, 2026-11-17</title>
+<style>
+  @page { size: A4; margin: 12mm 14mm; }
+  :root { --ink: #1b1f24; --mute: #5b6470; --line: #c9ced6; --ok: #e3f1e6; --okt: #1f6b35;
+          --bad: #fbe1df; --badt: #a3261b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 9.5pt/1.35 "Segoe UI", Arial, sans-serif; color: var(--ink); background: #fff; }
+  h1 { font-size: 15pt; margin: 0 0 1.5mm; }
+  h2 { font-size: 11pt; margin: 4.5mm 0 1.5mm; padding-bottom: 1mm; border-bottom: 1.5px solid var(--ink); }
+  .meta { color: var(--mute); font-size: 9.5pt; margin-bottom: 3mm; }
+  .verdict { display: inline-block; font-weight: 700; color: #fff; background: var(--badt); padding: 1mm 3mm; border-radius: 2px; margin-right: 3mm; }
+  code, .di { font-family: Consolas, "Courier New", monospace; font-size: 9.5pt; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid var(--line); padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #f1f3f6; font-size: 9.5pt; }
+  .grid td, .grid th { text-align: center; width: 12%; }
+  .grid td:first-child, .grid th:first-child { text-align: left; width: 16%; font-weight: 700; }
+  .grid td { font-size: 8.5pt; line-height: 1.1; padding: 0.6mm 1.5mm; }
+  .grid tr.grp td { background: #f1f3f6; text-align: left; font-weight: 700; }
+  .grid td:first-child small { display: inline; margin-left: 1.5mm; }
+  .grid small { display: block; color: var(--mute); font-family: Consolas, monospace; font-size: 7.5pt; }
+  .grid td.ok small { display: inline; }
+  .ok { background: var(--ok); color: var(--okt); }
+  .no { background: var(--bad); color: var(--badt); font-weight: 700; }
+  .check td:first-child { font-weight: 700; white-space: nowrap; }
+  .check td:nth-child(2), .check td:nth-child(3) { white-space: nowrap; }
+  .tag { font-weight: 700; } .tag.no { background: none; }
+  p { margin: 1.5mm 0; }
+  .foot { margin-top: 5mm; font-size: 8.5pt; color: var(--mute); }
+</style>
+</head>
+<body>
+  <h1>All buttons test: MRU, BTU, STU</h1>
+  <div class="meta">2026-11-17, 08:52–09:16 · tool <code>full_button_log.py</code> (read only, CONFIG mode, STU7–10 from the sheet) · 12 modules, all online the whole walk · raw log <code>all-buttons-20261117-085037.txt</code></div>
+  <p><span class="verdict">NOT PASSED</span> 215 of 228 buttons seen on the input the config expects. <b>13 to check:</b> BTU7 and BTU8 gave nothing at all (12 buttons), and BTU19.G gave no signal.</p>
+  <p>Every button that was seen lit its own input: no unnamed input lit, no two inputs were on at once, and no module went offline. 433 presses in all.</p>
+
+  <h2>Pressed out of order: the tool's order list does not apply</h2>
+  <p>The walk was not pressed in the tool's order, so its 218 "out of order or wrong button" lines are not faults. The groups did go MRU, then BTU, then STU. But each machine was pressed twice, A to G and then A to G again (BTU20 three times), and the tool counts every second round as out of order. The machines were also taken in floor order, not number order (BTU17–24, then 16 down to 9, then 1–6; STU6 down to 1, then 7–10), which the tool allows. Inside each round A B C E F G always came in order, so no swapped wire showed. This report reads the raw presses instead, ignoring order.</p>
+
+  <h2>Result per button</h2>
+  <table class="grid">
+    <tr><th>Machine</th><th>A</th><th>B</th><th>C</th><th>E</th><th>F</th><th>G</th></tr>
+    <tr class="grp"><td colspan="7">MRU</td></tr>
+    <tr><td>MRU1 <small>.10</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>MRU2 <small>.10</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok <small>×1</small></td><td class="ok">ok</td></tr>
+    <tr><td>MRU3 <small>.11</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>MRU4 <small>.11</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok <small>×1</small></td><td class="ok">ok</td></tr>
+    <tr class="grp"><td colspan="7">BTU</td></tr>
+    <tr><td>BTU1 <small>.31</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok <small>×3</small></td></tr>
+    <tr><td>BTU2 <small>.31</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU3 <small>.31</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU4 <small>.31</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU5 <small>.32</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU6 <small>.32</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU7 <small>.32</small></td><td class="no">none<small>DI 10</small></td><td class="no">none<small>DI 11</small></td><td class="no">none<small>DI 12</small></td><td class="no">none<small>DI 13</small></td><td class="no">none<small>DI 14</small></td><td class="no">none<small>DI 15</small></td></tr>
+    <tr><td>BTU8 <small>.32</small></td><td class="no">none<small>DI 18</small></td><td class="no">none<small>DI 19</small></td><td class="no">none<small>DI 1A</small></td><td class="no">none<small>DI 1B</small></td><td class="no">none<small>DI 1C</small></td><td class="no">none<small>DI 1D</small></td></tr>
+    <tr><td>BTU9 <small>.41</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU10 <small>.41</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU11 <small>.41</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU12 <small>.41</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU13 <small>.42</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU14 <small>.42</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU15 <small>.42</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU16 <small>.42</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok <small>×1</small></td><td class="ok">ok <small>×1</small></td><td class="ok">ok</td></tr>
+    <tr><td>BTU17 <small>.51</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU18 <small>.51</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU19 <small>.51</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="no">none<small>DI E</small></td></tr>
+    <tr><td>BTU20 <small>.51</small></td><td class="ok">ok <small>×3</small></td><td class="ok">ok <small>×3</small></td><td class="ok">ok <small>×3</small></td><td class="ok">ok <small>×3</small></td><td class="ok">ok <small>×3</small></td><td class="ok">ok <small>×3</small></td></tr>
+    <tr><td>BTU21 <small>.52</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU22 <small>.52</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU23 <small>.52</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>BTU24 <small>.52</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr class="grp"><td colspan="7">STU</td></tr>
+    <tr><td>STU1 <small>.21</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>STU2 <small>.21</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>STU3 <small>.21</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>STU4 <small>.21</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>STU5 <small>.22</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>STU6 <small>.22</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>STU7 <small>.12</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>STU8 <small>.12</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>STU9 <small>.13</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+    <tr><td>STU10 <small>.13</small></td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td><td class="ok">ok</td></tr>
+  </table>
+  <p style="font-size:8.5pt;color:var(--mute)">ok = seen on its own input. Most were pressed twice; ×1 or ×3 marks a different count. "none" shows the input it should be on.</p>
+
+  <h2>What to check on site</h2>
+  <table class="check">
+    <tr><th>Button</th><th>Input</th><th>Result</th><th>Check</th></tr>
+    <tr><td>BTU7, all six</td><td class="di">.32 · DI 10–15</td><td><span class="tag no">no signal</span></td><td rowspan="2">Were they pressed? BTU6.G was released at 09:10:04 and STU6.A went on at 09:10:22. 18 s is the walk between machines here, not enough for 12 presses, so they were most likely skipped. If they were pressed, check the BTU7 and BTU8 cable to .32: BTU5 and BTU6 on the same module worked.</td></tr>
+    <tr><td>BTU8, all six</td><td class="di">.32 · DI 18–1D</td><td><span class="tag no">no signal</span></td></tr>
+    <tr><td>BTU19.G</td><td class="di">.51 · DI E</td><td><span class="tag no">no signal</span></td><td>Button, wire and terminal. Both rounds went A B C E F, then a 2.5 s pause, then A again. That pause fits a press of G that gave nothing, twice, and no other input changed then. Note that config.json already skips DI C on .51 for BTU19 (F on D, G on E), so check the terminal labels against the sheet too.</td></tr>
+  </table>
+
+  <h2>Also noted, not faults</h2>
+  <p><b>Second-round skips.</b> MRU2.F, MRU4.F, BTU16.E and BTU16.F were seen in the first round only. In the second round the next button came 0.4–0.5 s later, too soon for a press, so they were skipped, not failed.</p>
+  <p><b>Short touches.</b> BTU1.G lit for 0.11 s between BTU1.C and BTU1.E in the second round, a brush of the wrong button or a bounce. BTU3.F lit for 0.22 s, then was pressed again normally. Both are above the 0.08 s the station counts as a press, and both buttons also gave normal presses.</p>
+  <p><b>BTU17–20 on .51.</b> This walk ran with .51 back on its own address (it had been set to .12). All 23 working BTU17–20 buttons were seen on .51, which confirms the fix.</p>
+
+  <div class="foot">After the checks, run <code>tools/full_button_log.py</code> again (station stopped). One round per machine is enough: a second round shows as out of order.</div>
+</body>
+</html>

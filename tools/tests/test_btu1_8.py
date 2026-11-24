@@ -245,11 +245,11 @@ def test_a_btu1_8_press_is_logged_and_shown_and_makes_no_call(tmp_path):
     try:
         rig.feed(press_event("BTU3", "C"))
         assert rig.station.calls.open_for("BTU3") is None and rig.station.calls.calls == []
-        assert "BTU1-8 have no AGV route yet" in rig.station.notes["BTU3"][1]
+        assert "BTU1-8 belum punya rute AGV" in rig.station.notes["BTU3"][1]
         events = [e for e in rig.log_events() if e.get("machine") == "BTU3"]
         assert [e["event"] for e in events][:2] == ["press", "press_not_served"]
         tile = rig.snapshot()["machines"]["BTU3"]
-        assert "no call made" in tile["note"] and tile["led_intent"] == "off"
+        assert "panggilan tidak dibuat" in tile["note"] and tile["led_intent"] == "off"
     finally:
         rig.close()
 

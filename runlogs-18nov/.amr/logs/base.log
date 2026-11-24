@@ -1,0 +1,760 @@
+[INFO] [launch]: All log files can be found below /home/gvipc-evo-01/.amr/ros_log/2026-11-18-15-35-30-676266-gvipc-evo-01-1399
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [drive_node-3]: process started with pid [1488]
+[INFO] [sick_safetyscanners2_node-5]: process started with pid [1492]
+[INFO] [robot_state_publisher-1]: process started with pid [1484]
+[INFO] [station_bridge_node-2]: process started with pid [1486]
+[INFO] [panel_node-4]: process started with pid [1490]
+[INFO] [cmd_mux_kinematics_node-6]: process started with pid [1494]
+[INFO] [scan_gate_node-7]: process started with pid [1496]
+[INFO] [commissioning_node-8]: process started with pid [1498]
+[INFO] [event_recorder_node-9]: process started with pid [1500]
+[INFO] [ekf_node-10]: process started with pid [1502]
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131069014] [sick_safetyscanners2_node]: Initializing SickSafetyscannersRos2 Node[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131555566] [SickSafetyscanners]: frame_id: laser_frame[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131577969] [SickSafetyscanners]: sensor_ip: 192.168.3.10[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131589381] [SickSafetyscanners]: interface_ip: 0.0.0.0[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131599370] [SickSafetyscanners]: host_ip: 192.168.3.2[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131608955] [SickSafetyscanners]: host_udp_port: 6060[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131634248] [SickSafetyscanners]: channel: 0[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131645764] [SickSafetyscanners]: channel_enabled: true[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131655065] [SickSafetyscanners]: skip: 1[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131664097] [SickSafetyscanners]: angle_start: -1.658000[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131676425] [SickSafetyscanners]: angle_end: 1.658000[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131686481] [SickSafetyscanners]: time_offset: 0.000000[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131696133] [SickSafetyscanners]: general_system_state: true[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131705052] [SickSafetyscanners]: derived_settings: true[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131713359] [SickSafetyscanners]: measurement_data: true[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131721716] [SickSafetyscanners]: intrusion_data: true[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131730016] [SickSafetyscanners]: application_io_data: true[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131738067] [SickSafetyscanners]: use_persistent_config: false[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131746287] [SickSafetyscanners]: min_intensities: 0.000000[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131768838] [SickSafetyscanners]: expected_frequency: 17.000000[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131781002] [SickSafetyscanners]: frequency_tolerance: 0.100000[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131791047] [SickSafetyscanners]: timestamp_min_acceptable: -1.000000[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.131800488] [SickSafetyscanners]: timestamp_max_acceptable: 1.000000[0m
+[sick_safetyscanners2_node-5] [INFO]: Command Method Acknowledged.
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.163659283] [SickSafetyscanners]: Communication to Sensor set up[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.163706178] [SickSafetyscanners]: Reading Type code settings[0m
+[sick_safetyscanners2_node-5] [INFO]: Command Variable Acknowledged.
+[sick_safetyscanners2_node-5] [INFO]: Type Code: NANS3-AAAZ30AN1P02
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.166370941] [SickSafetyscanners]: Reading Metadata[0m
+[sick_safetyscanners2_node-5] [INFO]: Command Variable Acknowledged.
+[sick_safetyscanners2_node-5] [INFO]: Processing reply...
+[sick_safetyscanners2_node-5] [INFO]: Command Variable Acknowledged.
+[sick_safetyscanners2_node-5] [INFO]: Firmware Version: R01.93
+[sick_safetyscanners2_node-5] [INFO]: Command Method Acknowledged.
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.175872216] [SickSafetyscanners]: Reading firmware version[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.179781566] [SickSafetyscanners]: Run[0m
+[sick_safetyscanners2_node-5] [0m[INFO] [1794990931.185900768] [sick_safetyscanners2_node]: Node Configured and running[0m
+[robot_state_publisher-1] [INFO] [1794990931.188341311] [robot_state_publisher]: got segment base_footprint
+[robot_state_publisher-1] [INFO] [1794990931.188490565] [robot_state_publisher]: got segment base_link
+[robot_state_publisher-1] [INFO] [1794990931.188512350] [robot_state_publisher]: got segment imu_frame
+[robot_state_publisher-1] [INFO] [1794990931.188525301] [robot_state_publisher]: got segment laser_frame
+[robot_state_publisher-1] [INFO] [1794990931.188537498] [robot_state_publisher]: got segment wheel_left
+[robot_state_publisher-1] [INFO] [1794990931.188549256] [robot_state_publisher]: got segment wheel_right
+[station_bridge_node-2] [INFO] [1794990932.606582132] [station_bridge]: station bridge: broker 192.168.2.5:1883, topics vda5050/v3/gvi/agv1/state
+[station_bridge_node-2] [INFO] [1794990932.610374366] [station_bridge]: station link up, line layer not reporting
+[panel_node-4] [INFO] [1794990932.619949479] [panel_node]: panel on DIO 192.168.1.30:502: reset DI1, start DI0, selector DI2 (ON = MANUAL), manual arm DI8, E-stop DI09 BYPASSED (panel.estop_signal_enabled false): known only from torque loss; pendant fwd DI3, rvs DI4, left DI5, right DI6
+[panel_node-4] [INFO] [1794990932.628502170] [panel_node]: DIO comms LOST (starting); panel image invalid; pendant released
+[event_recorder_node-9] [INFO] [1794990932.648031526] [event_recorder]: recording /amr/events to /home/gvipc-evo-01/.amr/logs/recorded_events.jsonl
+[panel_node-4] [INFO] [1794990932.739153488] [panel_node]: DIO comms ok
+[panel_node-4] [INFO] [1794990932.776724378] [panel_node]: panel image valid; selector AUTO; Manual Arm on
+[commissioning_node-8] [INFO] [1794990932.869955882] [commissioning_node]: commissioning idle; evidence -> /home/gvipc-evo-01/.amr/commissioning
+[cmd_mux_kinematics_node-6] [INFO] [1794990932.983785519] [cmd_mux_kinematics]: r=0.09 track=0.487 w_max=13.96 rad/s a_max=0.300 alpha_max=0.400
+[cmd_mux_kinematics_node-6] [INFO] [1794990932.988070648] [cmd_mux_kinematics]: command source: none -> none (no supervisor lease)
+[cmd_mux_kinematics_node-6] [INFO] [1794990932.989984006] [cmd_mux_kinematics]: supervisor generation 0 -> 1 (1bc1ced0): caches cleared
+[cmd_mux_kinematics_node-6] [INFO] [1794990933.006890246] [cmd_mux_kinematics]: front scanner monitoring case: None -> 1
+[cmd_mux_kinematics_node-6] [INFO] [1794990933.008150108] [cmd_mux_kinematics]: command source: none -> none (inhibited by supervisor)
+[drive_node-3] [0m[INFO] [1794990933.185977072] [drive_node]: bus up on socketcan:can0 at 125 kbps, profile agv-01[0m
+[drive_node-3] [0m[INFO] [1794990933.201605992] [drive_node]: MLS yaw rate by SDO polling at 50 Hz (1806h disabled)[0m
+[drive_node-3] [0m[INFO] [1794990933.218331017] [drive_node]: MLS TPDO1 frames on 0x18A: track reading by TPDO[0m
+[drive_node-3] [0m[INFO] [1794990933.247464683] [drive_node]: MLS track at start (SDO): #LCP 2 one track; LCP2   -46 mm                                [32mOK[0m lvl 7 north[0m
+[drive_node-3] [0m[INFO] [1794990933.248629802] [drive_node]: MLS track: variant 3 (Standard), TPDO1 0x18A, mode tpdo[0m
+[drive_node-3] [0m[INFO] [1794990933.249608968] [drive_node]: drive power not wanted: AUTO, no run asking for power[0m
+[drive_node-3] [0m[INFO] [1794990933.896232941] [drive_node]: encoder scale 1080000 counts per wheel turn[0m
+[drive_node-3] [0m[INFO] [1794990933.896911654] [drive_node]: drives in standby (linked, power stage off)[0m
+[drive_node-3] [0m[INFO] [1794990933.904938854] [drive_node]: drives standby, imu sdo[0m
+[drive_node-3] [0m[INFO] [1794990934.029682350] [drive_node]: MLS markers: sensor configured as the profile expects[0m
+[drive_node-3] [0m[INFO] [1794990936.293404518] [drive_node]: gyro z bias +0.0055 deg/s (window 1)[0m
+[drive_node-3] [0m[INFO] [1794990938.621784830] [drive_node]: gyro z bias -0.0016 deg/s (window 2)[0m
+[drive_node-3] [0m[INFO] [1794990940.924621889] [drive_node]: gyro z bias -0.0031 deg/s (window 3)[0m
+[drive_node-3] [0m[INFO] [1794990943.249048647] [drive_node]: gyro z bias -0.0048 deg/s (window 4)[0m
+[drive_node-3] [0m[INFO] [1794990945.551959783] [drive_node]: gyro z bias +0.0054 deg/s (window 5)[0m
+[drive_node-3] [0m[INFO] [1794990947.856014011] [drive_node]: gyro z bias -0.0041 deg/s (window 6)[0m
+[drive_node-3] [0m[INFO] [1794990950.157422774] [drive_node]: gyro z bias +0.0088 deg/s (window 7)[0m
+[drive_node-3] [0m[INFO] [1794990952.465032939] [drive_node]: gyro z bias -0.0048 deg/s (window 8)[0m
+[drive_node-3] [0m[INFO] [1794990954.766835947] [drive_node]: gyro z bias +0.0023 deg/s (window 9)[0m
+[drive_node-3] [0m[INFO] [1794990957.111517899] [drive_node]: gyro z bias +0.0024 deg/s (window 10)[0m
+[drive_node-3] [0m[INFO] [1794990959.420197503] [drive_node]: gyro z bias -0.0060 deg/s (window 11)[0m
+[panel_node-4] [INFO] [1794990961.536441928] [panel_node]: selector MANUAL
+[drive_node-3] [0m[INFO] [1794990961.543654260] [drive_node]: drive power wanted: MANUAL, Manual Arm on[0m
+[drive_node-3] [33m[WARN] [1794990961.739654190] [drive_node]: cannot power the drives: node 1 did not reach Operation enabled (statusword 0x1270, Switch on disabled) - retrying in 2 s[0m
+[scan_gate_node-7] [WARN] [1794990962.807600704] [scan_gate]: 19 scans expired without an odom transform in the last 30 s (released 246, thinned 246, received 511)
+[panel_node-4] [INFO] [1794990963.836503905] [panel_node]: START edge; RESET edge
+[drive_node-3] [33m[WARN] [1794990963.940398819] [drive_node]: cannot power the drives: node 1 did not reach Operation enabled (statusword 0x1270, Switch on disabled) - retrying in 2 s[0m
+[drive_node-3] [33m[WARN] [1794990966.144735774] [drive_node]: cannot power the drives: node 1 did not reach Operation enabled (statusword 0x1270, Switch on disabled) - retrying in 2 s[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794990967.002194839] [cmd_mux_kinematics]: supervisor generation 1 -> 2 (1bc1ced0): caches cleared
+[drive_node-3] [0m[INFO] [1794990968.528415610] [drive_node]: drives powered (targets zero): MANUAL, Manual Arm on[0m
+[drive_node-3] [33m[WARN] [1794990968.529403242] [drive_node]: setpoint gated to zero: inhibited by supervisor[0m
+[drive_node-3] [0m[INFO] [1794990968.533567262] [drive_node]: drives armed, imu sdo[0m
+[panel_node-4] [INFO] [1794990968.776093489] [panel_node]: START edge; RESET edge
+[cmd_mux_kinematics_node-6] [INFO] [1794990969.931108462] [cmd_mux_kinematics]: command source: none -> none (MANUAL, no fresh command)
+[drive_node-3] [0m[INFO] [1794990970.907063307] [drive_node]: gyro z bias -0.0024 deg/s (window 12)[0m
+[drive_node-3] [0m[INFO] [1794990973.239625211] [drive_node]: gyro z bias -0.0098 deg/s (window 13)[0m
+[station_bridge_node-2] [INFO] [1794990974.848662903] [station_bridge]: station link down, no tape position, away from home
+[drive_node-3] [0m[INFO] [1794990975.542860852] [drive_node]: gyro z bias -0.0046 deg/s (window 14)[0m
+[station_bridge_node-2] [INFO] [1794990976.871650504] [station_bridge]: station link up, no tape position, away from home
+[drive_node-3] [0m[INFO] [1794990977.875652025] [drive_node]: gyro z bias +0.0000 deg/s (window 15)[0m
+[panel_node-4] [INFO] [1794990978.882496018] [panel_node]: pendant FWD
+[cmd_mux_kinematics_node-6] [INFO] [1794990978.897147324] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794990980.789970672] [panel_node]: pendant FWD LEFT
+[panel_node-4] [INFO] [1794990981.650818043] [panel_node]: pendant FWD
+[panel_node-4] [INFO] [1794990982.251863701] [panel_node]: pendant FWD RIGHT
+[panel_node-4] [INFO] [1794990982.651156571] [panel_node]: pendant FWD
+[panel_node-4] [INFO] [1794990983.511584727] [panel_node]: pendant FWD LEFT
+[panel_node-4] [INFO] [1794990983.771848854] [panel_node]: pendant FWD
+[panel_node-4] [INFO] [1794990984.274593953] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794990984.285987282] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794990984.672456500] [panel_node]: pendant FWD LEFT
+[cmd_mux_kinematics_node-6] [INFO] [1794990984.686677494] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794990984.772280855] [panel_node]: pendant LEFT
+[panel_node-4] [INFO] [1794990984.932281269] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794990984.946785081] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794990985.072316147] [panel_node]: pendant LEFT
+[cmd_mux_kinematics_node-6] [INFO] [1794990985.086848730] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794990985.633381528] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794990985.647182334] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794990985.873287024] [panel_node]: pendant FWD
+[cmd_mux_kinematics_node-6] [INFO] [1794990985.887241504] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794990988.034013692] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794990988.048347107] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794990988.294116855] [panel_node]: pendant LEFT
+[cmd_mux_kinematics_node-6] [INFO] [1794990988.309343593] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794990988.693726310] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794990988.708418009] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794990988.953794617] [panel_node]: pendant LEFT
+[cmd_mux_kinematics_node-6] [INFO] [1794990988.968216362] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794990989.493832924] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794990989.508143815] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794990989.753648259] [panel_node]: pendant FWD
+[cmd_mux_kinematics_node-6] [INFO] [1794990989.768277714] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794990992.313603599] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794990992.328190649] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794990992.774475390] [panel_node]: pendant FWD
+[cmd_mux_kinematics_node-6] [INFO] [1794990992.788439161] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794990994.873708459] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794990994.888744054] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794990995.534624098] [panel_node]: pendant LEFT
+[cmd_mux_kinematics_node-6] [INFO] [1794990995.548252015] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794990996.133698316] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794990996.148257197] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794990996.433844027] [panel_node]: pendant RIGHT
+[cmd_mux_kinematics_node-6] [INFO] [1794990996.448329991] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794990997.233728015] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794990997.248400012] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794990997.633738246] [panel_node]: pendant RIGHT
+[cmd_mux_kinematics_node-6] [INFO] [1794990997.648468253] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794990998.194015948] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794990998.208381460] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794990998.753869096] [panel_node]: pendant FWD
+[cmd_mux_kinematics_node-6] [INFO] [1794990998.768267464] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794991000.473995860] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794991000.488000029] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794991001.273914408] [panel_node]: pendant FWD
+[cmd_mux_kinematics_node-6] [INFO] [1794991001.288243301] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794991002.413836818] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794991002.428367945] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794991002.733991371] [panel_node]: pendant RVS
+[cmd_mux_kinematics_node-6] [INFO] [1794991002.748583559] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794991003.333786182] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794991003.348363947] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794991003.973854785] [panel_node]: pendant FWD
+[cmd_mux_kinematics_node-6] [INFO] [1794991003.988514188] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794991004.233675933] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794991004.248356530] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794991005.393771221] [panel_node]: pendant LEFT
+[cmd_mux_kinematics_node-6] [INFO] [1794991005.408320830] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794991005.993867383] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794991006.007989420] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794991006.494216231] [panel_node]: pendant LEFT
+[cmd_mux_kinematics_node-6] [INFO] [1794991006.508542867] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794991007.093801865] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794991007.108348601] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794991008.814686370] [panel_node]: pendant LEFT
+[cmd_mux_kinematics_node-6] [INFO] [1794991008.828946788] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794991009.153838627] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794991009.170043357] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794991009.674105728] [panel_node]: pendant RIGHT
+[cmd_mux_kinematics_node-6] [INFO] [1794991009.688376774] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794991010.074214984] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794991010.088109393] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794991011.174017612] [panel_node]: pendant RIGHT
+[cmd_mux_kinematics_node-6] [INFO] [1794991011.189026526] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794991011.433835120] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794991011.448408981] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794991011.533816914] [panel_node]: pendant RIGHT
+[cmd_mux_kinematics_node-6] [INFO] [1794991011.548873614] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794991011.774106878] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794991011.788330945] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794991012.233926857] [panel_node]: pendant FWD
+[cmd_mux_kinematics_node-6] [INFO] [1794991012.248409890] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794991012.433977789] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794991012.448448902] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794991012.574075302] [panel_node]: pendant FWD
+[cmd_mux_kinematics_node-6] [INFO] [1794991012.588370850] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794991013.294331998] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794991013.308411634] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794991013.735294588] [panel_node]: pendant FWD
+[cmd_mux_kinematics_node-6] [INFO] [1794991013.748463432] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794991014.293857691] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794991014.308446705] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[drive_node-3] [0m[INFO] [1794991016.931689283] [drive_node]: gyro z bias -0.0047 deg/s (window 16)[0m
+[drive_node-3] [0m[INFO] [1794991019.239796027] [drive_node]: gyro z bias +0.0047 deg/s (window 17)[0m
+[drive_node-3] [0m[INFO] [1794991021.549997549] [drive_node]: gyro z bias -0.0030 deg/s (window 18)[0m
+[drive_node-3] [0m[INFO] [1794991023.860259908] [drive_node]: gyro z bias -0.0000 deg/s (window 19)[0m
+[drive_node-3] [0m[INFO] [1794991026.174364613] [drive_node]: gyro z bias -0.0062 deg/s (window 20)[0m
+[panel_node-4] [INFO] [1794991026.694238300] [panel_node]: START edge
+[panel_node-4] [INFO] [1794991026.854345671] [panel_node]: RESET edge
+[drive_node-3] [0m[INFO] [1794991028.490545797] [drive_node]: gyro z bias -0.0085 deg/s (window 21)[0m
+[drive_node-3] [0m[INFO] [1794991030.805841087] [drive_node]: gyro z bias -0.0125 deg/s (window 22)[0m
+[panel_node-4] [INFO] [1794991032.934341803] [panel_node]: selector AUTO
+[drive_node-3] [0m[INFO] [1794991032.946263186] [drive_node]: drive power not wanted: AUTO, no run asking for power[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794991032.948507848] [cmd_mux_kinematics]: command source: none -> none (line: no fresh command)
+[drive_node-3] [0m[INFO] [1794991032.976354450] [drive_node]: drives in standby (power off): power not wanted; AUTO, no run asking for power[0m
+[drive_node-3] [0m[INFO] [1794991033.012553868] [drive_node]: drives standby, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794991033.028717743] [cmd_mux_kinematics]: command source: none -> none (drives not operational or stale)
+[drive_node-3] [0m[INFO] [1794991033.150355011] [drive_node]: gyro z bias -0.0024 deg/s (window 23)[0m
+[drive_node-3] [0m[INFO] [1794991035.458587101] [drive_node]: gyro z bias -0.0125 deg/s (window 24)[0m
+[drive_node-3] [0m[INFO] [1794991037.768780261] [drive_node]: gyro z bias -0.0023 deg/s (window 25)[0m
+[drive_node-3] [0m[INFO] [1794991040.078762599] [drive_node]: gyro z bias -0.0045 deg/s (window 26)[0m
+[drive_node-3] [0m[INFO] [1794991042.409514590] [drive_node]: gyro z bias -0.0141 deg/s (window 27)[0m
+[drive_node-3] [0m[INFO] [1794991044.720945081] [drive_node]: gyro z bias -0.0110 deg/s (window 28)[0m
+[drive_node-3] [0m[INFO] [1794991047.033477964] [drive_node]: gyro z bias -0.0164 deg/s (window 29)[0m
+[drive_node-3] [0m[INFO] [1794991049.362302401] [drive_node]: gyro z bias -0.0090 deg/s (window 30)[0m
+[drive_node-3] [0m[INFO] [1794991051.669054318] [drive_node]: gyro z bias -0.0061 deg/s (window 31)[0m
+[drive_node-3] [0m[INFO] [1794991054.000244118] [drive_node]: gyro z bias -0.0022 deg/s (window 32)[0m
+[drive_node-3] [0m[INFO] [1794991056.310271868] [drive_node]: gyro z bias -0.0105 deg/s (window 33)[0m
+[drive_node-3] [0m[INFO] [1794991058.647817673] [drive_node]: gyro z bias -0.0068 deg/s (window 34)[0m
+[drive_node-3] [0m[INFO] [1794991060.952853678] [drive_node]: gyro z bias -0.0119 deg/s (window 35)[0m
+[drive_node-3] [0m[INFO] [1794991063.325191276] [drive_node]: gyro z bias -0.0038 deg/s (window 36)[0m
+[drive_node-3] [0m[INFO] [1794991065.649306651] [drive_node]: gyro z bias -0.0137 deg/s (window 37)[0m
+[drive_node-3] [0m[INFO] [1794991067.957626580] [drive_node]: gyro z bias -0.0084 deg/s (window 38)[0m
+[drive_node-3] [0m[INFO] [1794991070.265015264] [drive_node]: gyro z bias -0.0070 deg/s (window 39)[0m
+[drive_node-3] [0m[INFO] [1794991072.571851919] [drive_node]: gyro z bias -0.0084 deg/s (window 40)[0m
+[drive_node-3] [0m[INFO] [1794991074.904202428] [drive_node]: gyro z bias -0.0060 deg/s (window 41)[0m
+[panel_node-4] [INFO] [1794991075.694673051] [panel_node]: START edge
+[drive_node-3] [0m[INFO] [1794991077.210703869] [drive_node]: gyro z bias -0.0183 deg/s (window 42)[0m
+[drive_node-3] [0m[INFO] [1794991079.517565643] [drive_node]: gyro z bias -0.0120 deg/s (window 43)[0m
+[drive_node-3] [0m[INFO] [1794991080.849517012] [drive_node]: drive power wanted: AUTO, the line run asks for power[0m
+[panel_node-4] [INFO] [1794991080.853939578] [panel_node]: alarm horn on
+[drive_node-3] [0m[INFO] [1794991081.217639285] [drive_node]: drives powered (targets zero): AUTO, the line run asks for power[0m
+[drive_node-3] [0m[INFO] [1794991081.224098960] [drive_node]: drives armed, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794991081.229338503] [cmd_mux_kinematics]: command source: none -> none (line: no fresh command)
+[panel_node-4] [INFO] [1794991082.835607198] [panel_node]: alarm horn off
+[cmd_mux_kinematics_node-6] [INFO] [1794991082.848959347] [cmd_mux_kinematics]: command source: none -> line (line)
+[panel_node-4] [INFO] [1794991101.837300491] [panel_node]: alarm horn on
+[panel_node-4] [INFO] [1794991105.834536900] [panel_node]: alarm horn off
+[drive_node-3] [0m[INFO] [1794991125.479393080] [drive_node]: drive power not wanted: AUTO, no run asking for power[0m
+[panel_node-4] [INFO] [1794991125.496035282] [panel_node]: stop call alarm on: station at ATT
+[drive_node-3] [0m[INFO] [1794991125.518361368] [drive_node]: drives in standby (power off): power not wanted; AUTO, no run asking for power[0m
+[drive_node-3] [0m[INFO] [1794991125.572458674] [drive_node]: drives standby, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794991125.589130091] [cmd_mux_kinematics]: command source: line -> none (drives not operational or stale)
+[drive_node-3] [0m[INFO] [1794991127.877043433] [drive_node]: gyro z bias -0.0046 deg/s (window 44)[0m
+[drive_node-3] [0m[INFO] [1794991130.178155901] [drive_node]: gyro z bias -0.0093 deg/s (window 45)[0m
+[drive_node-3] [0m[INFO] [1794991132.482592855] [drive_node]: gyro z bias -0.0104 deg/s (window 46)[0m
+[drive_node-3] [0m[INFO] [1794991134.787797106] [drive_node]: gyro z bias -0.0143 deg/s (window 47)[0m
+[drive_node-3] [0m[INFO] [1794991137.095951000] [drive_node]: gyro z bias -0.0122 deg/s (window 48)[0m
+[drive_node-3] [0m[INFO] [1794991139.406174446] [drive_node]: gyro z bias -0.0023 deg/s (window 49)[0m
+[drive_node-3] [0m[INFO] [1794991141.735850479] [drive_node]: gyro z bias -0.0113 deg/s (window 50)[0m
+[drive_node-3] [0m[INFO] [1794991144.039423730] [drive_node]: gyro z bias -0.0191 deg/s (window 51)[0m
+[drive_node-3] [0m[INFO] [1794991146.366623829] [drive_node]: gyro z bias -0.0103 deg/s (window 52)[0m
+[drive_node-3] [0m[INFO] [1794991148.676081444] [drive_node]: gyro z bias -0.0053 deg/s (window 53)[0m
+[drive_node-3] [0m[INFO] [1794991150.981144971] [drive_node]: gyro z bias -0.0131 deg/s (window 54)[0m
+[drive_node-3] [0m[INFO] [1794991153.286688469] [drive_node]: gyro z bias -0.0196 deg/s (window 55)[0m
+[drive_node-3] [0m[INFO] [1794991155.593889269] [drive_node]: gyro z bias -0.0175 deg/s (window 56)[0m
+[drive_node-3] [0m[INFO] [1794991157.921508218] [drive_node]: gyro z bias -0.0119 deg/s (window 57)[0m
+[drive_node-3] [0m[INFO] [1794991160.246399402] [drive_node]: gyro z bias -0.0023 deg/s (window 58)[0m
+[drive_node-3] [0m[INFO] [1794991162.552686160] [drive_node]: gyro z bias -0.0131 deg/s (window 59)[0m
+[drive_node-3] [0m[INFO] [1794991164.860798117] [drive_node]: gyro z bias -0.0193 deg/s (window 60)[0m
+[drive_node-3] [0m[INFO] [1794991167.187201813] [drive_node]: gyro z bias -0.0211 deg/s (window 61)[0m
+[drive_node-3] [0m[INFO] [1794991169.493456634] [drive_node]: gyro z bias -0.0119 deg/s (window 62)[0m
+[drive_node-3] [0m[INFO] [1794991171.799686234] [drive_node]: gyro z bias -0.0105 deg/s (window 63)[0m
+[drive_node-3] [0m[INFO] [1794991174.103037046] [drive_node]: gyro z bias -0.0092 deg/s (window 64)[0m
+[drive_node-3] [0m[INFO] [1794991176.412167336] [drive_node]: gyro z bias -0.0155 deg/s (window 65)[0m
+[drive_node-3] [0m[INFO] [1794991178.739611479] [drive_node]: gyro z bias -0.0244 deg/s (window 66)[0m
+[drive_node-3] [0m[INFO] [1794991181.047348154] [drive_node]: gyro z bias -0.0141 deg/s (window 67)[0m
+[drive_node-3] [0m[INFO] [1794991183.350398408] [drive_node]: gyro z bias -0.0085 deg/s (window 68)[0m
+[drive_node-3] [0m[INFO] [1794991185.654899385] [drive_node]: gyro z bias -0.0141 deg/s (window 69)[0m
+[drive_node-3] [0m[INFO] [1794991187.983035454] [drive_node]: gyro z bias +0.0023 deg/s (window 70)[0m
+[drive_node-3] [0m[INFO] [1794991190.308187793] [drive_node]: gyro z bias -0.0062 deg/s (window 71)[0m
+[drive_node-3] [0m[INFO] [1794991192.613402261] [drive_node]: gyro z bias -0.0139 deg/s (window 72)[0m
+[drive_node-3] [0m[INFO] [1794991194.921793670] [drive_node]: gyro z bias -0.0178 deg/s (window 73)[0m
+[drive_node-3] [0m[INFO] [1794991197.231608085] [drive_node]: gyro z bias -0.0151 deg/s (window 74)[0m
+[drive_node-3] [0m[INFO] [1794991199.534214144] [drive_node]: gyro z bias -0.0104 deg/s (window 75)[0m
+[drive_node-3] [0m[INFO] [1794991201.861330997] [drive_node]: gyro z bias -0.0158 deg/s (window 76)[0m
+[drive_node-3] [0m[INFO] [1794991204.170047934] [drive_node]: gyro z bias -0.0209 deg/s (window 77)[0m
+[drive_node-3] [0m[INFO] [1794991206.475147943] [drive_node]: gyro z bias -0.0113 deg/s (window 78)[0m
+[drive_node-3] [0m[INFO] [1794991208.806132793] [drive_node]: gyro z bias -0.0169 deg/s (window 79)[0m
+[drive_node-3] [0m[INFO] [1794991211.111905578] [drive_node]: gyro z bias -0.0098 deg/s (window 80)[0m
+[drive_node-3] [0m[INFO] [1794991213.415929223] [drive_node]: gyro z bias -0.0153 deg/s (window 81)[0m
+[drive_node-3] [0m[INFO] [1794991215.726941677] [drive_node]: gyro z bias -0.0291 deg/s (window 82)[0m
+[drive_node-3] [0m[INFO] [1794991218.034516936] [drive_node]: gyro z bias -0.0083 deg/s (window 83)[0m
+[drive_node-3] [0m[INFO] [1794991220.339179536] [drive_node]: gyro z bias -0.0039 deg/s (window 84)[0m
+[drive_node-3] [0m[INFO] [1794991222.666015860] [drive_node]: gyro z bias -0.0216 deg/s (window 85)[0m
+[drive_node-3] [0m[INFO] [1794991224.991574506] [drive_node]: gyro z bias -0.0191 deg/s (window 86)[0m
+[drive_node-3] [0m[INFO] [1794991227.322249529] [drive_node]: gyro z bias -0.0054 deg/s (window 87)[0m
+[drive_node-3] [0m[INFO] [1794991229.627219070] [drive_node]: gyro z bias -0.0092 deg/s (window 88)[0m
+[panel_node-4] [INFO] [1794991230.798811071] [panel_node]: START edge
+[drive_node-3] [0m[INFO] [1794991230.823404388] [drive_node]: drive power wanted: AUTO, the line run asks for power[0m
+[panel_node-4] [INFO] [1794991230.839482407] [panel_node]: stop call alarm off
+[panel_node-4] [INFO] [1794991230.841982074] [panel_node]: alarm horn on
+[drive_node-3] [0m[INFO] [1794991231.196379285] [drive_node]: drives powered (targets zero): AUTO, the line run asks for power[0m
+[drive_node-3] [0m[INFO] [1794991231.202566287] [drive_node]: drives armed, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794991231.213350709] [cmd_mux_kinematics]: command source: none -> none (line: no fresh command)
+[cmd_mux_kinematics_node-6] [INFO] [1794991232.874287024] [cmd_mux_kinematics]: command source: none -> line (line (warning field: x0.50))
+[panel_node-4] [INFO] [1794991233.342696280] [panel_node]: alarm horn off
+[cmd_mux_kinematics_node-6] [INFO] [1794991238.593793092] [cmd_mux_kinematics]: command source: line -> none (line: no fresh command)
+[cmd_mux_kinematics_node-6] [INFO] [1794991238.793599967] [cmd_mux_kinematics]: command source: none -> line (line)
+[cmd_mux_kinematics_node-6] [INFO] [1794991241.014044497] [cmd_mux_kinematics]: command source: line -> none (line: no fresh command)
+[cmd_mux_kinematics_node-6] [INFO] [1794991241.153975343] [cmd_mux_kinematics]: command source: none -> line (line)
+[station_bridge_node-2] [INFO] [1794991324.949882139] [station_bridge]: station link down, S 79.9 m on X2:cross>J-LV, away from home
+[station_bridge_node-2] [INFO] [1794991331.452006185] [station_bridge]: station link up, S 85.3 m on X2:cross>J-LV, away from home
+[station_bridge_node-2] [INFO] [1794991390.648747245] [station_bridge]: station link down, S 113.5 m on J-LV:right>J-ML, away from home
+[station_bridge_node-2] [INFO] [1794991406.383502134] [station_bridge]: station link up, S 122.2 m on J-LV:right>J-ML, away from home
+[drive_node-3] [0m[INFO] [1794991416.340798044] [drive_node]: drive power not wanted: AUTO, no run asking for power[0m
+[panel_node-4] [INFO] [1794991416.348232789] [panel_node]: stop call alarm on: station at R2-2
+[drive_node-3] [0m[INFO] [1794991416.370200495] [drive_node]: drives in standby (power off): power not wanted; AUTO, no run asking for power[0m
+[drive_node-3] [0m[INFO] [1794991416.406815698] [drive_node]: drives standby, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794991416.422109683] [cmd_mux_kinematics]: command source: line -> none (drives not operational or stale)
+[drive_node-3] [0m[INFO] [1794991418.724870451] [drive_node]: gyro z bias -0.0136 deg/s (window 89)[0m
+[drive_node-3] [0m[INFO] [1794991421.029421546] [drive_node]: gyro z bias -0.0099 deg/s (window 90)[0m
+[drive_node-3] [0m[INFO] [1794991423.357522472] [drive_node]: gyro z bias -0.0203 deg/s (window 91)[0m
+[drive_node-3] [0m[INFO] [1794991425.663326485] [drive_node]: gyro z bias -0.0133 deg/s (window 92)[0m
+[drive_node-3] [0m[INFO] [1794991427.996256609] [drive_node]: gyro z bias -0.0166 deg/s (window 93)[0m
+[drive_node-3] [0m[INFO] [1794991430.302094271] [drive_node]: gyro z bias -0.0114 deg/s (window 94)[0m
+[drive_node-3] [0m[INFO] [1794991432.606260456] [drive_node]: gyro z bias -0.0160 deg/s (window 95)[0m
+[drive_node-3] [0m[INFO] [1794991434.909098270] [drive_node]: gyro z bias -0.0107 deg/s (window 96)[0m
+[drive_node-3] [0m[INFO] [1794991437.239525827] [drive_node]: gyro z bias -0.0166 deg/s (window 97)[0m
+[drive_node-3] [0m[INFO] [1794991439.546180491] [drive_node]: gyro z bias -0.0143 deg/s (window 98)[0m
+[drive_node-3] [0m[INFO] [1794991441.857451389] [drive_node]: gyro z bias -0.0162 deg/s (window 99)[0m
+[drive_node-3] [0m[INFO] [1794991444.184196478] [drive_node]: gyro z bias -0.0105 deg/s (window 100)[0m
+[drive_node-3] [0m[INFO] [1794991446.484294623] [drive_node]: gyro z bias -0.0190 deg/s (window 101)[0m
+[station_bridge_node-2] [INFO] [1794991447.851732249] [station_bridge]: station link down, S 129.0 m on J-LV:right>J-ML, away from home
+[drive_node-3] [0m[INFO] [1794991448.790823954] [drive_node]: gyro z bias -0.0071 deg/s (window 102)[0m
+[drive_node-3] [0m[INFO] [1794991451.100001352] [drive_node]: gyro z bias -0.0063 deg/s (window 103)[0m
+[drive_node-3] [0m[INFO] [1794991453.403449819] [drive_node]: gyro z bias -0.0305 deg/s (window 104)[0m
+[drive_node-3] [0m[INFO] [1794991455.705871040] [drive_node]: gyro z bias -0.0362 deg/s (window 105)[0m
+[drive_node-3] [0m[INFO] [1794991458.011672362] [drive_node]: gyro z bias -0.0391 deg/s (window 106)[0m
+[station_bridge_node-2] [INFO] [1794991459.847686036] [station_bridge]: station link up, S 129.0 m on J-LV:right>J-ML, away from home
+[drive_node-3] [0m[INFO] [1794991460.315900924] [drive_node]: gyro z bias -0.0263 deg/s (window 107)[0m
+[drive_node-3] [0m[INFO] [1794991462.624246749] [drive_node]: gyro z bias -0.0116 deg/s (window 108)[0m
+[drive_node-3] [0m[INFO] [1794991464.926780759] [drive_node]: gyro z bias -0.0173 deg/s (window 109)[0m
+[drive_node-3] [0m[INFO] [1794991467.236303643] [drive_node]: gyro z bias -0.0137 deg/s (window 110)[0m
+[drive_node-3] [0m[INFO] [1794991469.563420414] [drive_node]: gyro z bias -0.0074 deg/s (window 111)[0m
+[drive_node-3] [0m[INFO] [1794991471.891033428] [drive_node]: gyro z bias -0.0320 deg/s (window 112)[0m
+[drive_node-3] [0m[INFO] [1794991474.200451629] [drive_node]: gyro z bias -0.0104 deg/s (window 113)[0m
+[drive_node-3] [0m[INFO] [1794991476.509482386] [drive_node]: gyro z bias -0.0122 deg/s (window 114)[0m
+[drive_node-3] [0m[INFO] [1794991478.816408509] [drive_node]: gyro z bias -0.0162 deg/s (window 115)[0m
+[drive_node-3] [0m[INFO] [1794991481.129452868] [drive_node]: gyro z bias -0.0164 deg/s (window 116)[0m
+[drive_node-3] [0m[INFO] [1794991483.443064136] [drive_node]: gyro z bias -0.0054 deg/s (window 117)[0m
+[panel_node-4] [INFO] [1794991483.949170962] [panel_node]: alarm horn on
+[panel_node-4] [INFO] [1794991484.149210681] [panel_node]: alarm horn off
+[drive_node-3] [0m[INFO] [1794991485.766516703] [drive_node]: gyro z bias -0.0156 deg/s (window 118)[0m
+[drive_node-3] [0m[INFO] [1794991488.072895964] [drive_node]: gyro z bias -0.0000 deg/s (window 119)[0m
+[drive_node-3] [0m[INFO] [1794991490.380587066] [drive_node]: gyro z bias -0.0271 deg/s (window 120)[0m
+[drive_node-3] [0m[INFO] [1794991492.687926890] [drive_node]: gyro z bias -0.0157 deg/s (window 121)[0m
+[panel_node-4] [INFO] [1794991493.008543154] [panel_node]: START edge
+[drive_node-3] [0m[INFO] [1794991493.049076090] [drive_node]: drive power wanted: AUTO, the line run asks for power[0m
+[panel_node-4] [INFO] [1794991493.049266577] [panel_node]: stop call alarm off
+[panel_node-4] [INFO] [1794991493.053364247] [panel_node]: alarm horn on
+[drive_node-3] [0m[INFO] [1794991493.420749148] [drive_node]: drives powered (targets zero): AUTO, the line run asks for power[0m
+[drive_node-3] [0m[INFO] [1794991493.431302523] [drive_node]: drives armed, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794991493.445184663] [cmd_mux_kinematics]: command source: none -> none (line: no fresh command)
+[panel_node-4] [INFO] [1794991495.050209860] [panel_node]: alarm horn off
+[cmd_mux_kinematics_node-6] [INFO] [1794991495.082781170] [cmd_mux_kinematics]: command source: none -> line (line)
+[panel_node-4] [INFO] [1794991527.071132721] [panel_node]: stop call alarm on: station at R2-5
+[drive_node-3] [0m[INFO] [1794991527.089792175] [drive_node]: drive power not wanted: AUTO, no run asking for power[0m
+[drive_node-3] [0m[INFO] [1794991527.117611518] [drive_node]: drives in standby (power off): power not wanted; AUTO, no run asking for power[0m
+[drive_node-3] [0m[INFO] [1794991527.194336734] [drive_node]: drives standby, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794991527.203530327] [cmd_mux_kinematics]: command source: line -> none (drives not operational or stale)
+[drive_node-3] [0m[INFO] [1794991529.495171497] [drive_node]: gyro z bias -0.0153 deg/s (window 122)[0m
+[drive_node-3] [0m[INFO] [1794991531.801137145] [drive_node]: gyro z bias -0.0219 deg/s (window 123)[0m
+[drive_node-3] [0m[INFO] [1794991534.112063706] [drive_node]: gyro z bias -0.0132 deg/s (window 124)[0m
+[drive_node-3] [0m[INFO] [1794991536.414854331] [drive_node]: gyro z bias -0.0157 deg/s (window 125)[0m
+[drive_node-3] [0m[INFO] [1794991538.724960128] [drive_node]: gyro z bias -0.0093 deg/s (window 126)[0m
+[panel_node-4] [INFO] [1794991540.709765405] [panel_node]: START edge
+[drive_node-3] [0m[INFO] [1794991540.744006993] [drive_node]: drive power wanted: AUTO, the line run asks for power[0m
+[panel_node-4] [INFO] [1794991540.749456742] [panel_node]: stop call alarm off
+[panel_node-4] [INFO] [1794991540.751136264] [panel_node]: alarm horn on
+[drive_node-3] [0m[INFO] [1794991541.115071562] [drive_node]: drives powered (targets zero): AUTO, the line run asks for power[0m
+[drive_node-3] [0m[INFO] [1794991541.120091760] [drive_node]: drives armed, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794991541.125844944] [cmd_mux_kinematics]: command source: none -> none (line: no fresh command)
+[panel_node-4] [INFO] [1794991542.751651309] [panel_node]: alarm horn off
+[cmd_mux_kinematics_node-6] [INFO] [1794991542.783712772] [cmd_mux_kinematics]: command source: none -> line (line)
+[panel_node-4] [INFO] [1794991582.749962587] [panel_node]: alarm horn on
+[panel_node-4] [INFO] [1794991583.849271634] [panel_node]: alarm horn off
+[panel_node-4] [INFO] [1794991624.451120389] [panel_node]: alarm horn on
+[panel_node-4] [INFO] [1794991626.150107768] [panel_node]: alarm horn off
+[panel_node-4] [INFO] [1794991626.550178383] [panel_node]: alarm horn on
+[panel_node-4] [INFO] [1794991626.750194872] [panel_node]: alarm horn off
+[drive_node-3] [0m[INFO] [1794991655.881941067] [drive_node]: drive power not wanted: AUTO, no run asking for power[0m
+[drive_node-3] [0m[INFO] [1794991655.911641033] [drive_node]: drives in standby (power off): power not wanted; AUTO, no run asking for power[0m
+[drive_node-3] [0m[INFO] [1794991655.930314262] [drive_node]: drives standby, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794991655.944528854] [cmd_mux_kinematics]: command source: line -> none (drives not operational or stale)
+[drive_node-3] [0m[INFO] [1794991658.278714853] [drive_node]: gyro z bias -0.0110 deg/s (window 127)[0m
+[drive_node-3] [0m[INFO] [1794991660.607323816] [drive_node]: gyro z bias -0.0173 deg/s (window 128)[0m
+[drive_node-3] [0m[INFO] [1794991662.920244153] [drive_node]: gyro z bias -0.0063 deg/s (window 129)[0m
+[panel_node-4] [INFO] [1794991663.350098836] [panel_node]: START edge
+[drive_node-3] [0m[INFO] [1794991665.228004389] [drive_node]: gyro z bias -0.0031 deg/s (window 130)[0m
+[drive_node-3] [0m[INFO] [1794991667.543023433] [drive_node]: gyro z bias -0.0125 deg/s (window 131)[0m
+[drive_node-3] [0m[INFO] [1794991668.530039793] [drive_node]: drive power wanted: AUTO, the line run asks for power[0m
+[panel_node-4] [INFO] [1794991668.531296775] [panel_node]: alarm horn on
+[drive_node-3] [0m[INFO] [1794991668.908283748] [drive_node]: drives powered (targets zero): AUTO, the line run asks for power[0m
+[drive_node-3] [0m[INFO] [1794991668.918691542] [drive_node]: drives armed, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794991668.927269803] [cmd_mux_kinematics]: command source: none -> none (line: no fresh command)
+[panel_node-4] [INFO] [1794991670.510225157] [panel_node]: alarm horn off
+[cmd_mux_kinematics_node-6] [INFO] [1794991670.524947063] [cmd_mux_kinematics]: command source: none -> line (line)
+[panel_node-4] [INFO] [1794991679.650254644] [panel_node]: alarm horn on
+[cmd_mux_kinematics_node-6] [INFO] [1794991683.025095493] [cmd_mux_kinematics]: command source: line -> none (protective field violated)
+[drive_node-3] [0m[INFO] [1794991683.044773720] [drive_node]: drives in standby (power off): drive left Operation enabled (ETO?): [1]; AUTO, the line run asks for power[0m
+[drive_node-3] [0m[INFO] [1794991683.107222779] [drive_node]: drives standby, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794991683.124773536] [cmd_mux_kinematics]: command source: none -> none (drives not operational or stale)
+[drive_node-3] [33m[WARN] [1794991685.253094067] [drive_node]: cannot power the drives: node 1 did not reach Operation enabled (statusword 0x1270, Switch on disabled) - retrying in 2 s[0m
+[drive_node-3] [33m[WARN] [1794991687.458998816] [drive_node]: cannot power the drives: node 1 did not reach Operation enabled (statusword 0x1270, Switch on disabled) - retrying in 2 s[0m
+[drive_node-3] [33m[WARN] [1794991689.668228612] [drive_node]: cannot power the drives: node 1 did not reach Operation enabled (statusword 0x1270, Switch on disabled) - retrying in 2 s[0m
+[drive_node-3] [33m[WARN] [1794991691.880641069] [drive_node]: cannot power the drives: node 1 did not reach Operation enabled (statusword 0x1270, Switch on disabled) - retrying in 2 s[0m
+[drive_node-3] [33m[WARN] [1794991694.086686964] [drive_node]: cannot power the drives: node 1 did not reach Operation enabled (statusword 0x1270, Switch on disabled) - retrying in 2 s[0m
+[drive_node-3] [33m[WARN] [1794991696.293688336] [drive_node]: cannot power the drives: node 1 did not reach Operation enabled (statusword 0x1270, Switch on disabled) - retrying in 2 s[0m
+[drive_node-3] [33m[WARN] [1794991698.503181698] [drive_node]: cannot power the drives: node 1 did not reach Operation enabled (statusword 0x1270, Switch on disabled) - retrying in 2 s[0m
+[drive_node-3] [33m[WARN] [1794991700.707175099] [drive_node]: cannot power the drives: node 1 did not reach Operation enabled (statusword 0x1270, Switch on disabled) - retrying in 2 s[0m
+[drive_node-3] [33m[WARN] [1794991702.908914084] [drive_node]: cannot power the drives: node 1 did not reach Operation enabled (statusword 0x1270, Switch on disabled) - retrying in 2 s[0m
+[drive_node-3] [33m[WARN] [1794991705.121417052] [drive_node]: cannot power the drives: node 1 did not reach Operation enabled (statusword 0x1270, Switch on disabled) - retrying in 2 s[0m
+[drive_node-3] [33m[WARN] [1794991707.329438421] [drive_node]: cannot power the drives: node 1 did not reach Operation enabled (statusword 0x1270, Switch on disabled) - retrying in 2 s[0m
+[panel_node-4] [INFO] [1794991708.750611829] [panel_node]: alarm horn off
+[drive_node-3] [0m[INFO] [1794991709.717607889] [drive_node]: drives powered (targets zero): AUTO, the line run asks for power[0m
+[drive_node-3] [0m[INFO] [1794991709.723266041] [drive_node]: drives armed, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794991709.728492848] [cmd_mux_kinematics]: command source: none -> none (line: no fresh command)
+[cmd_mux_kinematics_node-6] [INFO] [1794991711.785724051] [cmd_mux_kinematics]: command source: none -> line (line)
+[panel_node-4] [INFO] [1794991720.349895786] [panel_node]: alarm horn on
+[panel_node-4] [INFO] [1794991724.251168624] [panel_node]: alarm horn off
+[drive_node-3] [0m[INFO] [1794991743.815493838] [drive_node]: drive power not wanted: AUTO, no run asking for power[0m
+[panel_node-4] [INFO] [1794991743.830155612] [panel_node]: stop call alarm on: station at ATT
+[drive_node-3] [0m[INFO] [1794991743.846728421] [drive_node]: drives in standby (power off): power not wanted; AUTO, no run asking for power[0m
+[drive_node-3] [0m[INFO] [1794991743.859223235] [drive_node]: drives standby, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794991743.865234250] [cmd_mux_kinematics]: command source: line -> none (drives not operational or stale)
+[drive_node-3] [0m[INFO] [1794991746.187527887] [drive_node]: gyro z bias -0.0060 deg/s (window 132)[0m
+[drive_node-3] [0m[INFO] [1794991748.512509358] [drive_node]: gyro z bias -0.0136 deg/s (window 133)[0m
+[drive_node-3] [0m[INFO] [1794991750.835743258] [drive_node]: gyro z bias -0.0154 deg/s (window 134)[0m
+[drive_node-3] [0m[INFO] [1794991753.139429185] [drive_node]: gyro z bias -0.0172 deg/s (window 135)[0m
+[panel_node-4] [INFO] [1794991753.652197257] [panel_node]: alarm horn on
+[panel_node-4] [INFO] [1794991753.851124504] [panel_node]: alarm horn off
+[panel_node-4] [INFO] [1794991754.453445799] [panel_node]: alarm horn on
+[panel_node-4] [INFO] [1794991754.650983302] [panel_node]: alarm horn off
+[drive_node-3] [0m[INFO] [1794991755.446869157] [drive_node]: gyro z bias -0.0114 deg/s (window 136)[0m
+[drive_node-3] [0m[INFO] [1794991757.754996684] [drive_node]: gyro z bias -0.0263 deg/s (window 137)[0m
+[drive_node-3] [0m[INFO] [1794991760.059254372] [drive_node]: gyro z bias -0.0128 deg/s (window 138)[0m
+[drive_node-3] [0m[INFO] [1794991762.366376327] [drive_node]: gyro z bias -0.0139 deg/s (window 139)[0m
+[drive_node-3] [0m[INFO] [1794991764.691887620] [drive_node]: gyro z bias -0.0128 deg/s (window 140)[0m
+[drive_node-3] [0m[INFO] [1794991767.009393493] [drive_node]: gyro z bias -0.0170 deg/s (window 141)[0m
+[drive_node-3] [0m[INFO] [1794991769.313700044] [drive_node]: gyro z bias -0.0250 deg/s (window 142)[0m
+[drive_node-3] [0m[INFO] [1794991771.640887841] [drive_node]: gyro z bias -0.0090 deg/s (window 143)[0m
+[drive_node-3] [0m[INFO] [1794991773.945960404] [drive_node]: gyro z bias -0.0178 deg/s (window 144)[0m
+[drive_node-3] [0m[INFO] [1794991776.251261533] [drive_node]: gyro z bias -0.0178 deg/s (window 145)[0m
+[drive_node-3] [0m[INFO] [1794991778.554109833] [drive_node]: gyro z bias -0.0193 deg/s (window 146)[0m
+[drive_node-3] [0m[INFO] [1794991780.861939442] [drive_node]: gyro z bias -0.0134 deg/s (window 147)[0m
+[drive_node-3] [0m[INFO] [1794991783.165894642] [drive_node]: gyro z bias +0.0048 deg/s (window 148)[0m
+[drive_node-3] [0m[INFO] [1794991785.473556458] [drive_node]: gyro z bias +0.0039 deg/s (window 149)[0m
+[drive_node-3] [0m[INFO] [1794991787.784527707] [drive_node]: gyro z bias +0.0000 deg/s (window 150)[0m
+[panel_node-4] [INFO] [1794991788.708714697] [panel_node]: START edge
+[drive_node-3] [0m[INFO] [1794991788.733976366] [drive_node]: drive power wanted: AUTO, the line run asks for power[0m
+[panel_node-4] [INFO] [1794991788.749180383] [panel_node]: stop call alarm off
+[panel_node-4] [INFO] [1794991788.751462458] [panel_node]: alarm horn on
+[drive_node-3] [0m[INFO] [1794991789.103167962] [drive_node]: drives powered (targets zero): AUTO, the line run asks for power[0m
+[drive_node-3] [0m[INFO] [1794991789.110980736] [drive_node]: drives armed, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794991789.123738734] [cmd_mux_kinematics]: command source: none -> none (line: no fresh command)
+[panel_node-4] [INFO] [1794991790.768911518] [panel_node]: alarm horn off
+[cmd_mux_kinematics_node-6] [INFO] [1794991790.783324339] [cmd_mux_kinematics]: command source: none -> line (line)
+[cmd_mux_kinematics_node-6] [INFO] [1794991796.382684830] [cmd_mux_kinematics]: command source: line -> none (line: no fresh command)
+[cmd_mux_kinematics_node-6] [INFO] [1794991796.602787193] [cmd_mux_kinematics]: command source: none -> line (line)
+[cmd_mux_kinematics_node-6] [INFO] [1794991798.582671497] [cmd_mux_kinematics]: command source: line -> none (line: no fresh command)
+[cmd_mux_kinematics_node-6] [INFO] [1794991798.722562453] [cmd_mux_kinematics]: command source: none -> line (line)
+[station_bridge_node-2] [INFO] [1794991867.549798154] [station_bridge]: station link down, S 66.6 m on X2:cross>J-LV, away from home
+[panel_node-4] [INFO] [1794991882.586561998] [panel_node]: panel image suspect: START edge with Manual Arm changing; ignored (raw DI 0x0001); Manual Arm off
+[panel_node-4] [INFO] [1794991883.586750823] [panel_node]: Manual Arm on
+[station_bridge_node-2] [INFO] [1794991917.078623067] [station_bridge]: station link up, S 99.0 m on J-LV:right>J-ML, away from home
+[station_bridge_node-2] [INFO] [1794991932.149048040] [station_bridge]: station link down, S 108.5 m on J-LV:right>J-ML, away from home
+[drive_node-3] [0m[INFO] [1794991957.515275265] [drive_node]: drive power not wanted: AUTO, no run asking for power[0m
+[panel_node-4] [INFO] [1794991957.526686482] [panel_node]: stop call alarm on: station at R2-0
+[drive_node-3] [0m[INFO] [1794991957.545393980] [drive_node]: drives in standby (power off): power not wanted; AUTO, no run asking for power[0m
+[drive_node-3] [0m[INFO] [1794991957.559274946] [drive_node]: drives standby, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794991957.562107669] [cmd_mux_kinematics]: command source: line -> none (drives not operational or stale)
+[drive_node-3] [0m[INFO] [1794991959.891209776] [drive_node]: gyro z bias -0.0164 deg/s (window 151)[0m
+[drive_node-3] [0m[INFO] [1794991962.209182414] [drive_node]: gyro z bias -0.0241 deg/s (window 152)[0m
+[drive_node-3] [0m[INFO] [1794991964.516130095] [drive_node]: gyro z bias +0.0139 deg/s (window 153)[0m
+[drive_node-3] [0m[INFO] [1794991966.826095156] [drive_node]: gyro z bias -0.0116 deg/s (window 154)[0m
+[drive_node-3] [0m[INFO] [1794991969.132464488] [drive_node]: gyro z bias -0.0188 deg/s (window 155)[0m
+[drive_node-3] [0m[INFO] [1794991971.444331355] [drive_node]: gyro z bias -0.0286 deg/s (window 156)[0m
+[drive_node-3] [0m[INFO] [1794991973.756935902] [drive_node]: gyro z bias -0.0216 deg/s (window 157)[0m
+[panel_node-4] [INFO] [1794991974.167361253] [panel_node]: START edge
+[drive_node-3] [0m[INFO] [1794991974.197478665] [drive_node]: drive power wanted: AUTO, the line run asks for power[0m
+[panel_node-4] [INFO] [1794991974.208017225] [panel_node]: stop call alarm off
+[panel_node-4] [INFO] [1794991974.211778922] [panel_node]: alarm horn on
+[drive_node-3] [0m[INFO] [1794991974.573964100] [drive_node]: drives powered (targets zero): AUTO, the line run asks for power[0m
+[drive_node-3] [0m[INFO] [1794991974.582397189] [drive_node]: drives armed, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794991974.582691589] [cmd_mux_kinematics]: command source: none -> none (line: no fresh command)
+[panel_node-4] [INFO] [1794991976.207833666] [panel_node]: alarm horn off
+[cmd_mux_kinematics_node-6] [INFO] [1794991976.221497498] [cmd_mux_kinematics]: command source: none -> line (line)
+[station_bridge_node-2] [INFO] [1794991997.140370327] [station_bridge]: station link up, S 133.3 m on J-LV:right>J-ML, away from home
+[drive_node-3] [0m[INFO] [1794992004.521591200] [drive_node]: drive power not wanted: AUTO, no run asking for power[0m
+[panel_node-4] [INFO] [1794992004.529606111] [panel_node]: stop call alarm on: station at R2-3
+[drive_node-3] [0m[INFO] [1794992004.551356285] [drive_node]: drives in standby (power off): power not wanted; AUTO, no run asking for power[0m
+[drive_node-3] [0m[INFO] [1794992004.587661326] [drive_node]: drives standby, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794992004.602222294] [cmd_mux_kinematics]: command source: line -> none (drives not operational or stale)
+[drive_node-3] [0m[INFO] [1794992006.917635993] [drive_node]: gyro z bias -0.0219 deg/s (window 158)[0m
+[drive_node-3] [0m[INFO] [1794992009.227635947] [drive_node]: gyro z bias -0.0171 deg/s (window 159)[0m
+[drive_node-3] [0m[INFO] [1794992011.537321947] [drive_node]: gyro z bias -0.0160 deg/s (window 160)[0m
+[drive_node-3] [0m[INFO] [1794992013.867416730] [drive_node]: gyro z bias -0.0143 deg/s (window 161)[0m
+[drive_node-3] [0m[INFO] [1794992016.178659472] [drive_node]: gyro z bias -0.0227 deg/s (window 162)[0m
+[drive_node-3] [0m[INFO] [1794992018.485323366] [drive_node]: gyro z bias -0.0203 deg/s (window 163)[0m
+[drive_node-3] [0m[INFO] [1794992020.812855407] [drive_node]: gyro z bias +0.0102 deg/s (window 164)[0m
+[drive_node-3] [0m[INFO] [1794992023.120735182] [drive_node]: gyro z bias -0.0438 deg/s (window 165)[0m
+[drive_node-3] [0m[INFO] [1794992025.425632397] [drive_node]: gyro z bias +0.0143 deg/s (window 166)[0m
+[panel_node-4] [INFO] [1794992027.067380110] [panel_node]: START edge
+[panel_node-4] [INFO] [1794992027.087576789] [panel_node]: stop call alarm off
+[panel_node-4] [INFO] [1794992027.088439135] [panel_node]: alarm horn on
+[drive_node-3] [0m[INFO] [1794992027.104284148] [drive_node]: drive power wanted: AUTO, the line run asks for power[0m
+[drive_node-3] [0m[INFO] [1794992027.481485622] [drive_node]: drives powered (targets zero): AUTO, the line run asks for power[0m
+[drive_node-3] [0m[INFO] [1794992027.488766373] [drive_node]: drives armed, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794992027.502531882] [cmd_mux_kinematics]: command source: none -> none (line: no fresh command)
+[panel_node-4] [INFO] [1794992029.107933214] [panel_node]: alarm horn off
+[cmd_mux_kinematics_node-6] [INFO] [1794992029.122415934] [cmd_mux_kinematics]: command source: none -> line (line)
+[panel_node-4] [INFO] [1794992127.949532028] [panel_node]: alarm horn on
+[panel_node-4] [INFO] [1794992129.749387325] [panel_node]: alarm horn off
+[drive_node-3] [0m[INFO] [1794992159.310586807] [drive_node]: drive power not wanted: AUTO, no run asking for power[0m
+[drive_node-3] [0m[INFO] [1794992159.339805584] [drive_node]: drives in standby (power off): power not wanted; AUTO, no run asking for power[0m
+[drive_node-3] [0m[INFO] [1794992159.379572326] [drive_node]: drives standby, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794992159.383870379] [cmd_mux_kinematics]: command source: line -> none (drives not operational or stale)
+[drive_node-3] [0m[INFO] [1794992161.726700185] [drive_node]: gyro z bias -0.0208 deg/s (window 167)[0m
+[drive_node-3] [0m[INFO] [1794992164.034415066] [drive_node]: gyro z bias -0.0243 deg/s (window 168)[0m
+[drive_node-3] [0m[INFO] [1794992166.340250540] [drive_node]: gyro z bias -0.0137 deg/s (window 169)[0m
+[drive_node-3] [0m[INFO] [1794992168.649699189] [drive_node]: gyro z bias -0.0188 deg/s (window 170)[0m
+[drive_node-3] [0m[INFO] [1794992170.958960270] [drive_node]: gyro z bias -0.0105 deg/s (window 171)[0m
+[drive_node-3] [0m[INFO] [1794992173.288186160] [drive_node]: gyro z bias -0.0124 deg/s (window 172)[0m
+[drive_node-3] [0m[INFO] [1794992175.601282224] [drive_node]: gyro z bias -0.0160 deg/s (window 173)[0m
+[drive_node-3] [0m[INFO] [1794992177.948038329] [drive_node]: gyro z bias -0.0133 deg/s (window 174)[0m
+[drive_node-3] [0m[INFO] [1794992180.294648032] [drive_node]: gyro z bias -0.0099 deg/s (window 175)[0m
+[drive_node-3] [0m[INFO] [1794992182.603263906] [drive_node]: gyro z bias -0.0252 deg/s (window 176)[0m
+[drive_node-3] [0m[INFO] [1794992184.907949077] [drive_node]: gyro z bias -0.0070 deg/s (window 177)[0m
+[drive_node-3] [0m[INFO] [1794992187.266226477] [drive_node]: gyro z bias -0.0238 deg/s (window 178)[0m
+[drive_node-3] [0m[INFO] [1794992189.574910330] [drive_node]: gyro z bias -0.0155 deg/s (window 179)[0m
+[drive_node-3] [0m[INFO] [1794992191.884811983] [drive_node]: gyro z bias -0.0039 deg/s (window 180)[0m
+[drive_node-3] [0m[INFO] [1794992194.215188511] [drive_node]: gyro z bias -0.0171 deg/s (window 181)[0m
+[drive_node-3] [0m[INFO] [1794992196.523207612] [drive_node]: gyro z bias -0.0105 deg/s (window 182)[0m
+[drive_node-3] [0m[INFO] [1794992198.849973272] [drive_node]: gyro z bias -0.0153 deg/s (window 183)[0m
+[drive_node-3] [0m[INFO] [1794992201.159298992] [drive_node]: gyro z bias -0.0155 deg/s (window 184)[0m
+[drive_node-3] [0m[INFO] [1794992203.465026994] [drive_node]: gyro z bias -0.0116 deg/s (window 185)[0m
+[drive_node-3] [0m[INFO] [1794992205.794911779] [drive_node]: gyro z bias -0.0158 deg/s (window 186)[0m
+[drive_node-3] [0m[INFO] [1794992208.101615273] [drive_node]: gyro z bias -0.0069 deg/s (window 187)[0m
+[drive_node-3] [0m[INFO] [1794992210.412440787] [drive_node]: gyro z bias -0.0232 deg/s (window 188)[0m
+[drive_node-3] [0m[INFO] [1794992212.724966587] [drive_node]: gyro z bias -0.0158 deg/s (window 189)[0m
+[drive_node-3] [0m[INFO] [1794992215.032962062] [drive_node]: gyro z bias -0.0160 deg/s (window 190)[0m
+[drive_node-3] [0m[INFO] [1794992217.344036436] [drive_node]: gyro z bias -0.0121 deg/s (window 191)[0m
+[drive_node-3] [0m[INFO] [1794992219.674229656] [drive_node]: gyro z bias -0.0128 deg/s (window 192)[0m
+[drive_node-3] [0m[INFO] [1794992222.007556773] [drive_node]: gyro z bias -0.0196 deg/s (window 193)[0m
+[drive_node-3] [0m[INFO] [1794992224.339517413] [drive_node]: gyro z bias -0.0128 deg/s (window 194)[0m
+[drive_node-3] [0m[INFO] [1794992226.649199034] [drive_node]: gyro z bias -0.0128 deg/s (window 195)[0m
+[drive_node-3] [0m[INFO] [1794992228.962115843] [drive_node]: gyro z bias -0.0053 deg/s (window 196)[0m
+[drive_node-3] [0m[INFO] [1794992231.273990022] [drive_node]: gyro z bias -0.0072 deg/s (window 197)[0m
+[drive_node-3] [0m[INFO] [1794992233.580980974] [drive_node]: gyro z bias -0.0153 deg/s (window 198)[0m
+[panel_node-4] [INFO] [1794992233.591488960] [panel_node]: START edge
+[drive_node-3] [0m[INFO] [1794992235.912097327] [drive_node]: gyro z bias -0.0136 deg/s (window 199)[0m
+[drive_node-3] [0m[INFO] [1794992238.225995845] [drive_node]: gyro z bias -0.0136 deg/s (window 200)[0m
+[drive_node-3] [0m[INFO] [1794992238.746704008] [drive_node]: drive power wanted: AUTO, the line run asks for power[0m
+[panel_node-4] [INFO] [1794992238.749604849] [panel_node]: alarm horn on
+[drive_node-3] [0m[INFO] [1794992239.115728096] [drive_node]: drives powered (targets zero): AUTO, the line run asks for power[0m
+[drive_node-3] [0m[INFO] [1794992239.122051366] [drive_node]: drives armed, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794992239.125093674] [cmd_mux_kinematics]: command source: none -> none (line: no fresh command)
+[panel_node-4] [INFO] [1794992240.712123174] [panel_node]: alarm horn off
+[cmd_mux_kinematics_node-6] [INFO] [1794992240.724970057] [cmd_mux_kinematics]: command source: none -> line (line)
+[panel_node-4] [INFO] [1794992259.551488105] [panel_node]: alarm horn on
+[panel_node-4] [INFO] [1794992263.451098577] [panel_node]: alarm horn off
+[panel_node-4] [INFO] [1794992282.931646064] [panel_node]: stop call alarm on: station at ATT
+[drive_node-3] [0m[INFO] [1794992282.930990558] [drive_node]: drive power not wanted: AUTO, no run asking for power[0m
+[drive_node-3] [0m[INFO] [1794992282.969540577] [drive_node]: drives in standby (power off): power not wanted; AUTO, no run asking for power[0m
+[drive_node-3] [0m[INFO] [1794992283.033542711] [drive_node]: drives standby, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794992283.045023989] [cmd_mux_kinematics]: command source: line -> none (drives not operational or stale)
+[panel_node-4] [INFO] [1794992284.370552322] [panel_node]: selector MANUAL
+[panel_node-4] [INFO] [1794992284.376785674] [panel_node]: stop call alarm off
+[drive_node-3] [0m[INFO] [1794992284.380674211] [drive_node]: drive power wanted: MANUAL, Manual Arm on[0m
+[drive_node-3] [0m[INFO] [1794992285.365973936] [drive_node]: drives powered (targets zero): MANUAL, Manual Arm on[0m
+[drive_node-3] [0m[INFO] [1794992285.373314542] [drive_node]: drives armed, imu sdo[0m
+[cmd_mux_kinematics_node-6] [INFO] [1794992285.385162159] [cmd_mux_kinematics]: command source: none -> none (MANUAL, no fresh command)
+[drive_node-3] [0m[INFO] [1794992287.724561043] [drive_node]: gyro z bias -0.0274 deg/s (window 201)[0m
+[drive_node-3] [0m[INFO] [1794992290.034978178] [drive_node]: gyro z bias -0.0232 deg/s (window 202)[0m
+[drive_node-3] [0m[INFO] [1794992292.340689363] [drive_node]: gyro z bias -0.0166 deg/s (window 203)[0m
+[drive_node-3] [0m[INFO] [1794992294.649374891] [drive_node]: gyro z bias -0.0060 deg/s (window 204)[0m
+[panel_node-4] [INFO] [1794992296.490863508] [panel_node]: pendant FWD
+[cmd_mux_kinematics_node-6] [INFO] [1794992296.505222887] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794992297.551140238] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794992297.565667859] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794992297.733519979] [panel_node]: pendant FWD
+[cmd_mux_kinematics_node-6] [INFO] [1794992297.745277933] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794992298.690700168] [panel_node]: pendant FWD LEFT
+[panel_node-4] [INFO] [1794992298.910664094] [panel_node]: pendant FWD
+[panel_node-4] [INFO] [1794992299.351267941] [panel_node]: pendant FWD RIGHT
+[panel_node-4] [INFO] [1794992299.611324200] [panel_node]: pendant RIGHT
+[panel_node-4] [INFO] [1794992302.770408226] [panel_node]: pendant FWD
+[panel_node-4] [INFO] [1794992307.550670377] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794992307.565685098] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794992307.851087111] [panel_node]: pendant FWD
+[cmd_mux_kinematics_node-6] [INFO] [1794992307.865288683] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794992309.510978547] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794992309.525090388] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[drive_node-3] [0m[INFO] [1794992312.485201015] [drive_node]: gyro z bias -0.0254 deg/s (window 205)[0m
+[drive_node-3] [0m[INFO] [1794992314.798549578] [drive_node]: gyro z bias -0.0137 deg/s (window 206)[0m
+[drive_node-3] [0m[INFO] [1794992317.106504868] [drive_node]: gyro z bias -0.0022 deg/s (window 207)[0m
+[drive_node-3] [0m[INFO] [1794992319.413312511] [drive_node]: gyro z bias -0.0160 deg/s (window 208)[0m
+[drive_node-3] [0m[INFO] [1794992321.738299705] [drive_node]: gyro z bias -0.0063 deg/s (window 209)[0m
+[drive_node-3] [0m[INFO] [1794992324.048471762] [drive_node]: gyro z bias -0.0166 deg/s (window 210)[0m
+[drive_node-3] [0m[INFO] [1794992326.421458429] [drive_node]: gyro z bias -0.0143 deg/s (window 211)[0m
+[drive_node-3] [0m[INFO] [1794992328.731096739] [drive_node]: gyro z bias -0.0015 deg/s (window 212)[0m
+[panel_node-4] [INFO] [1794992331.031170712] [panel_node]: pendant FWD
+[cmd_mux_kinematics_node-6] [INFO] [1794992331.045550009] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[drive_node-3] [0m[INFO] [1794992331.059843324] [drive_node]: gyro z bias -0.0007 deg/s (window 213)[0m
+[panel_node-4] [INFO] [1794992332.490482535] [panel_node]: pendant FWD RIGHT
+[panel_node-4] [INFO] [1794992332.690766293] [panel_node]: pendant FWD
+[panel_node-4] [INFO] [1794992332.791250314] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794992332.805573255] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794992332.891074826] [panel_node]: pendant RIGHT
+[cmd_mux_kinematics_node-6] [INFO] [1794992332.906517252] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794992334.091019583] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794992334.105078702] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794992334.251187368] [panel_node]: pendant RIGHT
+[cmd_mux_kinematics_node-6] [INFO] [1794992334.265522094] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794992334.351262483] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794992334.365930138] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794992334.491012295] [panel_node]: pendant FWD
+[cmd_mux_kinematics_node-6] [INFO] [1794992334.505738944] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794992335.451065956] [panel_node]: pendant FWD RIGHT
+[panel_node-4] [INFO] [1794992335.610822782] [panel_node]: pendant RIGHT
+[panel_node-4] [INFO] [1794992336.051177526] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794992336.066230119] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794992336.451214443] [panel_node]: pendant FWD
+[cmd_mux_kinematics_node-6] [INFO] [1794992336.465541717] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794992338.571093662] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794992338.585734477] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794992339.231600497] [panel_node]: pendant FWD
+[cmd_mux_kinematics_node-6] [INFO] [1794992339.246867333] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794992340.332907253] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794992340.345566726] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794992341.591105418] [panel_node]: pendant RIGHT
+[cmd_mux_kinematics_node-6] [INFO] [1794992341.605663131] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794992342.191350251] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794992342.206713576] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794992342.451300818] [panel_node]: pendant LEFT
+[cmd_mux_kinematics_node-6] [INFO] [1794992342.465586887] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794992343.091267903] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794992343.105628702] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794992343.250594422] [panel_node]: pendant LEFT
+[cmd_mux_kinematics_node-6] [INFO] [1794992343.265287111] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794992343.891185521] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794992343.906057566] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[panel_node-4] [INFO] [1794992344.352269125] [panel_node]: pendant LEFT
+[cmd_mux_kinematics_node-6] [INFO] [1794992344.365584288] [cmd_mux_kinematics]: command source: none -> pendant (pendant)
+[panel_node-4] [INFO] [1794992344.911385733] [panel_node]: pendant released
+[cmd_mux_kinematics_node-6] [INFO] [1794992344.925656391] [cmd_mux_kinematics]: command source: pendant -> none (MANUAL, no fresh command)
+[drive_node-3] [0m[INFO] [1794992347.748490518] [drive_node]: gyro z bias +0.0008 deg/s (window 214)[0m
+[drive_node-3] [0m[INFO] [1794992350.079184534] [drive_node]: gyro z bias -0.0031 deg/s (window 215)[0m
+[drive_node-3] [0m[INFO] [1794992352.389951943] [drive_node]: gyro z bias -0.0095 deg/s (window 216)[0m
+[drive_node-3] [0m[INFO] [1794992354.697936106] [drive_node]: gyro z bias +0.0008 deg/s (window 217)[0m
+[drive_node-3] [0m[INFO] [1794992357.049085033] [drive_node]: gyro z bias -0.0139 deg/s (window 218)[0m
+[drive_node-3] [0m[INFO] [1794992359.358251410] [drive_node]: gyro z bias -0.0122 deg/s (window 219)[0m
+[drive_node-3] [0m[INFO] [1794992361.670521834] [drive_node]: gyro z bias -0.0078 deg/s (window 220)[0m
+[drive_node-3] [0m[INFO] [1794992363.977811615] [drive_node]: gyro z bias -0.0076 deg/s (window 221)[0m
+[drive_node-3] [0m[INFO] [1794992366.288621583] [drive_node]: gyro z bias -0.0110 deg/s (window 222)[0m
+[drive_node-3] [0m[INFO] [1794992368.598217999] [drive_node]: gyro z bias -0.0031 deg/s (window 223)[0m
+[drive_node-3] [0m[INFO] [1794992370.926938179] [drive_node]: gyro z bias -0.0110 deg/s (window 224)[0m
+[drive_node-3] [0m[INFO] [1794992373.233627471] [drive_node]: gyro z bias -0.0124 deg/s (window 225)[0m
+[drive_node-3] [0m[INFO] [1794992375.542591972] [drive_node]: gyro z bias -0.0016 deg/s (window 226)[0m
+[drive_node-3] [0m[INFO] [1794992377.852620514] [drive_node]: gyro z bias -0.0117 deg/s (window 227)[0m
+[drive_node-3] [0m[INFO] [1794992380.157459021] [drive_node]: gyro z bias -0.0114 deg/s (window 228)[0m
+[drive_node-3] [0m[INFO] [1794992382.486001300] [drive_node]: gyro z bias -0.0076 deg/s (window 229)[0m
+[drive_node-3] [0m[INFO] [1794992384.796645858] [drive_node]: gyro z bias -0.0040 deg/s (window 230)[0m
+[drive_node-3] [0m[INFO] [1794992387.105996031] [drive_node]: gyro z bias -0.0063 deg/s (window 231)[0m
+[drive_node-3] [0m[INFO] [1794992389.413702398] [drive_node]: gyro z bias -0.0061 deg/s (window 232)[0m
+[drive_node-3] [0m[INFO] [1794992391.727716282] [drive_node]: gyro z bias -0.0008 deg/s (window 233)[0m
+[drive_node-3] [0m[INFO] [1794992394.038291027] [drive_node]: gyro z bias -0.0060 deg/s (window 234)[0m
+[drive_node-3] [0m[INFO] [1794992396.351848783] [drive_node]: gyro z bias -0.0117 deg/s (window 235)[0m
+[drive_node-3] [0m[INFO] [1794992398.660285268] [drive_node]: gyro z bias -0.0088 deg/s (window 236)[0m
+[drive_node-3] [0m[INFO] [1794992400.971356755] [drive_node]: gyro z bias -0.0024 deg/s (window 237)[0m
+[drive_node-3] [0m[INFO] [1794992403.297259362] [drive_node]: gyro z bias -0.0063 deg/s (window 238)[0m
+[drive_node-3] [0m[INFO] [1794992405.646324464] [drive_node]: gyro z bias -0.0077 deg/s (window 239)[0m
+[drive_node-3] [0m[INFO] [1794992407.954287690] [drive_node]: gyro z bias -0.0130 deg/s (window 240)[0m
+[drive_node-3] [0m[INFO] [1794992410.279277973] [drive_node]: gyro z bias -0.0071 deg/s (window 241)[0m
+[drive_node-3] [0m[INFO] [1794992412.586367403] [drive_node]: gyro z bias -0.0125 deg/s (window 242)[0m
+[drive_node-3] [0m[INFO] [1794992414.892460289] [drive_node]: gyro z bias -0.0015 deg/s (window 243)[0m
+[drive_node-3] [0m[INFO] [1794992417.211137226] [drive_node]: gyro z bias -0.0038 deg/s (window 244)[0m
+[drive_node-3] [0m[INFO] [1794992419.519998493] [drive_node]: gyro z bias -0.0046 deg/s (window 245)[0m
+[drive_node-3] [0m[INFO] [1794992421.851524801] [drive_node]: gyro z bias -0.0113 deg/s (window 246)[0m
+[drive_node-3] [0m[INFO] [1794992424.158652511] [drive_node]: gyro z bias -0.0064 deg/s (window 247)[0m
+[drive_node-3] [0m[INFO] [1794992426.484865458] [drive_node]: gyro z bias -0.0097 deg/s (window 248)[0m
+[drive_node-3] [0m[INFO] [1794992428.791510679] [drive_node]: gyro z bias -0.0110 deg/s (window 249)[0m
+[drive_node-3] [0m[INFO] [1794992431.104291929] [drive_node]: gyro z bias -0.0113 deg/s (window 250)[0m
+[drive_node-3] [0m[INFO] [1794992433.410397520] [drive_node]: gyro z bias +0.0170 deg/s (window 251)[0m
+[drive_node-3] [0m[INFO] [1794992439.158325575] [drive_node]: gyro z bias -0.0119 deg/s (window 252)[0m
+[drive_node-3] [0m[INFO] [1794992441.465171198] [drive_node]: gyro z bias -0.0033 deg/s (window 253)[0m
+[drive_node-3] [0m[INFO] [1794992443.794461276] [drive_node]: gyro z bias -0.0111 deg/s (window 254)[0m
+[drive_node-3] [0m[INFO] [1794992446.128268015] [drive_node]: gyro z bias -0.0105 deg/s (window 255)[0m
+[drive_node-3] [0m[INFO] [1794992448.431646790] [drive_node]: gyro z bias -0.0055 deg/s (window 256)[0m
+[drive_node-3] [0m[INFO] [1794992450.741917353] [drive_node]: gyro z bias -0.0100 deg/s (window 257)[0m
+[drive_node-3] [0m[INFO] [1794992453.051551589] [drive_node]: gyro z bias -0.0061 deg/s (window 258)[0m
+[drive_node-3] [0m[INFO] [1794992455.357863170] [drive_node]: gyro z bias -0.0086 deg/s (window 259)[0m
+[drive_node-3] [0m[INFO] [1794992457.666965236] [drive_node]: gyro z bias -0.0077 deg/s (window 260)[0m
+[drive_node-3] [0m[INFO] [1794992459.971060554] [drive_node]: gyro z bias -0.0145 deg/s (window 261)[0m
+[drive_node-3] [0m[INFO] [1794992462.280177177] [drive_node]: gyro z bias -0.0008 deg/s (window 262)[0m
+[drive_node-3] [0m[INFO] [1794992464.588421042] [drive_node]: gyro z bias -0.0047 deg/s (window 263)[0m
+[drive_node-3] [0m[INFO] [1794992466.934548132] [drive_node]: gyro z bias -0.0128 deg/s (window 264)[0m
+[drive_node-3] [0m[INFO] [1794992469.244640261] [drive_node]: gyro z bias -0.0063 deg/s (window 265)[0m
+[drive_node-3] [0m[INFO] [1794992471.552541170] [drive_node]: gyro z bias -0.0159 deg/s (window 266)[0m
+[drive_node-3] [0m[INFO] [1794992473.879726111] [drive_node]: gyro z bias +0.0040 deg/s (window 267)[0m
+[drive_node-3] [0m[INFO] [1794992476.207273896] [drive_node]: gyro z bias -0.0173 deg/s (window 268)[0m
+[drive_node-3] [0m[INFO] [1794992478.524663521] [drive_node]: gyro z bias -0.0099 deg/s (window 269)[0m
+[drive_node-3] [0m[INFO] [1794992480.835173773] [drive_node]: gyro z bias -0.0055 deg/s (window 270)[0m
+[drive_node-3] [0m[INFO] [1794992483.160366347] [drive_node]: gyro z bias -0.0063 deg/s (window 271)[0m
+[drive_node-3] [0m[INFO] [1794992485.467434349] [drive_node]: gyro z bias -0.0039 deg/s (window 272)[0m
+[drive_node-3] [0m[INFO] [1794992487.817951718] [drive_node]: gyro z bias -0.0098 deg/s (window 273)[0m
+[drive_node-3] [0m[INFO] [1794992490.134913639] [drive_node]: gyro z bias -0.0070 deg/s (window 274)[0m
+[drive_node-3] [0m[INFO] [1794992492.439414503] [drive_node]: gyro z bias -0.0046 deg/s (window 275)[0m
+[drive_node-3] [0m[INFO] [1794992494.743908789] [drive_node]: gyro z bias -0.0120 deg/s (window 276)[0m
+[drive_node-3] [0m[INFO] [1794992497.072276206] [drive_node]: gyro z bias -0.0105 deg/s (window 277)[0m
+[drive_node-3] [0m[INFO] [1794992499.415472932] [drive_node]: gyro z bias -0.0023 deg/s (window 278)[0m
+[drive_node-3] [0m[INFO] [1794992501.722320151] [drive_node]: gyro z bias -0.0031 deg/s (window 279)[0m
+[drive_node-3] [0m[INFO] [1794992504.028552999] [drive_node]: gyro z bias -0.0182 deg/s (window 280)[0m
+[drive_node-3] [0m[INFO] [1794992506.335943254] [drive_node]: gyro z bias -0.0095 deg/s (window 281)[0m
+[drive_node-3] [0m[INFO] [1794992508.647610607] [drive_node]: gyro z bias -0.0057 deg/s (window 282)[0m
+[drive_node-3] [0m[INFO] [1794992510.954521047] [drive_node]: gyro z bias -0.0110 deg/s (window 283)[0m
+[drive_node-3] [0m[INFO] [1794992513.260114018] [drive_node]: gyro z bias -0.0141 deg/s (window 284)[0m
+[drive_node-3] [0m[INFO] [1794992515.565300829] [drive_node]: gyro z bias -0.0095 deg/s (window 285)[0m
+[drive_node-3] [0m[INFO] [1794992517.872027319] [drive_node]: gyro z bias -0.0133 deg/s (window 286)[0m
+[drive_node-3] [0m[INFO] [1794992520.175250537] [drive_node]: gyro z bias -0.0047 deg/s (window 287)[0m
+[drive_node-3] [0m[INFO] [1794992522.479808563] [drive_node]: gyro z bias -0.0032 deg/s (window 288)[0m
+[drive_node-3] [0m[INFO] [1794992524.787579443] [drive_node]: gyro z bias -0.0128 deg/s (window 289)[0m
+[drive_node-3] [0m[INFO] [1794992527.093234978] [drive_node]: gyro z bias -0.0125 deg/s (window 290)[0m
+[drive_node-3] [0m[INFO] [1794992529.403185429] [drive_node]: gyro z bias -0.0191 deg/s (window 291)[0m
+[drive_node-3] [0m[INFO] [1794992531.708293433] [drive_node]: gyro z bias -0.0164 deg/s (window 292)[0m
+[drive_node-3] [0m[INFO] [1794992534.034764143] [drive_node]: gyro z bias -0.0098 deg/s (window 293)[0m
+[drive_node-3] [0m[INFO] [1794992536.342829243] [drive_node]: gyro z bias -0.0133 deg/s (window 294)[0m
+[drive_node-3] [0m[INFO] [1794992538.653560249] [drive_node]: gyro z bias -0.0143 deg/s (window 295)[0m
+[drive_node-3] [0m[INFO] [1794992540.965385582] [drive_node]: gyro z bias -0.0087 deg/s (window 296)[0m
+[drive_node-3] [0m[INFO] [1794992543.274195871] [drive_node]: gyro z bias -0.0120 deg/s (window 297)[0m
+[drive_node-3] [0m[INFO] [1794992545.583073155] [drive_node]: gyro z bias -0.0128 deg/s (window 298)[0m
+[drive_node-3] [0m[INFO] [1794992547.899304049] [drive_node]: gyro z bias -0.0040 deg/s (window 299)[0m
+[drive_node-3] [0m[INFO] [1794992550.225111839] [drive_node]: gyro z bias -0.0127 deg/s (window 300)[0m
+[drive_node-3] [0m[INFO] [1794992552.536324087] [drive_node]: gyro z bias -0.0223 deg/s (window 301)[0m
+[drive_node-3] [0m[INFO] [1794992554.869396477] [drive_node]: gyro z bias -0.0102 deg/s (window 302)[0m
+[drive_node-3] [0m[INFO] [1794992557.208592195] [drive_node]: gyro z bias -0.0203 deg/s (window 303)[0m
+[drive_node-3] [0m[INFO] [1794992559.546278963] [drive_node]: gyro z bias -0.0190 deg/s (window 304)[0m
+[drive_node-3] [0m[INFO] [1794992561.855581565] [drive_node]: gyro z bias -0.0066 deg/s (window 305)[0m
+[drive_node-3] [0m[INFO] [1794992564.165478363] [drive_node]: gyro z bias -0.0072 deg/s (window 306)[0m
+[drive_node-3] [0m[INFO] [1794992566.469578461] [drive_node]: gyro z bias -0.0103 deg/s (window 307)[0m

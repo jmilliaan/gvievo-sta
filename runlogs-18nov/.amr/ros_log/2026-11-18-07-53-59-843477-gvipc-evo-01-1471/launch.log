@@ -1,0 +1,12 @@
+1794963239.8450248 [INFO] [launch]: All log files can be found below /home/gvipc-evo-01/.amr/ros_log/2026-11-18-07-53-59-843477-gvipc-evo-01-1471
+1794963239.8452339 [INFO] [launch]: Default logging verbosity is set to INFO
+1794963240.2696466 [INFO] [drive_node-3]: process started with pid [1550]
+1794963240.2699900 [INFO] [sick_safetyscanners2_node-5]: process started with pid [1554]
+1794963240.2748656 [INFO] [robot_state_publisher-1]: process started with pid [1546]
+1794963240.2751048 [INFO] [station_bridge_node-2]: process started with pid [1548]
+1794963240.2752566 [INFO] [panel_node-4]: process started with pid [1552]
+1794963240.2753956 [INFO] [cmd_mux_kinematics_node-6]: process started with pid [1556]
+1794963240.2755291 [INFO] [scan_gate_node-7]: process started with pid [1558]
+1794963240.2756383 [INFO] [commissioning_node-8]: process started with pid [1560]
+1794963240.2757504 [INFO] [event_recorder_node-9]: process started with pid [1562]
+1794963240.2758543 [INFO] [ekf_node-10]: process started with pid [1564]

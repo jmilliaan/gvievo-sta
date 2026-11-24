@@ -58,3 +58,13 @@ def test_all_named_leds_go_on_then_off_and_nothing_else_is_written(tmp_path):
 
 def test_refuses_while_the_station_runs():
     assert "check_app_is_stopped" in Path(tool.__file__).read_text(encoding="utf-8")
+
+
+def test_the_38_tool_adds_stu7_10_from_the_sheet_once():
+    import all_38_leds_on
+    leds, do_counts = all_38_leds_on.all_leds(load_config(ROOT / "config.json"))
+    machines = [machine for channels in leds.values() for machine in channels.values()]
+    assert len(machines) == 38 and len(set(machines)) == 38
+    assert leds["192.168.2.12"] == {0: "STU7", 6: "STU8"} and leds["192.168.2.13"] == {0: "STU9", 6: "STU10"}
+    assert do_counts["192.168.2.12"] == 12 and do_counts["192.168.2.13"] == 12
+    assert "check_app_is_stopped" in (ROOT / "tools" / "all_38_leds_on.py").read_text(encoding="utf-8")

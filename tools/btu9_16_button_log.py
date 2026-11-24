@@ -54,8 +54,12 @@ LAYOUT = tuple((index // len(BANKS), BANKS[index % len(BANKS)]) for index in ran
 DI_COUNTS = (DI_COUNT, DI_COUNT)  # per module in MODULES
 DO_COUNTS = (0, 0)
 BUTTONS_ONLY = ""  # use_buttons: the title of a walk of single buttons, which only checks config.json
+ORDER_CHECK = None  # (problems, repeats) from the pressed names; None: check_order, the exact EXPECTED order
+ORDER_NOTE = ""  # the Order line of a list walk, when the whole list is too long to print
+EXTRA_NAMES = {}  # {(ip, channel): name} from a sheet, for listed buttons config.json does not name yet
+EXTRA_INPUTS = {}  # {ip: di count} for the modules of EXTRA_NAMES
 _STATE = ("FULL_ROW", "MODULES", "LAYOUT", "DI_COUNTS", "DO_COUNTS", "LED_MODULE", "CHECK_TOOL", "ROW", "EXPECTED",
-          "PREFIX", "BUTTONS_ONLY")
+          "PREFIX", "BUTTONS_ONLY", "ORDER_CHECK", "ORDER_NOTE", "EXTRA_NAMES", "EXTRA_INPUTS")
 DURATION_S = 600.0
 POLL_S = 0.05
 TIMEOUT_S = 1.0
@@ -257,11 +261,15 @@ def plan_modules(config, ips=None, learn=False):
     if not named:
         names = sheet(ips)
         return "SHEET", {ip: di for ip, di in inputs.items() if any(spot[0] == ip for spot in names)}, names
+    if BUTTONS_ONLY:
+        taken = set(named.values())
+        named.update({spot: name for spot, name in EXTRA_NAMES.items() if name not in taken})
     found = set(named.values())
     if found != set(EXPECTED) or len(named) != len(EXPECTED):
         raise Refused(f"config.json names {len(named)} {title()} inputs, {len(found)} different, not all "
                       f"{len(EXPECTED)}. Name them all to check, or none to learn")
     counts = {m["ip"]: len(m["di"]) for m in config["modules"] if any(key[0] == m["ip"] for key in named)}
+    counts.update({ip: di for ip, di in EXTRA_INPUTS.items() if ip not in counts and any(k[0] == ip for k in named)})
     return "CONFIG", counts, named
 
 
@@ -302,7 +310,7 @@ def run(config, out, seconds=DURATION_S, poll_s=POLL_S, quiet=False, should_stop
                   f"{datetime.now():%Y-%m-%d %H:%M:%S}, up to {seconds:.0f} s")
     recorder.line(f"Modules: {', '.join(counts)}. Read only, FC02.")
     if BUTTONS_ONLY:
-        recorder.line(f"Order: {' '.join(EXPECTED)}")
+        recorder.line(f"Order: {ORDER_NOTE or ' '.join(EXPECTED)}")
     else:
         recorder.line(f"Order: {', '.join(ROW)}, each {' '.join(TYPES)}. First: {EXPECTED[0]}")
     recorder.line()
@@ -327,7 +335,7 @@ def run(config, out, seconds=DURATION_S, poll_s=POLL_S, quiet=False, should_stop
     for logger in loggers:
         logger.join(TIMEOUT_S * 2)
         logger.close_open(time.monotonic())
-    passed, lines = summary(recorder.presses, recorder.outages, expected=EXPECTED, row=ROW)
+    passed, lines = summary(recorder.presses, recorder.outages, expected=EXPECTED, row=ROW, check=ORDER_CHECK)
     recorder.line()
     recorder.event(f"ended: {why}")
     for text in lines:

@@ -1,0 +1,19 @@
+[INFO] [1794963290.355347616] [map_server]: 
+	map_server lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1794963290.355524546] [map_server]: Creating
+[INFO] [1794963293.323278143] [map_server]: Configuring
+[INFO] [1794963293.323373773] [map_io]: Loading yaml file: /home/gvipc-evo-01/amr_maps/rev-boiacca-map-01/rev4/map.yaml
+[INFO] [1794963293.323765742] [map_io]: resolution: 0.05
+[INFO] [1794963293.323785533] [map_io]: origin[0]: -96.5219
+[INFO] [1794963293.323795490] [map_io]: origin[1]: -20.3681
+[INFO] [1794963293.323803701] [map_io]: origin[2]: 0
+[INFO] [1794963293.323812201] [map_io]: free_thresh: 0.196
+[INFO] [1794963293.323820420] [map_io]: occupied_thresh: 0.65
+[INFO] [1794963293.323828732] [map_io]: mode: trinary
+[INFO] [1794963293.323837228] [map_io]: negate: 0
+[INFO] [1794963293.331166952] [map_io]: Loading image_file: /home/gvipc-evo-01/amr_maps/rev-boiacca-map-01/rev4/map.pgm
+[INFO] [1794963293.843394079] [map_io]: Read map /home/gvipc-evo-01/amr_maps/rev-boiacca-map-01/rev4/map.pgm: 2385 X 1565 map @ 0.05 m/cell
+[INFO] [1794963293.877835941] [map_server]: Activating
+[INFO] [1794963293.890269558] [map_server]: Creating bond (map_server) to lifecycle manager.

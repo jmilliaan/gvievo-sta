@@ -1,0 +1,11 @@
+{"dispatch": 
+    {
+        "send_orders": true,
+        "mru": { "calls": true, "pair_wait_s": 300 },
+        "btu9_16": { "calls": true, "pair_wait_s": 240, "shared": true },
+        "btu17_24": { "calls": true, "pair_wait_s": 240, "shared": true  },
+        "btu1_8": { "calls": true, "pair_wait_s": 240,  "shared": true },
+        "stu1_6": { "calls": true, "pair_wait_s": 240, "shared": true },
+        "stu7_10": { "calls": true, "pair_wait_s": 300}
+    }
+}

@@ -190,8 +190,8 @@ def test_an_aborted_pair_ends_both_calls_with_one_banner(rig):
     rig.feed(state_message(rig, pair_doc(a.order_id, {"ATT": "FINISHED"}, 4, ended=True, last_node="MW-1")))
     assert a.state == b.state == c.ABORTED and rig.station.calls.open_calls() == []
     banners = rig.station.calls.banners
-    assert len(banners) == 1 and "trip aborted at MW-1" in banners[0]["text"]
-    assert "MRU3" in banners[0]["text"] and "MRU1" in banners[0]["text"] and "Both machines" in banners[0]["text"]
+    assert len(banners) == 1 and "terhenti di MW-1" in banners[0]["text"]
+    assert "MRU3" in banners[0]["text"] and "MRU1" in banners[0]["text"] and "Kedua mesin" in banners[0]["text"]
 
 
 def test_a_cancelled_pair_departure_requeues_both_and_pairs_them_again(rig):

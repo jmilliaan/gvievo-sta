@@ -192,7 +192,7 @@ def test_other_refusal_stops_sending_and_raises_banner(rig, kind):
     assert call.send_stop
     banners = rig.station.calls.banners
     assert len(banners) == 1 and banners[0]["kind"] == "send_stopped"
-    assert "MRU3 refused by the AGV" in banners[0]["text"] and kind in banners[0]["text"]
+    assert "MRU3 ditolak AGV" in banners[0]["text"] and kind in banners[0]["text"]
     rig.clock.advance(10)
     rig.feed(state_message(rig, idle_doc()))
     assert len(rig.link.orders()) == 1
@@ -353,7 +353,7 @@ def test_cancel_refused_restores_real_state(rig):
     moving = _with_cancel_result(trip_doc("TO_MACHINE", call.order_id), call.order_id, "FAILED", "CANCEL_REFUSED")
     rig.feed(state_message(rig, moving))
     assert not call.cancelling and call.state == c.TO_MACHINE
-    assert "too late to cancel" in rig.snapshot()["machines"]["MRU3"]["note"]
+    assert "terlambat untuk dibatalkan" in rig.snapshot()["machines"]["MRU3"]["note"]
 
 
 def test_no_order_to_cancel_deletes(rig):
@@ -424,7 +424,7 @@ def test_the_requeue_limit_stops_sending(rig):
     rig.clock.advance(10)
     rig.feed(state_message(rig, idle_doc()))
     assert len(rig.link.orders()) == sent
-    assert any("departure cancelled 3 times" in b["text"] for b in rig.station.calls.banners)
+    assert any("keberangkatan dibatalkan 3 kali" in b["text"] for b in rig.station.calls.banners)
 
 
 def test_resends_are_counted_not_logged(rig):

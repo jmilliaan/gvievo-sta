@@ -191,7 +191,7 @@ def test_btu9_16_leds_stay_off_after_a_press(tmp_path):
         station.step()
         assert station.calls.open_calls() == []  # btu9_16_calls is off
         assert all(station._led_intent(machine) == "off" for machine in sc.BTU9_16)
-        assert "BTU9-16 calls are switched off" in station.notes["BTU11"][1]
+        assert "panggilan BTU9-16 nonaktif" in station.notes["BTU11"][1]
         assert station.snapshot["machines"]["BTU11"]["led_intent"] == "off"
     finally:
         station.close()
@@ -208,7 +208,7 @@ def test_a_btu9_16_press_makes_no_call_even_with_btu_calls_on(tmp_path):
         station.put(Press("BTU15", "C", 0x12, 0.0, 0.1, 1))
         station.step()
         assert station.calls.open_calls() == []
-        assert "BTU9-16 LEDs are not in the config" in station.notes["BTU15"][1]
+        assert "LED BTU9-16 tidak ada di config" in station.notes["BTU15"][1]
         assert "BTU15" not in station.snapshot["machines"]
     finally:
         station.close()
@@ -272,7 +272,7 @@ def test_a_btu_press_makes_no_call_and_says_why(tmp_path):
         station.put(Press("BTU17", "A", 0, 0.0, 0.1, 1))
         station.step()
         assert station.calls.open_calls() == []
-        assert "BTU calls are switched off" in station.snapshot["machines"]["BTU17"]["note"]
+        assert "panggilan BTU nonaktif" in station.snapshot["machines"]["BTU17"]["note"]
         assert station.snapshot["machines"]["BTU17"]["led_intent"] == "off"
     finally:
         station.close()

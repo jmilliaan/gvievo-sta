@@ -1,0 +1,295 @@
+All buttons, MRU then BTU then STU button walk, CONFIG mode, started 2026-11-17 08:50:20, up to 3600 s
+Modules: 192.168.2.10, 192.168.2.11, 192.168.2.41, 192.168.2.42, 192.168.2.51, 192.168.2.52, 192.168.2.31, 192.168.2.32, 192.168.2.21, 192.168.2.22, 192.168.2.12, 192.168.2.13. Read only, FC02.
+Order: MRU1-4, then BTU1-24, then STU1-10. Machines in any order inside a group, each A B C E F G
+
+08:50:20.281  192.168.2.31 online
+08:50:20.281  192.168.2.11 online
+08:50:20.281  192.168.2.22 online
+08:50:20.281  192.168.2.51 online
+08:50:20.281  192.168.2.52 online
+08:50:20.281  192.168.2.41 online
+08:50:20.281  192.168.2.10 online
+08:50:20.281  192.168.2.42 online
+08:50:20.281  192.168.2.32 online
+08:50:20.297  192.168.2.21 online
+08:50:20.297  192.168.2.13 online
+08:50:21.289  192.168.2.12 OFFLINE: timed out
+08:50:28.324  192.168.2.12 online
+
+08:50:36.402  ended: Ctrl+C
+
+======================================================================
+RESULT: NOT PASSED
+Buttons seen: 0 of 228
+
+MRU1  A:--  B:--  C:--  E:--  F:--  G:--
+MRU2  A:--  B:--  C:--  E:--  F:--  G:--
+MRU3  A:--  B:--  C:--  E:--  F:--  G:--
+MRU4  A:--  B:--  C:--  E:--  F:--  G:--
+BTU1  A:--  B:--  C:--  E:--  F:--  G:--
+BTU2  A:--  B:--  C:--  E:--  F:--  G:--
+BTU3  A:--  B:--  C:--  E:--  F:--  G:--
+BTU4  A:--  B:--  C:--  E:--  F:--  G:--
+BTU5  A:--  B:--  C:--  E:--  F:--  G:--
+BTU6  A:--  B:--  C:--  E:--  F:--  G:--
+BTU7  A:--  B:--  C:--  E:--  F:--  G:--
+BTU8  A:--  B:--  C:--  E:--  F:--  G:--
+BTU9  A:--  B:--  C:--  E:--  F:--  G:--
+BTU10  A:--  B:--  C:--  E:--  F:--  G:--
+BTU11  A:--  B:--  C:--  E:--  F:--  G:--
+BTU12  A:--  B:--  C:--  E:--  F:--  G:--
+BTU13  A:--  B:--  C:--  E:--  F:--  G:--
+BTU14  A:--  B:--  C:--  E:--  F:--  G:--
+BTU15  A:--  B:--  C:--  E:--  F:--  G:--
+BTU16  A:--  B:--  C:--  E:--  F:--  G:--
+BTU17  A:--  B:--  C:--  E:--  F:--  G:--
+BTU18  A:--  B:--  C:--  E:--  F:--  G:--
+BTU19  A:--  B:--  C:--  E:--  F:--  G:--
+BTU20  A:--  B:--  C:--  E:--  F:--  G:--
+BTU21  A:--  B:--  C:--  E:--  F:--  G:--
+BTU22  A:--  B:--  C:--  E:--  F:--  G:--
+BTU23  A:--  B:--  C:--  E:--  F:--  G:--
+BTU24  A:--  B:--  C:--  E:--  F:--  G:--
+STU1  A:--  B:--  C:--  E:--  F:--  G:--
+STU2  A:--  B:--  C:--  E:--  F:--  G:--
+STU3  A:--  B:--  C:--  E:--  F:--  G:--
+STU4  A:--  B:--  C:--  E:--  F:--  G:--
+STU5  A:--  B:--  C:--  E:--  F:--  G:--
+STU6  A:--  B:--  C:--  E:--  F:--  G:--
+STU7  A:--  B:--  C:--  E:--  F:--  G:--
+STU8  A:--  B:--  C:--  E:--  F:--  G:--
+STU9  A:--  B:--  C:--  E:--  F:--  G:--
+STU10  A:--  B:--  C:--  E:--  F:--  G:--
+
+Missing (228):
+  MRU1.A
+  MRU1.B
+  MRU1.C
+  MRU1.E
+  MRU1.F
+  MRU1.G
+  MRU2.A
+  MRU2.B
+  MRU2.C
+  MRU2.E
+  MRU2.F
+  MRU2.G
+  MRU3.A
+  MRU3.B
+  MRU3.C
+  MRU3.E
+  MRU3.F
+  MRU3.G
+  MRU4.A
+  MRU4.B
+  MRU4.C
+  MRU4.E
+  MRU4.F
+  MRU4.G
+  BTU1.A
+  BTU1.B
+  BTU1.C
+  BTU1.E
+  BTU1.F
+  BTU1.G
+  BTU2.A
+  BTU2.B
+  BTU2.C
+  BTU2.E
+  BTU2.F
+  BTU2.G
+  BTU3.A
+  BTU3.B
+  BTU3.C
+  BTU3.E
+  BTU3.F
+  BTU3.G
+  BTU4.A
+  BTU4.B
+  BTU4.C
+  BTU4.E
+  BTU4.F
+  BTU4.G
+  BTU5.A
+  BTU5.B
+  BTU5.C
+  BTU5.E
+  BTU5.F
+  BTU5.G
+  BTU6.A
+  BTU6.B
+  BTU6.C
+  BTU6.E
+  BTU6.F
+  BTU6.G
+  BTU7.A
+  BTU7.B
+  BTU7.C
+  BTU7.E
+  BTU7.F
+  BTU7.G
+  BTU8.A
+  BTU8.B
+  BTU8.C
+  BTU8.E
+  BTU8.F
+  BTU8.G
+  BTU9.A
+  BTU9.B
+  BTU9.C
+  BTU9.E
+  BTU9.F
+  BTU9.G
+  BTU10.A
+  BTU10.B
+  BTU10.C
+  BTU10.E
+  BTU10.F
+  BTU10.G
+  BTU11.A
+  BTU11.B
+  BTU11.C
+  BTU11.E
+  BTU11.F
+  BTU11.G
+  BTU12.A
+  BTU12.B
+  BTU12.C
+  BTU12.E
+  BTU12.F
+  BTU12.G
+  BTU13.A
+  BTU13.B
+  BTU13.C
+  BTU13.E
+  BTU13.F
+  BTU13.G
+  BTU14.A
+  BTU14.B
+  BTU14.C
+  BTU14.E
+  BTU14.F
+  BTU14.G
+  BTU15.A
+  BTU15.B
+  BTU15.C
+  BTU15.E
+  BTU15.F
+  BTU15.G
+  BTU16.A
+  BTU16.B
+  BTU16.C
+  BTU16.E
+  BTU16.F
+  BTU16.G
+  BTU17.A
+  BTU17.B
+  BTU17.C
+  BTU17.E
+  BTU17.F
+  BTU17.G
+  BTU18.A
+  BTU18.B
+  BTU18.C
+  BTU18.E
+  BTU18.F
+  BTU18.G
+  BTU19.A
+  BTU19.B
+  BTU19.C
+  BTU19.E
+  BTU19.F
+  BTU19.G
+  BTU20.A
+  BTU20.B
+  BTU20.C
+  BTU20.E
+  BTU20.F
+  BTU20.G
+  BTU21.A
+  BTU21.B
+  BTU21.C
+  BTU21.E
+  BTU21.F
+  BTU21.G
+  BTU22.A
+  BTU22.B
+  BTU22.C
+  BTU22.E
+  BTU22.F
+  BTU22.G
+  BTU23.A
+  BTU23.B
+  BTU23.C
+  BTU23.E
+  BTU23.F
+  BTU23.G
+  BTU24.A
+  BTU24.B
+  BTU24.C
+  BTU24.E
+  BTU24.F
+  BTU24.G
+  STU1.A
+  STU1.B
+  STU1.C
+  STU1.E
+  STU1.F
+  STU1.G
+  STU2.A
+  STU2.B
+  STU2.C
+  STU2.E
+  STU2.F
+  STU2.G
+  STU3.A
+  STU3.B
+  STU3.C
+  STU3.E
+  STU3.F
+  STU3.G
+  STU4.A
+  STU4.B
+  STU4.C
+  STU4.E
+  STU4.F
+  STU4.G
+  STU5.A
+  STU5.B
+  STU5.C
+  STU5.E
+  STU5.F
+  STU5.G
+  STU6.A
+  STU6.B
+  STU6.C
+  STU6.E
+  STU6.F
+  STU6.G
+  STU7.A
+  STU7.B
+  STU7.C
+  STU7.E
+  STU7.F
+  STU7.G
+  STU8.A
+  STU8.B
+  STU8.C
+  STU8.E
+  STU8.F
+  STU8.G
+  STU9.A
+  STU9.B
+  STU9.C
+  STU9.E
+  STU9.F
+  STU9.G
+  STU10.A
+  STU10.B
+  STU10.C
+  STU10.E
+  STU10.F
+  STU10.G
+
+Module went offline (1):
+  192.168.2.12

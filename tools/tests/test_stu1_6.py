@@ -230,10 +230,10 @@ def test_a_stu_press_is_logged_and_shown_and_makes_no_call(tmp_path):
     try:
         rig.feed(press_event("STU5", "B"))
         assert rig.station.calls.calls == []
-        assert "STU1-6 have no AGV route yet" in rig.station.notes["STU5"][1]
+        assert "STU1-6 belum punya rute AGV" in rig.station.notes["STU5"][1]
         events = [e for e in rig.log_events() if e.get("machine") == "STU5"]
         assert [e["event"] for e in events][:2] == ["press", "press_not_served"]
         tile = rig.snapshot()["machines"]["STU5"]
-        assert "no call made" in tile["note"] and tile["led_intent"] == "off"
+        assert "panggilan tidak dibuat" in tile["note"] and tile["led_intent"] == "off"
     finally:
         rig.close()

@@ -164,8 +164,8 @@ class CallList:
         if call.requeues >= contract.REQUEUE_LIMIT and call.send_stop is None:
             self.stop_sending(
                 call, "requeue limit",
-                f"{call.machine}: departure cancelled {call.requeues} times: {reason}. "
-                "Check the AGV, then acknowledge to retry.", wall)
+                f"{call.machine}: keberangkatan dibatalkan {call.requeues} kali: {reason}. "
+                "Cek AGV, lalu tekan OK untuk mencoba lagi.", wall)
 
     def stop_sending(self, call, why, text, wall=""):
         call.send_stop = why

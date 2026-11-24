@@ -196,7 +196,7 @@ def test_abort_closes_and_button_live_again(world):
     call = world.wait_closed("MRU3")
     assert call.state == c.ABORTED
     wait_until(lambda: world.station.snapshot["banners"], TIMEOUT, what="the banner")
-    assert "MRU3 trip aborted" in world.station.snapshot["banners"][0]["text"]
+    assert "Trip MRU3 terhenti" in world.station.snapshot["banners"][0]["text"]
     time.sleep(0.6)  # the first simulated press has ended and the button has re-armed
     world.press("MRU3", "A")
     wait_until(lambda: world.station.calls.open_for("MRU3"), TIMEOUT, what="a new call")
@@ -221,7 +221,7 @@ def test_late_cancel_trip_continues(world):
     wait_until(lambda: world.agv.received_instant_actions(), TIMEOUT, what="the cancelOrder")
     world.wait_state("MRU3", "AT_PICKUP")
     assert not call.cancelling and world.station.calls.open_for("MRU3") is call
-    wait_until(lambda: "too late to cancel" in world.station.snapshot["machines"]["MRU3"]["note"], TIMEOUT, what="the note")
+    wait_until(lambda: "terlambat untuk dibatalkan" in world.station.snapshot["machines"]["MRU3"]["note"], TIMEOUT, what="the note")
 
 
 def test_cancel_during_the_warning_deletes_the_call(world):
@@ -258,7 +258,7 @@ def test_refused_route_stops_the_queue_and_banner_names_the_call(world):
     world.agv.refuse_next("NO_ROUTE_TO_TARGET", "ROUTE")
     world.press("MRU3", "C")
     wait_until(lambda: world.station.snapshot["banners"], TIMEOUT, what="the banner")
-    assert "MRU3 refused by the AGV" in world.station.snapshot["banners"][0]["text"]
+    assert "MRU3 ditolak AGV" in world.station.snapshot["banners"][0]["text"]
     world.press("MRU1", "A")
     wait_until(lambda: world.station.calls.open_for("MRU1"), TIMEOUT, what="the second call")
     count = len(world.agv.received_orders())

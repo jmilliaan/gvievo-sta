@@ -64,12 +64,43 @@ def server(tmp_path):
     instance.close()
 
 
-def test_no_route_can_create_a_call_or_send_an_order(server):
+def test_only_add_can_create_a_call_and_no_route_sends_an_order(server):
     assert app.ROUTES == (
-        ("GET", "/"), ("GET", "/api/state"), ("POST", "/api/calls/<seq>/cancel"), ("POST", "/api/calls/<seq>/go"),
-        ("POST", "/api/banners/<id>/ack"))
+        ("GET", "/"), ("GET", "/api/state"), ("POST", "/api/calls/add"), ("POST", "/api/calls/<seq>/cancel"),
+        ("POST", "/api/calls/<seq>/go"), ("POST", "/api/banners/<id>/ack"))
     for path in ("/api/calls", "/api/calls/1", "/api/orders", "/api/calls/new", "/api/leds", "/api/calls/1/start"):
         assert server.request("POST", path)[0] == 404, path
+    assert server.station.calls.open_calls() == []
+
+
+def test_add_queues_a_call_like_a_press(server):
+    status, data = server.request("POST", "/api/calls/add", json.dumps({"machine": "mru2", "type": "f"}))
+    doc = json.loads(data)
+    assert status == 200 and doc["ok"] and doc["result"] == "queued"
+    call = server.station.calls.open_for("MRU2")
+    assert call.seq == doc["seq"] and call.type == "F" and call.state == "QUEUED"
+    server.station.log.flush()
+    log = (server.station.log.log_dir / "station.log").read_text(encoding="utf-8")
+    assert '"event": "call_add_requested", "machine": "MRU2", "type": "F"' in log
+
+
+def test_add_without_type(server):
+    status, data = server.request("POST", "/api/calls/add", json.dumps({"machine": "MRU1"}))
+    assert status == 200 and server.station.calls.open_for("MRU1").type is None
+
+
+def test_add_refused_while_the_machine_has_an_open_call(server):
+    first = server.press("MRU2", "F")
+    status, data = server.request("POST", "/api/calls/add", json.dumps({"machine": "MRU2", "type": "F"}))
+    assert status == 409 and f"open call {first.seq}" in json.loads(data)["error"]
+    assert len(server.station.calls.open_calls()) == 1
+
+
+def test_add_rejects_bad_input(server):
+    assert server.request("POST", "/api/calls/add", json.dumps({"machine": "MRU9"}))[0] == 404
+    assert server.request("POST", "/api/calls/add", json.dumps({"machine": "MRU2", "type": "D"}))[0] == 400
+    assert server.request("POST", "/api/calls/add", json.dumps({"type": "A"}))[0] == 400
+    assert server.request("POST", "/api/calls/add", "not json")[0] == 400
     assert server.station.calls.open_calls() == []
 
 
@@ -205,3 +236,15 @@ def test_second_app_refuses_while_the_first_runs(tmp_path):
     finally:
         first.kill()
         first.wait()
+
+
+def test_add_call_tool(server, capsys):
+    sys.path.insert(0, str(ROOT / "tools"))
+    import add_call
+
+    url = f"http://127.0.0.1:{server.port}"
+    assert add_call.main(["mru2", "f", "--station", url]) == 0
+    assert "Queued: call" in capsys.readouterr().out
+    assert add_call.main(["MRU2", "F", "--station", url]) == 1
+    assert "already has an open call" in capsys.readouterr().out
+    assert add_call.main(["MRU1", "--station", "http://127.0.0.1:1"]) == 2

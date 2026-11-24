@@ -1,0 +1,16 @@
+1794975230.0977013 [INFO] [launch]: All log files can be found below /home/gvipc-evo-01/.amr/ros_log/2026-11-18-11-13-50-095532-gvipc-evo-01-1527
+1794975230.0979865 [INFO] [launch]: Default logging verbosity is set to INFO
+1794975230.4958646 [INFO] [drive_node-3]: process started with pid [1606]
+1794975230.4962211 [INFO] [sick_safetyscanners2_node-5]: process started with pid [1610]
+1794975230.4972382 [INFO] [robot_state_publisher-1]: process started with pid [1602]
+1794975230.5027251 [INFO] [station_bridge_node-2]: process started with pid [1604]
+1794975230.5030689 [INFO] [panel_node-4]: process started with pid [1608]
+1794975230.5032344 [INFO] [cmd_mux_kinematics_node-6]: process started with pid [1612]
+1794975230.5033681 [INFO] [scan_gate_node-7]: process started with pid [1614]
+1794975230.5084803 [INFO] [commissioning_node-8]: process started with pid [1616]
+1794975230.5087211 [INFO] [event_recorder_node-9]: process started with pid [1618]
+1794975230.5088496 [INFO] [ekf_node-10]: process started with pid [1622]
+1794975234.2268825 [ERROR] [sick_safetyscanners2_node-5]: process has died [pid 1610, exit code -6, cmd '/opt/ros/humble/lib/sick_safetyscanners2/sick_safetyscanners2_node --ros-args --disable-external-lib-logs --ros-args -r __node:=sick_safetyscanners2_node --params-file /home/gvipc-evo-01/agv_can/amr_ws/install/amr_bringup/share/amr_bringup/config/nanoscan3.yaml --params-file /tmp/launch_params_mxf1e2ia'].
+1794975239.2315240 [INFO] [sick_safetyscanners2_node-5]: process started with pid [1917]
+1794975239.6086500 [ERROR] [sick_safetyscanners2_node-5]: process has died [pid 1917, exit code -6, cmd '/opt/ros/humble/lib/sick_safetyscanners2/sick_safetyscanners2_node --ros-args --disable-external-lib-logs --ros-args -r __node:=sick_safetyscanners2_node --params-file /home/gvipc-evo-01/agv_can/amr_ws/install/amr_bringup/share/amr_bringup/config/nanoscan3.yaml --params-file /tmp/launch_params_mxf1e2ia'].
+1794975244.6149819 [INFO] [sick_safetyscanners2_node-5]: process started with pid [1977]

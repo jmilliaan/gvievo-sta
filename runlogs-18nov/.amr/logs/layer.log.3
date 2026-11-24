@@ -1,0 +1,968 @@
+[INFO] [launch]: All log files can be found below /home/gvipc-evo-01/.amr/ros_log/2026-11-18-07-54-49-628709-gvipc-evo-01-2155
+[INFO] [launch]: Default logging verbosity is set to INFO
+[line_layer] tape localization on rev-boiacca-map-01 rev4 (graph g13), AMCL default, dynamic areas
+[INFO] [map_server-1]: process started with pid [2166]
+[INFO] [amcl-2]: process started with pid [2168]
+[INFO] [localization_monitor_node-3]: process started with pid [2170]
+[INFO] [line_follow_node-4]: process started with pid [2172]
+[amcl-2] [INFO] [1794963290.289253955] [amcl]: 
+[amcl-2] 	amcl lifecycle node launched. 
+[amcl-2] 	Waiting on external lifecycle transitions to activate
+[amcl-2] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[amcl-2] [INFO] [1794963290.297212635] [amcl]: Creating
+[map_server-1] [INFO] [1794963290.355347616] [map_server]: 
+[map_server-1] 	map_server lifecycle node launched. 
+[map_server-1] 	Waiting on external lifecycle transitions to activate
+[map_server-1] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-1] [INFO] [1794963290.355524546] [map_server]: Creating
+[line_follow_node-4] [INFO] [1794963291.022911136] [line_follow]: mission at start: plain line following (U-turn tags 0180, 0190)
+[localization_monitor_node-3] [INFO] [1794963291.178912874] [localization_monitor]: UNLOCALIZED: waiting for /initialpose
+[localization_monitor_node-3] [INFO] [1794963291.231140243] [localization_monitor]: UNLOCALIZED: no initial pose
+[line_follow_node-4] [INFO] [1794963291.409752613] [line_follow]: tape localization: rev-boiacca-map-01 rev4 g13: press At home at HOME-N2
+[line_follow_node-4] [INFO] [1794963291.418090710] [line_follow]: position engine live: site mission site-103: trips form from machine calls (1 a trip), Start at HOME-N2
+[line_follow_node-4] [WARN] [1794963291.420783276] [line_follow]: station calling is ON: an accepted order leaves HOME with no Start
+[line_follow_node-4] [WARN] [1794963291.421468218] [line_follow]: station.no_trolley_run is ON: unknown trolley and rear field states do not block a departure or a pivot, and no stop needs a trolley. A station call leaves HOME with no rear check. No trolleys on this vehicle.
+[line_follow_node-4] [INFO] [1794963291.432383261] [line_follow]: line layer up, generation 3: k_ratio=11.3 kd=0.95 normal=1592 rpm high=2849.68 rpm rate floor=40.0 Hz auto-resume clear=2.0 s
+[INFO] [lifecycle_manager-5]: process started with pid [2228]
+[lifecycle_manager-5] [INFO] [1794963293.302140831] [lifecycle_manager_localization]: Creating
+[lifecycle_manager-5] [INFO] [1794963293.310321251] [lifecycle_manager_localization]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[lifecycle_manager-5] [INFO] [1794963293.322914359] [lifecycle_manager_localization]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-5] [INFO] [1794963293.322992101] [lifecycle_manager_localization]: [34m[1mConfiguring map_server[0m[0m
+[map_server-1] [INFO] [1794963293.323278143] [map_server]: Configuring
+[map_server-1] [INFO] [1794963293.323373773] [map_io]: Loading yaml file: /home/gvipc-evo-01/amr_maps/rev-boiacca-map-01/rev4/map.yaml
+[map_server-1] [INFO] [1794963293.323765742] [map_io]: resolution: 0.05
+[map_server-1] [INFO] [1794963293.323785533] [map_io]: origin[0]: -96.5219
+[map_server-1] [INFO] [1794963293.323795490] [map_io]: origin[1]: -20.3681
+[map_server-1] [INFO] [1794963293.323803701] [map_io]: origin[2]: 0
+[map_server-1] [INFO] [1794963293.323812201] [map_io]: free_thresh: 0.196
+[map_server-1] [INFO] [1794963293.323820420] [map_io]: occupied_thresh: 0.65
+[map_server-1] [INFO] [1794963293.323828732] [map_io]: mode: trinary
+[map_server-1] [INFO] [1794963293.323837228] [map_io]: negate: 0
+[map_server-1] [INFO] [1794963293.331166952] [map_io]: Loading image_file: /home/gvipc-evo-01/amr_maps/rev-boiacca-map-01/rev4/map.pgm
+[map_server-1] [INFO] [1794963293.843394079] [map_io]: Read map /home/gvipc-evo-01/amr_maps/rev-boiacca-map-01/rev4/map.pgm: 2385 X 1565 map @ 0.05 m/cell
+[lifecycle_manager-5] [INFO] [1794963293.855478541] [lifecycle_manager_localization]: [34m[1mConfiguring amcl[0m[0m
+[amcl-2] [INFO] [1794963293.855831238] [amcl]: Configuring
+[amcl-2] [INFO] [1794963293.856023990] [amcl]: initTransforms
+[amcl-2] [INFO] [1794963293.866320413] [amcl]: initPubSub
+[amcl-2] [INFO] [1794963293.870916337] [amcl]: Subscribed to map topic.
+[lifecycle_manager-5] [INFO] [1794963293.877560994] [lifecycle_manager_localization]: [34m[1mActivating map_server[0m[0m
+[map_server-1] [INFO] [1794963293.877835941] [map_server]: Activating
+[map_server-1] [INFO] [1794963293.890269558] [map_server]: Creating bond (map_server) to lifecycle manager.
+[lifecycle_manager-5] [INFO] [1794963293.897152593] [lifecycle_manager_localization]: [34m[1mActivating amcl[0m[0m
+[amcl-2] [INFO] [1794963293.897414394] [amcl]: Activating
+[amcl-2] [INFO] [1794963293.897466868] [amcl]: Creating bond (amcl) to lifecycle manager.
+[lifecycle_manager-5] [INFO] [1794963293.902079474] [lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+[localization_monitor_node-3] [INFO] [1794963293.964793360] [localization_monitor]: map 2385x1565 loaded for scan consistency
+[amcl-2] [INFO] [1794963293.989243013] [amcl]: Received a 2385 X 1565 map @ 0.050 m/pix
+[amcl-2] [INFO] [1794963294.072256098] [amcl]: createLaserObject
+[amcl-2] [WARN] [1794963295.909803239] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963297.992990800] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963299.993592501] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963302.080547148] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963304.215054113] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963306.215439696] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963308.334759510] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963310.422758581] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963312.440474478] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963314.555984416] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963316.675657281] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963318.761602875] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963320.896459299] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963323.015844607] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963325.134578208] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963327.219459241] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963329.237018307] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963331.237772396] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963333.348098517] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963335.354823506] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963337.438631825] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963339.456421008] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963341.572933631] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963343.665747351] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963345.800115731] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963347.915980954] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963350.035607374] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963352.122381369] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963354.237313166] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963356.256228853] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963358.369023051] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963360.376187272] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963362.479914229] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963364.578351358] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963366.689683479] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963368.713647627] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963370.833744817] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963372.936641542] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963375.031469426] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963377.046998328] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963379.186425357] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963381.198067728] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] Reallocing temp weights 501 - 180
+[amcl-2] [WARN] [1794963383.217017487] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963385.222643685] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] Reallocing temp weights 2000 - 180
+[amcl-2] [WARN] [1794963387.317023879] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963389.442466418] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963391.553653581] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963393.562301346] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963395.563129712] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963397.651892798] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963399.757472604] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963401.786576328] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963403.809017797] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963405.890730337] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963407.892454765] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963409.986910381] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963412.026375646] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963414.088304075] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963416.223120830] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963418.317746002] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963420.334581890] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963422.434427706] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963424.545049898] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963426.660304951] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963428.677311472] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794963430.794624711] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [INFO] [1794963432.510941428] [amcl]: initialPoseReceived
+[amcl-2] [WARN] [1794963432.511959434] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1794963432.511729 but the latest data is at time 1794963432.487509, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-2] [INFO] [1794963432.512087223] [amcl]: Setting pose (1794963432.512087): 0.004 -1.225 -0.078
+[localization_monitor_node-3] [INFO] [1794963432.512826529] [localization_monitor]: initial pose received: CHECKING
+[amcl-2] [INFO] [1794963432.534378002] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794963432.534766507] [localization_monitor]: CHECKING: stale: tf
+[amcl-2] [INFO] [1794963433.132552635] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794963433.632681180] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794963434.230746265] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794963434.734363698] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794963435.231045704] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794963435.733491556] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794963436.118937889] [localization_monitor]: READY: operator confirmed
+[localization_monitor_node-3] [INFO] [1794963436.130638307] [localization_monitor]: READY: operator confirmed scan alignment
+[line_follow_node-4] [INFO] [1794964682.953427193] [line_follow]: order depart BTU15+BTU23-20261118T081808 BTU15+BTU23: taken
+[line_follow_node-4] [INFO] [1794964683.013231576] [line_follow]: line IDLE -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794964684.998543908] [line_follow]: line ARMED -> RUNNING running
+[line_follow_node-4] [INFO] [1794964705.123951688] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-081825-hold-safety-stop--protective-field---dri.csv
+[line_follow_node-4] [INFO] [1794964705.125693515] [line_follow]: line RUNNING -> HOLD safety stop (protective field): drive torque removed
+[line_follow_node-4] [INFO] [1794964722.835330572] [line_follow]: line HOLD -> RUNNING resumed: the cause cleared and stayed clear
+[line_follow_node-4] [INFO] [1794964739.765958872] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-081859-hold-safety-stop--protective-field---dri.csv
+[line_follow_node-4] [INFO] [1794964739.767706727] [line_follow]: line RUNNING -> HOLD safety stop (protective field): drive torque removed
+[line_follow_node-4] [INFO] [1794964770.656576248] [line_follow]: line HOLD -> RUNNING resumed: the cause cleared and stayed clear
+[line_follow_node-4] [INFO] [1794964778.862641605] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-081938-hold-at-att--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794964778.864065872] [line_follow]: line RUNNING -> HOLD at ATT: press Start to go on
+[line_follow_node-4] [INFO] [1794964840.026342402] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-082040-fault-authority-lost--manual-takeover--s.csv
+[line_follow_node-4] [INFO] [1794964840.027798544] [line_follow]: line HOLD -> FAULT authority lost: manual takeover: selector left AUTO
+[line_follow_node-4] [INFO] [1794964840.030077761] [line_follow]: tape health: 40 bins -> /home/gvipc-evo-01/.amr/reports/tape_health/2026-11-18.jsonl
+[line_follow_node-4] [INFO] [1794964846.284838618] [line_follow]: line FAULT -> IDLE reset
+[amcl-2] [INFO] [1794964921.363315672] [amcl]: initialPoseReceived
+[amcl-2] [WARN] [1794964921.363525134] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1794964921.363446 but the latest data is at time 1794964921.337865, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-2] [INFO] [1794964921.363891817] [amcl]: Setting pose (1794964921.363891): 0.004 -1.225 -0.078
+[localization_monitor_node-3] [INFO] [1794964921.366015396] [localization_monitor]: initial pose received: CHECKING
+[amcl-2] [INFO] [1794964921.431994411] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794964921.436257510] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[amcl-2] [INFO] [1794964921.933492946] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794964922.431565074] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794964922.961980296] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794964923.531748913] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794964924.139859187] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794964924.731606729] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794964925.230759724] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794964925.730871281] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794964926.330752941] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794964926.785721842] [localization_monitor]: READY: operator confirmed
+[localization_monitor_node-3] [INFO] [1794964926.832829503] [localization_monitor]: READY: operator confirmed scan alignment
+[localization_monitor_node-3] [INFO] [1794964934.201471085] [localization_monitor]: initial pose received: CHECKING
+[amcl-2] [INFO] [1794964934.202503317] [amcl]: initialPoseReceived
+[amcl-2] [WARN] [1794964934.202697447] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1794964934.202612 but the latest data is at time 1794964934.193825, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-2] [INFO] [1794964934.202748199] [amcl]: Setting pose (1794964934.202748): 0.004 -1.225 -0.078
+[localization_monitor_node-3] [INFO] [1794964934.231263521] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[amcl-2] [INFO] [1794964934.232584041] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794964934.732349018] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794964935.330629448] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794964935.831621953] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794964936.431218712] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794964936.931463540] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794964937.531719655] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794964937.909232037] [localization_monitor]: READY: operator confirmed
+[localization_monitor_node-3] [INFO] [1794964937.930912355] [localization_monitor]: READY: operator confirmed scan alignment
+[line_follow_node-4] [INFO] [1794964945.378688480] [line_follow]: order depart MRU2-20261118T082230 MRU2: taken
+[line_follow_node-4] [INFO] [1794964945.440224523] [line_follow]: line IDLE -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794964947.422362553] [line_follow]: line ARMED -> RUNNING running
+[line_follow_node-4] [INFO] [1794964992.235683471] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-082312-hold-at-att--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794964992.238277777] [line_follow]: line RUNNING -> HOLD at ATT: press Start to go on
+[line_follow_node-4] [INFO] [1794966036.490281573] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794966038.495447761] [line_follow]: line ARMED -> RUNNING departed ATT
+[line_follow_node-4] [INFO] [1794966043.962940375] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-084043-kink.csv
+[line_follow_node-4] [INFO] [1794966065.401842941] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-084105-fork-j-n-ordered.csv
+[line_follow_node-4] [INFO] [1794966193.147134018] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-084313-hold-at-mw-2--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794966193.148960980] [line_follow]: line RUNNING -> HOLD at MW-2: press Start to go on
+[line_follow_node-4] [INFO] [1794966209.534078006] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794966211.555864486] [line_follow]: line ARMED -> RUNNING departed MW-2
+[localization_monitor_node-3] [INFO] [1794966217.332985167] [localization_monitor]: LOST: scan passes through mapped obstacles (18 % of beams)
+[line_follow_node-4] [INFO] [1794966224.787862598] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-084344-uturn-done.csv
+[line_follow_node-4] [INFO] [1794966234.403168628] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-084354-hold-at-me-2--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794966234.405297315] [line_follow]: line RUNNING -> HOLD at ME-2: press Start to go on
+[line_follow_node-4] [INFO] [1794966303.945350529] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794966305.964160220] [line_follow]: line ARMED -> RUNNING departed ME-2
+[line_follow_node-4] [INFO] [1794966397.189280442] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-084637-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794966423.790221700] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-084703-fork-j-stem-ordered.csv
+[line_follow_node-4] [INFO] [1794966446.987707293] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-084726-fork-j-split-ordered.csv
+[line_follow_node-4] [INFO] [1794966447.305840926] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-084727-kink.csv
+[line_follow_node-4] [INFO] [1794966468.935120962] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-084748-done-at-home-n2--mru-trip-mru2--served.csv
+[line_follow_node-4] [INFO] [1794966468.939104311] [line_follow]: line RUNNING -> DONE at HOME-N2: MRU trip MRU2: served - unhitch the trolleys, then press START
+[line_follow_node-4] [INFO] [1794966468.944507188] [line_follow]: tape health: 543 bins -> /home/gvipc-evo-01/.amr/reports/tape_health/2026-11-18.jsonl
+[amcl-2] [INFO] [1794966472.001182398] [amcl]: initialPoseReceived
+[amcl-2] [WARN] [1794966472.001383701] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1794966472.001300 but the latest data is at time 1794966471.991330, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-2] [INFO] [1794966472.001455842] [amcl]: Setting pose (1794966472.001456): 0.004 -1.225 -0.078
+[localization_monitor_node-3] [INFO] [1794966472.002342535] [localization_monitor]: initial pose received: CHECKING
+[localization_monitor_node-3] [INFO] [1794966472.032747188] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[amcl-2] [INFO] [1794966472.034283344] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794966472.548123709] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794966473.147241961] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794966473.741003298] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794966474.331074230] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794966474.834150183] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794966475.435361322] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794966475.701038077] [localization_monitor]: READY: operator confirmed
+[localization_monitor_node-3] [INFO] [1794966475.732391684] [localization_monitor]: READY: operator confirmed scan alignment
+[line_follow_node-4] [INFO] [1794966505.078274732] [line_follow]: order depart MRU2-20261118T084830 MRU2: taken
+[line_follow_node-4] [INFO] [1794966505.147475501] [line_follow]: line DONE -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794966507.103794830] [line_follow]: line ARMED -> RUNNING running
+[line_follow_node-4] [INFO] [1794966552.175340458] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-084912-hold-at-att--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794966552.178554218] [line_follow]: line RUNNING -> HOLD at ATT: press Start to go on
+[line_follow_node-4] [INFO] [1794966569.998862684] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794966572.003892561] [line_follow]: line ARMED -> RUNNING departed ATT
+[line_follow_node-4] [INFO] [1794966577.810834578] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-084937-kink.csv
+[line_follow_node-4] [INFO] [1794966598.793426501] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-084958-fork-j-n-ordered.csv
+[line_follow_node-4] [INFO] [1794966726.115467242] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-085206-hold-at-mw-2--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794966726.118464557] [line_follow]: line RUNNING -> HOLD at MW-2: press Start to go on
+[line_follow_node-4] [INFO] [1794966900.641799126] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794966902.665432787] [line_follow]: line ARMED -> RUNNING departed MW-2
+[localization_monitor_node-3] [INFO] [1794966908.449422784] [localization_monitor]: LOST: scan passes through mapped obstacles (17 % of beams)
+[line_follow_node-4] [INFO] [1794966915.975655970] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-085515-uturn-done.csv
+[line_follow_node-4] [INFO] [1794966925.694674495] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-085525-hold-at-me-2--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794966925.697004618] [line_follow]: line RUNNING -> HOLD at ME-2: press Start to go on
+[line_follow_node-4] [INFO] [1794966953.203221927] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794966955.228229461] [line_follow]: line ARMED -> RUNNING departed ME-2
+[line_follow_node-4] [INFO] [1794967007.038468493] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-085647-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794967009.032660079] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-085649-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794967046.319683710] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-085726-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794967072.954759939] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-085752-fork-j-stem-ordered.csv
+[line_follow_node-4] [INFO] [1794967096.157521622] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-085816-fork-j-split-ordered.csv
+[line_follow_node-4] [INFO] [1794967096.341212748] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-085816-kink.csv
+[line_follow_node-4] [INFO] [1794967117.840848830] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-085837-done-at-home-n2--mru-trip-mru2--served.csv
+[line_follow_node-4] [INFO] [1794967117.844781468] [line_follow]: line RUNNING -> DONE at HOME-N2: MRU trip MRU2: served - unhitch the trolleys, then press START
+[line_follow_node-4] [INFO] [1794967117.850665390] [line_follow]: tape health: 562 bins -> /home/gvipc-evo-01/.amr/reports/tape_health/2026-11-18.jsonl
+[amcl-2] [INFO] [1794967120.909235442] [amcl]: initialPoseReceived
+[amcl-2] [WARN] [1794967120.909439181] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1794967120.909342 but the latest data is at time 1794967120.879655, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-2] [INFO] [1794967120.909491338] [amcl]: Setting pose (1794967120.909491): 0.004 -1.225 -0.078
+[localization_monitor_node-3] [INFO] [1794967120.909840799] [localization_monitor]: initial pose received: CHECKING
+[amcl-2] [INFO] [1794967120.930469163] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794967120.931486611] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[amcl-2] [INFO] [1794967121.432996718] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794967122.031640384] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794967122.531428090] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794967123.130695086] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794967123.732237518] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794967124.241703208] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794967124.412501468] [localization_monitor]: READY: operator confirmed
+[localization_monitor_node-3] [INFO] [1794967124.431820089] [localization_monitor]: READY: operator confirmed scan alignment
+[line_follow_node-4] [INFO] [1794967128.929097755] [line_follow]: order depart MRU1-20261118T085854 MRU1: taken
+[line_follow_node-4] [INFO] [1794967128.991144551] [line_follow]: line DONE -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794967130.954470491] [line_follow]: line ARMED -> RUNNING running
+[line_follow_node-4] [INFO] [1794967176.403939489] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-085936-hold-at-att--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794967176.405599397] [line_follow]: line RUNNING -> HOLD at ATT: press Start to go on
+[line_follow_node-4] [INFO] [1794967189.791967245] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794967191.816321752] [line_follow]: line ARMED -> RUNNING departed ATT
+[line_follow_node-4] [INFO] [1794967197.580560451] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-085957-kink.csv
+[line_follow_node-4] [INFO] [1794967218.524238041] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-090018-fork-j-n-ordered.csv
+[line_follow_node-4] [INFO] [1794967334.263297117] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-090214-hold-at-mw-1--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794967334.265447835] [line_follow]: line RUNNING -> HOLD at MW-1: press Start to go on
+[line_follow_node-4] [INFO] [1794967444.254164677] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794967446.275080643] [line_follow]: line ARMED -> RUNNING departed MW-1
+[line_follow_node-4] [INFO] [1794967460.025429930] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-090420-uturn-done.csv
+[line_follow_node-4] [INFO] [1794967469.486659334] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-090429-hold-at-me-1--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794967469.489371164] [line_follow]: line RUNNING -> HOLD at ME-1: press Start to go on
+[line_follow_node-4] [INFO] [1794967510.753796309] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794967512.778179030] [line_follow]: line ARMED -> RUNNING departed ME-1
+[line_follow_node-4] [INFO] [1794967591.944725891] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-090631-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794967618.593305909] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-090658-fork-j-stem-ordered.csv
+[localization_monitor_node-3] [INFO] [1794967636.736880183] [localization_monitor]: LOST: scan passes through mapped obstacles (15 % of beams)
+[line_follow_node-4] [INFO] [1794967641.568667593] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-090721-fork-j-split-ordered.csv
+[line_follow_node-4] [INFO] [1794967660.886251116] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-090740-done-at-home-n2--mru-trip-mru1--served.csv
+[line_follow_node-4] [INFO] [1794967660.889336157] [line_follow]: line RUNNING -> DONE at HOME-N2: MRU trip MRU1: served - unhitch the trolleys, then press START
+[line_follow_node-4] [INFO] [1794967660.897356569] [line_follow]: tape health: 513 bins -> /home/gvipc-evo-01/.amr/reports/tape_health/2026-11-18.jsonl
+[amcl-2] [INFO] [1794967663.937328218] [amcl]: initialPoseReceived
+[amcl-2] [WARN] [1794967663.938227758] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1794967663.937445 but the latest data is at time 1794967663.913587, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-2] [INFO] [1794967663.938307634] [amcl]: Setting pose (1794967663.938307): 0.004 -1.225 -0.078
+[localization_monitor_node-3] [INFO] [1794967663.940959549] [localization_monitor]: initial pose received: CHECKING
+[amcl-2] [INFO] [1794967664.031250489] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794967664.032088727] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[amcl-2] [INFO] [1794967664.548022144] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794967665.132076546] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794967665.731083943] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794967666.232312711] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794967666.731375705] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794967667.231479225] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794967667.732341000] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794967667.740736649] [localization_monitor]: READY: operator confirmed
+[localization_monitor_node-3] [INFO] [1794967667.835160810] [localization_monitor]: READY: operator confirmed scan alignment
+[line_follow_node-4] [INFO] [1794967700.253729003] [line_follow]: order depart MRU2-20261118T090825 MRU2: taken
+[line_follow_node-4] [INFO] [1794967700.318717142] [line_follow]: line DONE -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794967702.298668124] [line_follow]: line ARMED -> RUNNING running
+[line_follow_node-4] [INFO] [1794967747.873296582] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-090907-hold-at-att--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794967747.875211674] [line_follow]: line RUNNING -> HOLD at ATT: press Start to go on
+[line_follow_node-4] [INFO] [1794967819.358111573] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794967821.360188111] [line_follow]: line ARMED -> RUNNING departed ATT
+[line_follow_node-4] [INFO] [1794967826.831273283] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-091026-kink.csv
+[line_follow_node-4] [INFO] [1794967848.308347153] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-091048-fork-j-n-ordered.csv
+[line_follow_node-4] [INFO] [1794967976.270052518] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-091256-hold-at-mw-2--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794967976.271650911] [line_follow]: line RUNNING -> HOLD at MW-2: press Start to go on
+[line_follow_node-4] [INFO] [1794968005.202871401] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794968007.227639798] [line_follow]: line ARMED -> RUNNING departed MW-2
+[line_follow_node-4] [INFO] [1794968020.692620601] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-091340-uturn-done.csv
+[line_follow_node-4] [INFO] [1794968030.550289288] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-091350-hold-at-me-2--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794968030.551921939] [line_follow]: line RUNNING -> HOLD at ME-2: press Start to go on
+[line_follow_node-4] [INFO] [1794968107.079660573] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794968109.102181334] [line_follow]: line ARMED -> RUNNING departed ME-2
+[line_follow_node-4] [INFO] [1794968129.814580094] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-091529-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794968153.612059803] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-091553-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794968200.071127688] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-091640-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794968226.651147600] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-091706-fork-j-stem-ordered.csv
+[line_follow_node-4] [INFO] [1794968249.573378244] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-091729-fork-j-split-ordered.csv
+[line_follow_node-4] [INFO] [1794968249.692456398] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-091729-kink.csv
+[line_follow_node-4] [INFO] [1794968271.171086580] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-091751-done-at-home-n2--mru-trip-mru2--served.csv
+[line_follow_node-4] [INFO] [1794968271.172673196] [line_follow]: line RUNNING -> DONE at HOME-N2: MRU trip MRU2: served - unhitch the trolleys, then press START
+[line_follow_node-4] [INFO] [1794968271.178269820] [line_follow]: tape health: 603 bins -> /home/gvipc-evo-01/.amr/reports/tape_health/2026-11-18.jsonl
+[line_follow_node-4] [INFO] [1794968424.145166022] [line_follow]: order depart BTU12+BTU9-20261118T092029 BTU12+BTU9: taken
+[line_follow_node-4] [INFO] [1794968424.202110209] [line_follow]: line DONE -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794968426.191506262] [line_follow]: line ARMED -> RUNNING running
+[line_follow_node-4] [INFO] [1794968447.817424434] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-092047-hold-safety-stop--protective-field---dri.csv
+[line_follow_node-4] [INFO] [1794968447.819598075] [line_follow]: line RUNNING -> HOLD safety stop (protective field): drive torque removed
+[line_follow_node-4] [INFO] [1794968463.267303666] [line_follow]: line HOLD -> RUNNING resumed: the cause cleared and stayed clear
+[line_follow_node-4] [INFO] [1794968488.979101624] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-092128-hold-at-att--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794968488.980911059] [line_follow]: line RUNNING -> HOLD at ATT: press Start to go on
+[line_follow_node-4] [INFO] [1794968519.327581648] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794968521.333033005] [line_follow]: line ARMED -> RUNNING departed ATT
+[line_follow_node-4] [INFO] [1794968521.718042672] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-092201-hold-safety-stop--protective-field---dri.csv
+[line_follow_node-4] [INFO] [1794968521.719815790] [line_follow]: line RUNNING -> HOLD safety stop (protective field): drive torque removed
+[line_follow_node-4] [INFO] [1794968528.347890401] [line_follow]: line HOLD -> RUNNING resumed: the cause cleared and stayed clear
+[line_follow_node-4] [INFO] [1794968533.944664588] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-092213-kink.csv
+[line_follow_node-4] [INFO] [1794968554.740198326] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-092234-fork-j-n-ordered.csv
+[line_follow_node-4] [INFO] [1794968556.118181438] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-092236-fork-j-s-ordered.csv
+[line_follow_node-4] [INFO] [1794968571.645184300] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-092251-fork-j-lv-unjudged.csv
+[localization_monitor_node-3] [INFO] [1794968625.932565645] [localization_monitor]: LOST: localisation corrected by 0.16 m / 8.6 deg
+[line_follow_node-4] [INFO] [1794968628.977698067] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-092348-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794968637.317974974] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-092357-fork-j-lv-ordered.csv
+[line_follow_node-4] [INFO] [1794968730.442936836] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-092530-hold-at-r2-4--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794968730.444682438] [line_follow]: line RUNNING -> HOLD at R2-4: press Start to go on
+[line_follow_node-4] [INFO] [1794968765.769849869] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794968767.772232982] [line_follow]: line ARMED -> RUNNING departed R2-4
+[line_follow_node-4] [INFO] [1794968799.021388888] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-092639-hold-at-r2-7--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794968799.023476164] [line_follow]: line RUNNING -> HOLD at R2-7: press Start to go on
+[line_follow_node-4] [INFO] [1794968848.731325372] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794968850.756283695] [line_follow]: line ARMED -> RUNNING departed R2-7
+[line_follow_node-4] [INFO] [1794968870.484825988] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-092750-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794968902.484191173] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-092822-fork-j-stem-ordered.csv
+[line_follow_node-4] [INFO] [1794968925.602626074] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-092845-fork-j-split-ordered.csv
+[line_follow_node-4] [INFO] [1794968945.044869093] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-092905-done-at-home-n2--btu-trip-btu12--btu9--s.csv
+[line_follow_node-4] [INFO] [1794968945.046846503] [line_follow]: line RUNNING -> DONE at HOME-N2: BTU trip BTU12, BTU9: served - unhitch the trolleys, then press START
+[line_follow_node-4] [INFO] [1794968945.054817127] [line_follow]: tape health: 694 bins -> /home/gvipc-evo-01/.amr/reports/tape_health/2026-11-18.jsonl
+[line_follow_node-4] [INFO] [1794968945.098631651] [line_follow]: order depart MRU2-20261118T092910 MRU2: taken
+[amcl-2] [INFO] [1794968948.111384981] [amcl]: initialPoseReceived
+[amcl-2] [WARN] [1794968948.111581076] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1794968948.111499 but the latest data is at time 1794968948.087388, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-2] [INFO] [1794968948.111631178] [amcl]: Setting pose (1794968948.111631): 0.004 -1.225 -0.078
+[localization_monitor_node-3] [INFO] [1794968948.114390448] [localization_monitor]: initial pose received: CHECKING
+[amcl-2] [INFO] [1794968948.133165002] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794968948.134036993] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[amcl-2] [INFO] [1794968948.733979781] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794968949.330918562] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794968949.832324033] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794968950.433481948] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794968950.930609233] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794968951.432467827] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794968951.913484307] [localization_monitor]: READY: operator confirmed
+[localization_monitor_node-3] [INFO] [1794968951.930794603] [localization_monitor]: READY: operator confirmed scan alignment
+[line_follow_node-4] [INFO] [1794968984.174564941] [line_follow]: order depart MRU2-20261118T092910 MRU2: taken
+[line_follow_node-4] [INFO] [1794968984.236131613] [line_follow]: line DONE -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794968986.200580880] [line_follow]: line ARMED -> RUNNING running
+[line_follow_node-4] [INFO] [1794969006.043281716] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-093006-hold-safety-stop--protective-field---dri.csv
+[line_follow_node-4] [INFO] [1794969006.044764965] [line_follow]: line RUNNING -> HOLD safety stop (protective field): drive torque removed
+[line_follow_node-4] [INFO] [1794969021.516633676] [line_follow]: line HOLD -> RUNNING resumed: the cause cleared and stayed clear
+[line_follow_node-4] [INFO] [1794969044.507991511] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-093044-hold-at-att--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794969044.511288205] [line_follow]: line RUNNING -> HOLD at ATT: press Start to go on
+[line_follow_node-4] [INFO] [1794969057.096791353] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794969059.100526677] [line_follow]: line ARMED -> RUNNING departed ATT
+[line_follow_node-4] [INFO] [1794969064.967661266] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-093104-kink.csv
+[line_follow_node-4] [INFO] [1794969086.188776636] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-093126-fork-j-n-ordered.csv
+[localization_monitor_node-3] [INFO] [1794969146.632999537] [localization_monitor]: LOST: localisation corrected by 0.42 m / 3.3 deg
+[line_follow_node-4] [INFO] [1794969213.008060159] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-093332-hold-at-mw-2--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794969213.010027466] [line_follow]: line RUNNING -> HOLD at MW-2: press Start to go on
+[line_follow_node-4] [INFO] [1794969282.879206122] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794969284.883217342] [line_follow]: line ARMED -> RUNNING departed MW-2
+[line_follow_node-4] [INFO] [1794969298.092510360] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-093458-uturn-done.csv
+[line_follow_node-4] [INFO] [1794969307.871764280] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-093507-hold-at-me-2--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794969307.874395926] [line_follow]: line RUNNING -> HOLD at ME-2: press Start to go on
+[line_follow_node-4] [INFO] [1794969362.319482433] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794969364.321570229] [line_follow]: line ARMED -> RUNNING departed ME-2
+[line_follow_node-4] [INFO] [1794969384.874569180] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-093624-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794969400.014150722] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-093640-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794969455.245448039] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-093735-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794969481.886750924] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-093801-fork-j-stem-ordered.csv
+[line_follow_node-4] [INFO] [1794969505.985348122] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-093825-fork-j-split-ordered.csv
+[line_follow_node-4] [INFO] [1794969525.090509056] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-093845-done-at-home-n2--mru-trip-mru2--served.csv
+[line_follow_node-4] [INFO] [1794969525.093492766] [line_follow]: line RUNNING -> DONE at HOME-N2: MRU trip MRU2: served - unhitch the trolleys, then press START
+[line_follow_node-4] [INFO] [1794969525.099310488] [line_follow]: tape health: 614 bins -> /home/gvipc-evo-01/.amr/reports/tape_health/2026-11-18.jsonl
+[amcl-2] [INFO] [1794969528.156798647] [amcl]: initialPoseReceived
+[amcl-2] [WARN] [1794969528.156924628] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1794969528.156871 but the latest data is at time 1794969528.142445, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-2] [INFO] [1794969528.156956628] [amcl]: Setting pose (1794969528.156956): 0.004 -1.225 -0.078
+[localization_monitor_node-3] [INFO] [1794969528.161757774] [localization_monitor]: initial pose received: CHECKING
+[amcl-2] [INFO] [1794969528.232158654] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794969528.232798143] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[amcl-2] [INFO] [1794969528.834853570] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794969529.340284738] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794969529.932703023] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794969530.531901594] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794969531.031174074] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794969531.633364419] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794969532.059045437] [localization_monitor]: READY: operator confirmed
+[localization_monitor_node-3] [INFO] [1794969532.133229680] [localization_monitor]: READY: operator confirmed scan alignment
+[line_follow_node-4] [INFO] [1794969575.879950919] [line_follow]: order depart BTU16+BTU24-20261118T093941 BTU16+BTU24: taken
+[line_follow_node-4] [INFO] [1794969575.939974234] [line_follow]: line DONE -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794969577.927380848] [line_follow]: line ARMED -> RUNNING running
+[line_follow_node-4] [INFO] [1794969620.917460806] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-094020-hold-at-att--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794969620.921811444] [line_follow]: line RUNNING -> HOLD at ATT: press Start to go on
+[line_follow_node-4] [INFO] [1794969786.943755518] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794969788.946695987] [line_follow]: line ARMED -> RUNNING departed ATT
+[line_follow_node-4] [INFO] [1794969794.857349201] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-094314-kink.csv
+[line_follow_node-4] [INFO] [1794969815.993271786] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-094335-fork-j-n-ordered.csv
+[line_follow_node-4] [INFO] [1794969817.351836382] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-094337-fork-j-s-ordered.csv
+[line_follow_node-4] [INFO] [1794969833.915414764] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-094353-fork-j-lv-unjudged.csv
+[localization_monitor_node-3] [INFO] [1794969887.232344052] [localization_monitor]: LOST: localisation corrected by 0.10 m / 8.6 deg
+[line_follow_node-4] [INFO] [1794969890.038954698] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-094450-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794969893.538592046] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-094453-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794969898.558144736] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-094458-fork-j-lv-ordered.csv
+[line_follow_node-4] [INFO] [1794969956.517805684] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-094556-hold-at-r2-0--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794969956.519856850] [line_follow]: line RUNNING -> HOLD at R2-0: press Start to go on
+[line_follow_node-4] [INFO] [1794970002.605424066] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794970004.609755734] [line_follow]: line ARMED -> RUNNING departed R2-0
+[line_follow_node-4] [INFO] [1794970014.901174428] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-094654-hold-at-r2-1--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794970014.903752537] [line_follow]: line RUNNING -> HOLD at R2-1: press Start to go on
+[line_follow_node-4] [INFO] [1794970057.026029211] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794970059.031652268] [line_follow]: line ARMED -> RUNNING departed R2-1
+[line_follow_node-4] [INFO] [1794970132.655645645] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-094852-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794970164.579534885] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-094924-fork-j-stem-ordered.csv
+[line_follow_node-4] [INFO] [1794970187.360829315] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-094947-fork-j-split-ordered.csv
+[line_follow_node-4] [INFO] [1794970207.119205718] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-095007-done-at-home-n2--btu-trip-btu16--btu24.csv
+[line_follow_node-4] [INFO] [1794970207.121320822] [line_follow]: line RUNNING -> DONE at HOME-N2: BTU trip BTU16, BTU24: served - unhitch the trolleys, then press START
+[line_follow_node-4] [INFO] [1794970207.126651078] [line_follow]: tape health: 706 bins -> /home/gvipc-evo-01/.amr/reports/tape_health/2026-11-18.jsonl
+[amcl-2] [INFO] [1794970210.187443400] [amcl]: initialPoseReceived
+[amcl-2] [WARN] [1794970210.187611056] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1794970210.187534 but the latest data is at time 1794970210.162766, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-2] [INFO] [1794970210.187656769] [amcl]: Setting pose (1794970210.187657): 0.004 -1.225 -0.078
+[localization_monitor_node-3] [INFO] [1794970210.190694657] [localization_monitor]: initial pose received: CHECKING
+[amcl-2] [INFO] [1794970210.230700801] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794970210.231429650] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[amcl-2] [INFO] [1794970210.831210919] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794970211.332293013] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794970211.931996776] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794970212.440616651] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794970213.031254521] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794970213.532388160] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794970213.888459135] [localization_monitor]: READY: operator confirmed
+[localization_monitor_node-3] [INFO] [1794970213.931050294] [localization_monitor]: READY: operator confirmed scan alignment
+[line_follow_node-4] [INFO] [1794970309.622562262] [line_follow]: order depart BTU15+BTU22-20261118T095155 BTU15+BTU22: taken
+[line_follow_node-4] [INFO] [1794970309.694583937] [line_follow]: line DONE -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794970311.671091362] [line_follow]: line ARMED -> RUNNING running
+[line_follow_node-4] [INFO] [1794970334.012961141] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-095214-hold-safety-stop--protective-field---dri.csv
+[line_follow_node-4] [INFO] [1794970334.014773873] [line_follow]: line RUNNING -> HOLD safety stop (protective field): drive torque removed
+[line_follow_node-4] [INFO] [1794970351.005173279] [line_follow]: line HOLD -> RUNNING resumed: the cause cleared and stayed clear
+[line_follow_node-4] [INFO] [1794970373.960049293] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-095253-hold-at-att--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794970373.962696672] [line_follow]: line RUNNING -> HOLD at ATT: press Start to go on
+[line_follow_node-4] [INFO] [1794970526.086740430] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794970528.093016603] [line_follow]: line ARMED -> RUNNING departed ATT
+[line_follow_node-4] [INFO] [1794970533.654385608] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-095533-kink.csv
+[line_follow_node-4] [INFO] [1794970554.318266398] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-095554-fork-j-n-ordered.csv
+[line_follow_node-4] [INFO] [1794970555.699114065] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-095555-fork-j-s-ordered.csv
+[line_follow_node-4] [INFO] [1794970572.216289967] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-095612-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794970625.097001399] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-095705-hold-the-i-o-island-reported-the-panel-i.csv
+[line_follow_node-4] [INFO] [1794970625.109157723] [line_follow]: line RUNNING -> HOLD the I/O island reported the panel image invalid
+[localization_monitor_node-3] [INFO] [1794970625.633019046] [localization_monitor]: LOST: stale: wheels
+[line_follow_node-4] [INFO] [1794970642.827365821] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794970644.827703499] [line_follow]: line ARMED -> RUNNING resumed on Start
+[line_follow_node-4] [INFO] [1794970651.843125500] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-095731-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794970665.220900321] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-095745-fork-j-lv-ordered.csv
+[line_follow_node-4] [INFO] [1794970735.800974151] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-095855-hold-at-r2-1--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794970735.804030762] [line_follow]: line RUNNING -> HOLD at R2-1: press Start to go on
+[line_follow_node-4] [INFO] [1794970802.070210376] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794970804.092623373] [line_follow]: line ARMED -> RUNNING departed R2-1
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[line_follow_node-4] [INFO] [1794970846.621892196] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-100046-hold-at-r2-3--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794970846.625560731] [line_follow]: line RUNNING -> HOLD at R2-3: press Start to go on
+[line_follow_node-4] [INFO] [1794970860.589813684] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794970862.592729656] [line_follow]: line ARMED -> RUNNING departed R2-3
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[line_follow_node-4] [INFO] [1794970962.981672394] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-100242-fork-j-ml-unjudged.csv
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[line_follow_node-4] [INFO] [1794970995.285118324] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-100315-fork-j-stem-ordered.csv
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[amcl-2] Over 90.000000% of the observations were not in the map - pf may have converged to wrong pose - integrating all observations
+[line_follow_node-4] [INFO] [1794971018.159336778] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-100338-fork-j-split-ordered.csv
+[line_follow_node-4] [INFO] [1794971037.710030082] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-100357-done-at-home-n2--btu-trip-btu15--btu22.csv
+[line_follow_node-4] [INFO] [1794971037.714292525] [line_follow]: line RUNNING -> DONE at HOME-N2: BTU trip BTU15, BTU22: served - unhitch the trolleys, then press START
+[line_follow_node-4] [INFO] [1794971037.718797997] [line_follow]: tape health: 318 bins -> /home/gvipc-evo-01/.amr/reports/tape_health/2026-11-18.jsonl
+[amcl-2] [INFO] [1794971040.751087021] [amcl]: initialPoseReceived
+[amcl-2] [WARN] [1794971040.751259893] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1794971040.751186 but the latest data is at time 1794971040.731783, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-2] [INFO] [1794971040.751305664] [amcl]: Setting pose (1794971040.751306): 0.004 -1.225 -0.078
+[localization_monitor_node-3] [INFO] [1794971040.752726948] [localization_monitor]: initial pose received: CHECKING
+[amcl-2] [INFO] [1794971040.831215608] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794971040.831298281] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[amcl-2] [INFO] [1794971041.432652453] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794971042.032169460] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794971042.531917014] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794971043.033223441] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794971043.633769308] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794971044.130739762] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794971044.352053603] [localization_monitor]: READY: operator confirmed
+[localization_monitor_node-3] [INFO] [1794971044.434128579] [localization_monitor]: READY: operator confirmed scan alignment
+[line_follow_node-4] [INFO] [1794971094.886012418] [line_follow]: order depart BTU24+BTU23-20261118T100500 BTU24+BTU23: taken
+[line_follow_node-4] [INFO] [1794971094.952711679] [line_follow]: line DONE -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794971096.911759885] [line_follow]: line ARMED -> RUNNING running
+[line_follow_node-4] [INFO] [1794971140.779111839] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-100540-hold-at-att--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794971140.781059591] [line_follow]: line RUNNING -> HOLD at ATT: press Start to go on
+[line_follow_node-4] [INFO] [1794971289.049613213] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794971291.053426627] [line_follow]: line ARMED -> RUNNING departed ATT
+[line_follow_node-4] [INFO] [1794971296.462930909] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-100816-kink.csv
+[line_follow_node-4] [INFO] [1794971317.488255992] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-100837-fork-j-n-ordered.csv
+[line_follow_node-4] [INFO] [1794971318.863818771] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-100838-fork-j-s-ordered.csv
+[line_follow_node-4] [INFO] [1794971334.523651477] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-100854-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794971391.682619024] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-100951-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794971395.142682718] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-100955-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794971400.108849775] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-101000-fork-j-lv-ordered.csv
+[line_follow_node-4] [INFO] [1794971465.824293311] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-101105-hold-at-r2-1--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794971465.826228136] [line_follow]: line RUNNING -> HOLD at R2-1: press Start to go on
+[line_follow_node-4] [INFO] [1794971510.308634850] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794971512.314678737] [line_follow]: line ARMED -> RUNNING departed R2-1
+[line_follow_node-4] [INFO] [1794971525.381490971] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-101205-hold-at-r2-2--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794971525.383355033] [line_follow]: line RUNNING -> HOLD at R2-2: press Start to go on
+[line_follow_node-4] [INFO] [1794971552.087978661] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794971554.093273581] [line_follow]: line ARMED -> RUNNING departed R2-2
+[line_follow_node-4] [INFO] [1794971619.141299770] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-101339-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794971651.379864093] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-101411-fork-j-stem-ordered.csv
+[line_follow_node-4] [INFO] [1794971676.520628429] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-101436-fork-j-split-ordered.csv
+[line_follow_node-4] [INFO] [1794971696.246307614] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-101456-done-at-home-n2--btu-trip-btu24--btu23.csv
+[line_follow_node-4] [INFO] [1794971696.249699286] [line_follow]: line RUNNING -> DONE at HOME-N2: BTU trip BTU24, BTU23: served - unhitch the trolleys, then press START
+[line_follow_node-4] [INFO] [1794971696.256194864] [line_follow]: tape health: 768 bins -> /home/gvipc-evo-01/.amr/reports/tape_health/2026-11-18.jsonl
+[line_follow_node-4] [INFO] [1794971696.334855940] [line_follow]: order depart BTU15+BTU20-20261118T101501 BTU15+BTU20: taken
+[line_follow_node-4] [INFO] [1794971719.013214242] [line_follow]: order depart BTU15+BTU20-20261118T101501 BTU15+BTU20: taken
+[line_follow_node-4] [INFO] [1794971719.069759532] [line_follow]: line DONE -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794971721.060213946] [line_follow]: line ARMED -> RUNNING running
+[line_follow_node-4] [INFO] [1794971761.629512114] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-101601-hold-at-att--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794971761.633152532] [line_follow]: line RUNNING -> HOLD at ATT: press Start to go on
+[line_follow_node-4] [INFO] [1794971872.216022154] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794971874.222058358] [line_follow]: line ARMED -> RUNNING departed ATT
+[line_follow_node-4] [INFO] [1794971879.866533370] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-101759-kink.csv
+[line_follow_node-4] [INFO] [1794971900.846655456] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-101820-fork-j-n-ordered.csv
+[line_follow_node-4] [INFO] [1794971902.242411783] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-101822-fork-j-s-ordered.csv
+[line_follow_node-4] [INFO] [1794971917.882759449] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-101837-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794971975.006602939] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-101934-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794971983.369338202] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-101943-fork-j-lv-ordered.csv
+[line_follow_node-4] [INFO] [1794972049.173205074] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-102049-hold-at-r2-1--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794972049.178260164] [line_follow]: line RUNNING -> HOLD at R2-1: press Start to go on
+[line_follow_node-4] [INFO] [1794972062.717200514] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794972064.720370385] [line_follow]: line ARMED -> RUNNING departed R2-1
+[line_follow_node-4] [INFO] [1794972105.249457527] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-102145-hold-at-r2-5--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794972105.251987074] [line_follow]: line RUNNING -> HOLD at R2-5: press Start to go on
+[line_follow_node-4] [INFO] [1794972154.417550787] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794972156.422162597] [line_follow]: line ARMED -> RUNNING departed R2-5
+[line_follow_node-4] [INFO] [1794972194.142906917] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-102314-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794972226.123879862] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-102346-fork-j-stem-ordered.csv
+[line_follow_node-4] [INFO] [1794972249.004279641] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-102408-fork-j-split-ordered.csv
+[line_follow_node-4] [INFO] [1794972268.329094527] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-102428-done-at-home-n2--btu-trip-btu15--btu20.csv
+[line_follow_node-4] [INFO] [1794972268.333927584] [line_follow]: line RUNNING -> DONE at HOME-N2: BTU trip BTU15, BTU20: served - unhitch the trolleys, then press START
+[line_follow_node-4] [INFO] [1794972268.340067429] [line_follow]: tape health: 765 bins -> /home/gvipc-evo-01/.amr/reports/tape_health/2026-11-18.jsonl
+[line_follow_node-4] [INFO] [1794972308.978891566] [line_follow]: order depart BTU14+BTU9-20261118T102514 BTU14+BTU9: taken
+[line_follow_node-4] [INFO] [1794972309.035169307] [line_follow]: line DONE -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794972311.002630409] [line_follow]: line ARMED -> RUNNING running
+[line_follow_node-4] [INFO] [1794972351.356666539] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-102551-hold-at-att--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794972351.358743812] [line_follow]: line RUNNING -> HOLD at ATT: press Start to go on
+[line_follow_node-4] [INFO] [1794972396.100217346] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794972398.105629052] [line_follow]: line ARMED -> RUNNING departed ATT
+[line_follow_node-4] [INFO] [1794972403.712283231] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-102643-kink.csv
+[line_follow_node-4] [INFO] [1794972424.651732888] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-102704-fork-j-n-ordered.csv
+[line_follow_node-4] [INFO] [1794972426.028590645] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-102706-fork-j-s-ordered.csv
+[line_follow_node-4] [INFO] [1794972441.671037688] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-102721-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794972498.836336606] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-102818-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794972502.234184459] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-102822-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794972507.192472341] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-102827-fork-j-lv-ordered.csv
+[line_follow_node-4] [INFO] [1794972590.175263118] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-102950-hold-at-r2-2--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794972590.177722420] [line_follow]: line RUNNING -> HOLD at R2-2: press Start to go on
+[line_follow_node-4] [INFO] [1794972654.903180534] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794972656.908007948] [line_follow]: line ARMED -> RUNNING departed R2-2
+[line_follow_node-4] [INFO] [1794972706.920028926] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-103146-hold-at-r2-7--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794972706.923446715] [line_follow]: line RUNNING -> HOLD at R2-7: press Start to go on
+[line_follow_node-4] [INFO] [1794972725.304007052] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794972727.308131038] [line_follow]: line ARMED -> RUNNING departed R2-7
+[line_follow_node-4] [INFO] [1794972747.118831789] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-103227-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794972779.453216125] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-103259-fork-j-stem-ordered.csv
+[line_follow_node-4] [INFO] [1794972802.497352074] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-103322-fork-j-split-ordered.csv
+[line_follow_node-4] [INFO] [1794972822.258394650] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-103342-done-at-home-n2--btu-trip-btu14--btu9--s.csv
+[line_follow_node-4] [INFO] [1794972822.261304247] [line_follow]: line RUNNING -> DONE at HOME-N2: BTU trip BTU14, BTU9: served - unhitch the trolleys, then press START
+[line_follow_node-4] [INFO] [1794972822.267767236] [line_follow]: tape health: 754 bins -> /home/gvipc-evo-01/.amr/reports/tape_health/2026-11-18.jsonl
+[line_follow_node-4] [INFO] [1794972836.802322662] [line_follow]: order depart BTU23+BTU12-20261118T103402 BTU23+BTU12: taken
+[line_follow_node-4] [INFO] [1794972836.865413972] [line_follow]: line DONE -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794972838.847486495] [line_follow]: line ARMED -> RUNNING running
+[line_follow_node-4] [INFO] [1794972881.659653888] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-103441-hold-at-att--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794972881.662176581] [line_follow]: line RUNNING -> HOLD at ATT: press Start to go on
+[line_follow_node-4] [INFO] [1794972893.404192784] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794972895.408289212] [line_follow]: line ARMED -> RUNNING departed ATT
+[line_follow_node-4] [INFO] [1794972900.734697166] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-103500-kink.csv
+[line_follow_node-4] [INFO] [1794972921.538547256] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-103521-fork-j-n-ordered.csv
+[line_follow_node-4] [INFO] [1794972922.934077550] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-103522-fork-j-s-ordered.csv
+[line_follow_node-4] [INFO] [1794972939.492834017] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-103539-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794972995.753215296] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-103635-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794973004.115813526] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-103644-fork-j-lv-ordered.csv
+[line_follow_node-4] [INFO] [1794973078.157785940] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-103758-hold-at-r2-2--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794973078.159726644] [line_follow]: line RUNNING -> HOLD at R2-2: press Start to go on
+[line_follow_node-4] [INFO] [1794973082.745829125] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794973084.752545068] [line_follow]: line ARMED -> RUNNING departed R2-2
+[line_follow_node-4] [INFO] [1794973108.145153785] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-103828-hold-at-r2-4--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794973108.149360738] [line_follow]: line RUNNING -> HOLD at R2-4: press Start to go on
+[line_follow_node-4] [INFO] [1794973120.266391623] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794973122.268756171] [line_follow]: line ARMED -> RUNNING departed R2-4
+[line_follow_node-4] [INFO] [1794973159.554414510] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-103919-hold-safety-stop--protective-field---dri.csv
+[line_follow_node-4] [INFO] [1794973159.557443222] [line_follow]: line RUNNING -> HOLD safety stop (protective field): drive torque removed
+[line_follow_node-4] [INFO] [1794973227.887205452] [line_follow]: line HOLD -> RUNNING resumed: the cause cleared and stayed clear
+[line_follow_node-4] [INFO] [1794973238.219706924] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-104038-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794973270.379910384] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-104110-fork-j-stem-ordered.csv
+[localization_monitor_node-3] [INFO] [1794973287.331326788] [localization_monitor]: LOST: scan passes through mapped obstacles (15 % of beams)
+[line_follow_node-4] [INFO] [1794973293.261616196] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-104133-fork-j-split-ordered.csv
+[line_follow_node-4] [INFO] [1794973312.961424597] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-104152-done-at-home-n2--btu-trip-btu23--btu12.csv
+[line_follow_node-4] [INFO] [1794973312.963857244] [line_follow]: line RUNNING -> DONE at HOME-N2: BTU trip BTU23, BTU12: served - unhitch the trolleys, then press START
+[line_follow_node-4] [INFO] [1794973312.969814588] [line_follow]: tape health: 771 bins -> /home/gvipc-evo-01/.amr/reports/tape_health/2026-11-18.jsonl
+[amcl-2] [INFO] [1794973316.007893091] [amcl]: initialPoseReceived
+[amcl-2] [WARN] [1794973316.008078248] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1794973316.007998 but the latest data is at time 1794973315.993532, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-2] [INFO] [1794973316.008124914] [amcl]: Setting pose (1794973316.008125): 0.004 -1.225 -0.078
+[localization_monitor_node-3] [INFO] [1794973316.009763487] [localization_monitor]: initial pose received: CHECKING
+[amcl-2] [INFO] [1794973316.030308924] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794973316.031738985] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[amcl-2] [INFO] [1794973316.531358915] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794973317.032203503] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794973317.632251960] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794973318.231009673] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794973318.833597202] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794973319.331527790] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794973319.832088879] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794973319.909076594] [localization_monitor]: READY: operator confirmed
+[localization_monitor_node-3] [INFO] [1794973319.931927891] [localization_monitor]: READY: operator confirmed scan alignment
+[line_follow_node-4] [INFO] [1794973329.984441157] [line_follow]: order depart MRU1+MRU2-20261118T104215 MRU1+MRU2: taken
+[line_follow_node-4] [INFO] [1794973330.048177734] [line_follow]: line DONE -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794973332.010015288] [line_follow]: line ARMED -> RUNNING running
+[line_follow_node-4] [INFO] [1794973377.080522368] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-104257-hold-at-att--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794973377.082276818] [line_follow]: line RUNNING -> HOLD at ATT: press Start to go on
+[line_follow_node-4] [INFO] [1794973379.266459316] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794973381.292084668] [line_follow]: line ARMED -> RUNNING departed ATT
+[line_follow_node-4] [INFO] [1794973405.816100619] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-104325-fork-j-n-ordered.csv
+[line_follow_node-4] [INFO] [1794973521.777089429] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-104521-hold-at-mw-1--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794973521.779800340] [line_follow]: line RUNNING -> HOLD at MW-1: press Start to go on
+[line_follow_node-4] [INFO] [1794973578.388170908] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794973580.390721012] [line_follow]: line ARMED -> RUNNING departed MW-1
+[line_follow_node-4] [INFO] [1794973596.840832381] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-104636-hold-at-mw-2--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794973596.843908274] [line_follow]: line RUNNING -> HOLD at MW-2: press Start to go on
+[line_follow_node-4] [INFO] [1794973597.808632701] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794973599.815532749] [line_follow]: line ARMED -> RUNNING departed MW-2
+[line_follow_node-4] [INFO] [1794973612.980212106] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-104652-uturn-done.csv
+[line_follow_node-4] [INFO] [1794973622.820658048] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-104702-hold-at-me-2--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794973622.822684354] [line_follow]: line RUNNING -> HOLD at ME-2: press Start to go on
+[line_follow_node-4] [INFO] [1794973654.008697022] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794973656.010784121] [line_follow]: line ARMED -> RUNNING departed ME-2
+[line_follow_node-4] [INFO] [1794973672.479997781] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-104752-hold-at-me-1--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794973672.483425550] [line_follow]: line RUNNING -> HOLD at ME-1: press Start to go on
+[line_follow_node-4] [INFO] [1794973730.309451998] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794973732.312389447] [line_follow]: line ARMED -> RUNNING departed ME-1
+[line_follow_node-4] [INFO] [1794973772.599752649] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-104932-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794973774.598077965] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-104934-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794973777.050198725] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-104937-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794973811.842429445] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-105011-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794973838.586974576] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-105038-fork-j-stem-ordered.csv
+[line_follow_node-4] [INFO] [1794973861.542197820] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-105101-fork-j-split-ordered.csv
+[line_follow_node-4] [INFO] [1794973861.682070469] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-105101-kink.csv
+[line_follow_node-4] [INFO] [1794973883.666287597] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-105123-done-at-home-n2--mru-trip-mru1--mru2--se.csv
+[line_follow_node-4] [INFO] [1794973883.668294245] [line_follow]: line RUNNING -> DONE at HOME-N2: MRU trip MRU1, MRU2: served - unhitch the trolleys, then press START
+[line_follow_node-4] [INFO] [1794973883.674056134] [line_follow]: tape health: 663 bins -> /home/gvipc-evo-01/.amr/reports/tape_health/2026-11-18.jsonl
+[line_follow_node-4] [INFO] [1794973902.806581434] [line_follow]: order depart BTU16+BTU22-20261118T105148 BTU16+BTU22: taken
+[line_follow_node-4] [INFO] [1794973902.867144840] [line_follow]: line DONE -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794973904.850355186] [line_follow]: line ARMED -> RUNNING running
+[line_follow_node-4] [INFO] [1794973946.723140730] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-105226-hold-at-att--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794973946.725816252] [line_follow]: line RUNNING -> HOLD at ATT: press Start to go on
+[line_follow_node-4] [INFO] [1794973967.868438075] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794973969.870892311] [line_follow]: line ARMED -> RUNNING departed ATT
+[line_follow_node-4] [INFO] [1794973971.440989063] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-105251-hold-safety-stop--protective-field---dri.csv
+[line_follow_node-4] [INFO] [1794973971.444547339] [line_follow]: line RUNNING -> HOLD safety stop (protective field): drive torque removed
+[line_follow_node-4] [INFO] [1794973978.088761486] [line_follow]: line HOLD -> RUNNING resumed: the cause cleared and stayed clear
+[line_follow_node-4] [INFO] [1794974001.098782226] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-105321-fork-j-n-ordered.csv
+[line_follow_node-4] [INFO] [1794974002.478547185] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-105322-fork-j-s-ordered.csv
+[line_follow_node-4] [INFO] [1794974017.918735663] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-105337-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794974051.396982974] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-105411-hold-the-i-o-island-reported-the-panel-i.csv
+[line_follow_node-4] [INFO] [1794974051.398269241] [line_follow]: line RUNNING -> HOLD the I/O island reported the panel image invalid
+[localization_monitor_node-3] [INFO] [1794974051.433583628] [localization_monitor]: LOST: stale: scan

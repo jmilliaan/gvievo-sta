@@ -145,7 +145,7 @@ def test_a_btu_press_makes_no_call_with_btu_calls_off(tmp_path):
     rig = Rig(tmp_path, mqtt=True, send_orders=True, edit=btu_on(btu_calls=False))
     try:
         assert press(rig, "BTU19") is None
-        assert "BTU calls are switched off" in rig.snapshot()["machines"]["BTU19"]["note"]
+        assert "panggilan BTU nonaktif" in rig.snapshot()["machines"]["BTU19"]["note"]
     finally:
         rig.close()
 
@@ -185,7 +185,7 @@ def test_mru_calls_off_makes_an_mru_press_not_served(tmp_path):
     try:
         rig.feed(press_event("MRU2", "C"))
         assert rig.station.calls.open_for("MRU2") is None and rig.link.published == []
-        assert "MRU calls are switched off" in rig.snapshot()["machines"]["MRU2"]["note"]
+        assert "panggilan MRU nonaktif" in rig.snapshot()["machines"]["MRU2"]["note"]
     finally:
         rig.close()
 

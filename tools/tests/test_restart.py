@@ -160,12 +160,12 @@ def test_adopted_with_another_open_call_warns(tmp_path, after):
     existing = rig.station.calls.open_for("MRU3")
     rig.feed(state_message(rig, trip_doc("AT_ATTACH", O)))
     assert len(rig.station.calls.open_calls()) == 2 and existing in rig.station.calls.open_calls()
-    assert "A person must look" in rig.alerts()
+    assert "Perlu dicek operator" in rig.alerts()
     rig.clock.advance(5)
     rig.feed(state_message(rig, trip_doc("AT_ATTACH", O)))
     assert rig.link.published == []  # free checks 4 and 6 hold the waiting call back
     rig.feed(state_message(rig, trip_doc("Closed", O)))
-    assert "A person must look" not in rig.alerts()
+    assert "Perlu dicek operator" not in rig.alerts()
 
 
 def test_finished_old_order_is_not_adopted(tmp_path, after):

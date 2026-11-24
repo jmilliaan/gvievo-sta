@@ -1,12 +1,15 @@
 """Builds the contract's order and cancelOrder messages. Pure. The trolley type is never an input.
 
 An order serves one machine, or two of one group (a pair), closer machine first: circuit order, the first met on the
-lap. MRU: MW-1 first. BTU: R2-1 (BTU24 and BTU16) first (contract v1.3 and v1.4, owner 2026-11-12/13/14).
+lap. MRU: MW-1 first. BTU: R2-0 (BTU16) first, then R2-1 (BTU24 and BTU15) (contract v1.3 to v1.5, owner
+2026-11-12/13/14/17).
 Contract v1.2 section 2: one MRU keeps the v1.1 shape and action ids exactly. Every other shape names its stop actions
 by their node.
 Contract v1.4: BTU9-16 face BTU17-24 and share their stops. Two machines facing each other are one stop with one
-START. A swap stop's wait action names its machines when they are not just the stop's own BTU17-24 machine, so every
-v1.3 order is unchanged.
+START. A swap stop's wait action names its machines when they are not just the stop's own machine, so every v1.3
+order is unchanged.
+Contract v1.5 (owner's drawing, 2026-11-17): the facing side shifted by one. R2-k is BTU(25-k) and BTU(16-k) for k 1 to
+7, R2-8 is BTU17 alone, and BTU16 alone has its own stop R2-0, the first met on the lap. BTU17-24 orders are unchanged.
 """
 import re
 from datetime import timedelta
@@ -20,10 +23,14 @@ MACHINES = {
     "MRU3": ("MW-3", "ME-3"),
     "MRU4": ("MW-4", "ME-4"),
 }
-# The BTU machines an order can name: {machine: swap node}, in circuit order. R2-k is BTU(25-k) on the BTU17-24 side
-# and BTU(17-k) facing it (v1.4). At one stop the BTU17-24 side comes first.
-SWAPS = {name: f"R2-{k}" for k in range(1, 9) for name in (f"BTU{25 - k}", f"BTU{17 - k}")}
-OWN = {f"R2-{k}": f"BTU{25 - k}" for k in range(1, 9)}  # the machine a v1.3 stop serves when it names none
+# The BTU machines an order can name: {machine: swap node}, in circuit order (v1.5). R2-0 is BTU16 alone. R2-k is
+# BTU(25-k) on the BTU17-24 side and BTU(16-k) facing it, for k 1 to 7. R2-8 is BTU17 alone. At one stop the
+# BTU17-24 side comes first.
+SWAPS = {"BTU16": "R2-0",
+         **{name: f"R2-{k}" for k in range(1, 8) for name in (f"BTU{25 - k}", f"BTU{16 - k}")},
+         "BTU17": "R2-8"}
+# The machine a stop serves when its wait names none: the BTU17-24 machine, and BTU16 at R2-0.
+OWN = {"R2-0": "BTU16", **{f"R2-{k}": f"BTU{25 - k}" for k in range(1, 9)}}
 GROUPS = {"MRU": tuple(MACHINES), "BTU": tuple(SWAPS)}
 GROUP_OF = {machine: group for group, members in GROUPS.items() for machine in members}
 CIRCUIT = list(MACHINES) + list(SWAPS)  # one list, so sorting within a group is circuit order
@@ -55,7 +62,7 @@ def machines_of(order_id):
 
 
 def swap_stops(machines):
-    """[(node, [machines])] in driving order. Two machines facing each other share one stop (v1.4)."""
+    """[(node, [machines])] in driving order. Two machines facing each other share one stop (v1.4, v1.5)."""
     stops = {}
     for machine in circuit_order(machines):
         stops.setdefault(SWAPS[machine], []).append(machine)

@@ -12,7 +12,7 @@ from . import calls as c
 from . import contract, dispatch, leds, orders, persist
 from .applog import AppLog
 from .calls import CallList, CannotCancel, UnknownBanner, UnknownCall
-from .config import BTU9_16, NOT_YET_SERVED
+from .config import BTU9_16, NOT_YET_SERVED, TYPES
 from .mapping import LED_BY_STATE, map_state, refs
 from .presses import Ambiguous, Press, PressDetector, Samples, Stuck, StuckCleared, TooShort
 
@@ -126,6 +126,7 @@ class Station:
         self.save_ok = True
         self.next_save_retry = None
         self.outcomes = {}
+        self.added = 0  # calls added from the PC (POST /api/calls/add); their Press.rise counts down from -1
         self.stuck = {}
         self.notes = {}
         self.unmapped = {}
@@ -158,7 +159,7 @@ class Station:
         self._set_led_intents()
         if problem:
             self.log.event("load_bad", path=str(self.calls_path), error=problem)
-            self._banner("load_bad", None, f"Saved call list could not be read: {problem}")
+            self._banner("load_bad", None, f"Daftar panggilan tersimpan tidak bisa dibaca: {problem}")
             self.save()
 
     def _make_writers(self):
@@ -301,23 +302,23 @@ class Station:
         self.log.event("press", machine=press.machine, type=press.type, on_time=press.on_time)
         group = orders.group_of(press.machine)
         switched_on = {"MRU": self.cc.mru_calls, "BTU": self.cc.btu_calls}.get(group, False)
-        why = f"{group} calls are switched off on the station (calling.dispatch.{(group or '').lower()}.calls)"
+        why = f"panggilan {group} nonaktif di stasiun (calling.dispatch.{(group or '').lower()}.calls)"
         if switched_on and press.machine in BTU9_16:
             if press.machine not in self.cc.machines:
-                switched_on, why = False, "BTU9-16 LEDs are not in the config, so they are not served"
+                switched_on, why = False, "LED BTU9-16 tidak ada di config, jadi tidak dilayani"
             elif not self.cc.btu9_16_calls:
-                switched_on, why = False, "BTU9-16 calls are switched off (calling.dispatch.btu.btu9_16_calls)"
+                switched_on, why = False, "panggilan BTU9-16 nonaktif (calling.dispatch.btu.btu9_16_calls)"
         for label, row, _ in NOT_YET_SERVED:
             if press.machine in row:
-                why = f"{label} have no AGV route yet: AGV-02's road and stops are not mapped (contract v1.5)"
+                why = f"{label} belum punya rute AGV: jalur dan stop AGV-02 belum dipetakan (contract v1.5)"
         if switched_on and press.machine not in self.cc.owner:
-            switched_on, why = False, "no AGV serves this machine (calling.agvs machines)"
+            switched_on, why = False, "tidak ada AGV yang melayani mesin ini (calling.agvs machines)"
         if not switched_on:
             # No call: the AGV would refuse the order, and a refused call holds up the queue.
             self.outcomes[(press.machine, press.rise)] = "not_served"
             self.log.event("press_not_served", machine=press.machine, type=press.type)
             self.notes[press.machine] = (self.clock() + NOT_SERVED_SHOWN_S,
-                                         f"{press.machine}: press seen, no call made. {why}")
+                                         f"{press.machine}: tombol terbaca, panggilan tidak dibuat. {why}")
             return
         # Taken even with the AGV out of contact (owner, 2026-11-11): it waits, and nothing is sent without a fresh
         # state.
@@ -342,7 +343,7 @@ class Station:
         elif isinstance(event, Ambiguous):
             self.log.event("press_ambiguous", machine=event.machine, channels=list(event.channels))
             self.notes[event.machine] = (self.clock() + AMBIGUOUS_SHOWN_S,
-                                         f"{event.machine}: two buttons pressed, press one")
+                                         f"{event.machine}: dua tombol ditekan, tekan satu saja")
         elif isinstance(event, Stuck):
             self.log.event("button_stuck", machine=event.machine, type=event.type, channel=event.channel,
                            seconds=event.seconds)
@@ -385,7 +386,32 @@ class Station:
             return self._ack_command(number)
         if kind == "go":
             return self._go_command(number)
+        if kind == "add":
+            return self._add_command(*number)
         return 404, {"ok": False, "error": "unknown command"}
+
+    def _add_command(self, machine, kind):
+        """Owner, 2026-11-18 (tools/add_call.py): queues a call from the station PC. It goes through _on_press, so it
+        gets every check a button press gets: the group switched on, an AGV serving the machine, one open call per
+        machine. A press it is not: it is logged as call_add_requested first."""
+        if machine not in self.cc.machines:
+            return 404, {"ok": False, "error": f"unknown machine {machine}"}
+        if kind is not None and (len(kind) != 1 or kind not in TYPES):
+            return 400, {"ok": False, "error": f"type must be one of {', '.join(TYPES)}, not {kind}"}
+        self.added += 1
+        press = Press(machine=machine, type=kind, channel=-1, t_first=self.clock(), on_time=0.0, rise=-self.added)
+        self.log.event("call_add_requested", machine=machine, type=kind)
+        self._on_press(press)
+        outcome = self.outcomes.pop((machine, press.rise), None)
+        if outcome == "call":
+            call = self.calls.open_for(machine)
+            return 200, {"ok": True, "result": "queued", "seq": call.seq, "machine": machine, "type": kind}
+        if outcome == "ignored":
+            call = self.calls.open_for(machine)
+            return 409, {"ok": False, "error": f"{machine} already has an open call {call.seq} ({call.state}); "
+                                               "a new one can be added once it closes"}
+        note = self.notes.get(machine)
+        return 409, {"ok": False, "error": note[1] if note else f"{machine}: no call made"}
 
     def _go_command(self, seq):
         """Send now (owner, 2026-11-12): a call waiting for a second call of its group stops waiting. It still goes only when
@@ -553,18 +579,18 @@ class Station:
     def _abort(self, call, doc, row_number):
         """One trip, one banner: a pair's two calls end together."""
         ended = [call, *self.calls.mates(call)]
-        names = " and ".join(x.machine or f"Unknown machine (order {x.order_id})" for x in ended)
+        names = " dan ".join(x.machine or f"Mesin tidak diketahui (order {x.order_id})" for x in ended)
         if len(ended) > 1:
-            tail = "It may be holding trolleys. Both machines must press again."
+            tail = "AGV mungkin masih membawa trolley. Kedua mesin harus menekan tombol lagi."
         else:
-            tail = "It may be holding a trolley. The machine must press again."
+            tail = "AGV mungkin masih membawa trolley. Mesin harus menekan tombol lagi."
         for x in ended:
             before = x.state
             self.calls.finish(x, c.ABORTED)
             self.log.event("call_aborted", seq=x.seq, machine=x.machine, type=x.type, order_id=x.order_id,
                            **{"from": before}, to=c.ABORTED, row=row_number)
         self._banner("aborted", call.seq,
-                     f"{names} trip aborted at {doc['lastNodeId'] or 'unknown'}. Recover the AGV by hand. {tail}")
+                     f"Trip {names} terhenti di {doc['lastNodeId'] or 'tidak diketahui'}. Pulihkan AGV secara manual. {tail}")
         self.save()
 
     def _read_refusal(self, call, doc):
@@ -588,9 +614,9 @@ class Station:
             call.send_stop = stopped.send_stop
             self.save()
             return
-        names = " and ".join(x.machine for x in [call, *self.calls.mates(call)])
+        names = " dan ".join(x.machine for x in [call, *self.calls.mates(call)])
         banner = self.calls.stop_sending(
-            call, text, f"{names} refused by the AGV: {text}. Cancel the call, or fix it and acknowledge to retry.",
+            call, text, f"{names} ditolak AGV: {text}. Batalkan panggilan, atau perbaiki lalu tekan OK untuk mencoba lagi.",
             self.wall())
         self.log.event("banner_raised", id=banner["id"], kind=banner["kind"], seq=call.seq)
         self.log.event("send_stopped", seq=call.seq, machine=call.machine, order_id=call.order_id, why=text,
@@ -608,7 +634,7 @@ class Station:
             self.cancel_watch.pop(call.seq, None)
             self.save()
             self.log.event("cancel_result", seq=call.seq, order_id=call.order_id, result="too late")
-            self.notes[call.machine] = (self.clock() + TOO_LATE_SHOWN_S, f"{call.machine}: too late to cancel")
+            self.notes[call.machine] = (self.clock() + TOO_LATE_SHOWN_S, f"{call.machine}: terlambat untuk dibatalkan")
             self._apply_row(call, map_state(call.order_id, call.shown, doc, call.machine), doc)
         elif doc["orderId"] == call.order_id:
             if doc["nodeStates"]:
@@ -658,8 +684,8 @@ class Station:
             self.log.event("call_new", seq=call.seq, machine=machine, type=None, order_id=order_id, to=state,
                            adopted=True)
             if other:
-                self.warnings[call.seq] = (f"{machine}: adopted order {order_id} beside open call #{other.seq}. "
-                                           "A person must look.")
+                self.warnings[call.seq] = (f"{machine}: order {order_id} diambil alih di samping panggilan #{other.seq}. "
+                                           "Perlu dicek operator.")
 
     def _drop_ended_warnings(self):
         for seq in [s for s in self.warnings if s not in {x.seq for x in self.calls.open_calls()}]:
@@ -856,8 +882,8 @@ class Station:
                 note = self.notes.get(machine)
                 note_text = note[1] if note and now < note[0] else ""
                 if not note_text and machine in self.stuck:
-                    note_text = (f"{machine}: button {self.stuck[machine]} still on, "
-                                 "other buttons do nothing until it is released")
+                    note_text = (f"{machine}: tombol {self.stuck[machine]} masih menyala, "
+                                 "tombol lain tidak berfungsi sampai tombol itu dilepas")
                 call = self.calls.open_for(machine)
                 intent = self._led_intent(machine)
                 if not online:
@@ -942,23 +968,23 @@ class Station:
     def _alerts(self):
         alerts = []
         if not self.save_ok:
-            alerts.append("call list not saved")
+            alerts.append("daftar panggilan tidak tersimpan")
         for ip, channels in self.unmapped.items():
             if channels:
                 names = ", ".join(f"DO{channel:X}" for channel in channels)
-                alerts.append(f"{ip}: unmapped output on: {names}")
+                alerts.append(f"{ip}: output tanpa mapping menyala: {names}")
         alerts.extend(self.warnings.values())
         for ip, writer in self.writers.items():
             for channel, machine in self.cc.leds[ip].items():
                 status = writer.channel_status(channel)
                 if status == "mismatch":
-                    alerts.append(f"LED_MISMATCH: {machine}: output does not match what was written")
+                    alerts.append(f"LED_MISMATCH: {machine}: output tidak sesuai yang ditulis")
                 elif status == "stopped":
-                    alerts.append(f"WRITER_STOPPED: {ip}: LED writes stopped until restart, buttons still work")
+                    alerts.append(f"WRITER_STOPPED: {ip}: tulis LED berhenti sampai restart, tombol tetap berfungsi")
         if self.cc.cycle_warn:
             for machine, count in self._cycle_counts().items():
                 if count >= self.cc.cycle_warn:
-                    alerts.append(f"{machine}: LED relay at {count} switch cycles, check it")
+                    alerts.append(f"{machine}: relay LED sudah {count} siklus, cek relay")
         return list(dict.fromkeys(alerts))
 
     def _build_snapshot(self, now):

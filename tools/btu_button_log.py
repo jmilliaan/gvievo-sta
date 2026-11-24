@@ -183,8 +183,9 @@ def overlapping(presses):
     return pairs
 
 
-def summary(presses, outages, expected=EXPECTED, row=ROW):
-    """The verdict, as (passed, lines). Pure, so that it can be tested. BTU9-16 passes its own row."""
+def summary(presses, outages, expected=EXPECTED, row=ROW, check=None):
+    """The verdict, as (passed, lines). Pure, so that it can be tested. BTU9-16 passes its own row. `check` replaces
+    check_order (tools/full_button_log.py: groups in order, machines in any order)."""
     EXPECTED, ROW = expected, row  # noqa: N806
     counted = sorted((p for p in presses if p.on_s >= MIN_ON_S), key=lambda p: p.start)
     short = [p for p in presses if p.on_s < MIN_ON_S]
@@ -192,7 +193,7 @@ def summary(presses, outages, expected=EXPECTED, row=ROW):
     unassigned = [p for p in counted if not p.name]
     seen = {p.name for p in known}
     missing = [name for name in EXPECTED if name not in seen]
-    problems, repeats = check_order([p.name for p in known], EXPECTED)
+    problems, repeats = (check or check_order)([p.name for p in known], EXPECTED)
     pairs = overlapping(counted)
     passed = not (missing or problems or unassigned or pairs or short or outages)
 

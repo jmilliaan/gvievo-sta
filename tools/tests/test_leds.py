@@ -348,7 +348,7 @@ def test_three_failures_stop_writer_reads_continue(tmp_path, mode):
 def test_unmapped_output_on_warns_never_written(tmp_path):
     instance = LedRig(tmp_path, before_start=lambda r: r.sim.set_do(3, True))
     try:
-        wait_until(lambda: "unmapped output on: DO3" in " ".join(instance.station.snapshot["alerts"]), what="the warning")
+        wait_until(lambda: "output tanpa mapping menyala: DO3" in " ".join(instance.station.snapshot["alerts"]), what="the warning")
         assert instance.writes(3) == [] and instance.sim.do[3] is True
         assert sum(e["event"] == "unmapped_do_on" for e in instance.log_events()) == 1
     finally:

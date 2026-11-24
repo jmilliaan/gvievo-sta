@@ -76,7 +76,7 @@ CASES = {
     "trolley_unknown": case(agv={"trolley": "unknown"}),
     "flags_off": case(flags={"mqtt": True, "send_orders": False, "led_writes": False}, queue=[{}]),
     "banner_red": case(banners=[{"id": 1, "kind": "aborted", "seq": 2, "text": "MRU2 trip aborted at ATT.", "raised_at": ""}]),
-    "alert_red": case(alerts=["call list not saved"]),
+    "alert_red": case(alerts=["daftar panggilan tidak tersimpan"]),
     "send_stop": case(queue=[{"send_stop": "NO_ROUTE_TO_TARGET x"}, {"seq": 18, "machine": "MRU1", "type": "A"}]),
     "cancelling": case(queue=[{"cancelling": True}]),
     "dead": {"core": "dead"},
@@ -102,6 +102,10 @@ CASES = {
                         queue=[{}, {"seq": 18, "machine": "MRU1", "type": "A"}]),
     "not_ready_alone": case(agv={"not_free_reasons": ["NOT_READY"], "free": False}),
     "pair_pickup": pair_case("AT_PICKUP", "AT_PICKUP"),
+    "pair_pickup_ef": case(current=dict(CALL, seq=21, machine="MRU1", type="F", order_id=PAIR_ID, pair=["MRU3"]),
+                           trip=[dict(CALL, seq=21, machine="MRU1", type="F", order_id=PAIR_ID, pair=["MRU3"]),
+                                 dict(CALL, seq=20, machine="MRU3", type="G", order_id=PAIR_ID, pair=["MRU1"])],
+                           queue=[{"seq": 22, "machine": "MRU2", "type": "E"}, {"seq": 23, "machine": "MRU4", "type": "A"}]),
     "pair_near_release": pair_case("AT_RELEASE", "TO_MACHINE"),
     "pair_far_release": pair_case("AWAY", "AT_RELEASE"),
     "pair_far_take": pair_case("AWAY", "AT_ATTACH"),
@@ -219,36 +223,36 @@ def test_core_dead_through_the_real_page(tmp_path):
         dom = dump_dom(server.url, tmp_path, budget_ms=1500)
     finally:
         server.close()
-    assert "STATION NOT RUNNING" in dom and "All unknown" in dom
+    assert "STASIUN TIDAK BERJALAN" in dom and "Semua tidak diketahui" in dom
 
 
 def test_a_frozen_call_shows_no_old_facts(rendered):
     for name in ("stale", "broker_down", "not_online", "startup"):
         assert "Field:" not in rendered[name]["text"] and "Trolley:" not in rendered[name]["text"], name
-    assert "Field: clear" in rendered["at_pickup"]["text"]
+    assert "Field: bersih" in rendered["at_pickup"]["text"]
 
 
 def test_only_the_next_call_repeats_why_the_agv_is_not_free(rendered):
     text = rendered["two_waiting"]["text"]
     # Once in the idle panel, once on the next call's row, and not on the row behind it.
-    assert text.count("no recent message from the AGV") == 2 and "waiting in line" in text
+    assert text.count("tidak ada pesan baru dari AGV") == 2 and "menunggu giliran" in text
 
 
 def test_a_bare_not_ready_label_is_dropped_beside_its_reasons(rendered):
-    assert "AGV not ready" not in rendered["localization"]["text"]
-    assert "AGV not ready" in rendered["not_ready_alone"]["text"]
+    assert "AGV belum siap" not in rendered["localization"]["text"]
+    assert "AGV belum siap" in rendered["not_ready_alone"]["text"]
 
 
 def test_idle_says_why_the_next_call_would_not_go(rendered):
-    assert "AGV not free" in rendered["torque"]["currentHtml"] and "check the E-stop" in rendered["torque"]["currentHtml"]
-    assert "AGV ready for orders" in rendered["ok"]["text"]
+    assert "AGV tidak bebas" in rendered["torque"]["currentHtml"] and "cek E-stop" in rendered["torque"]["currentHtml"]
+    assert "AGV siap menerima order" in rendered["ok"]["text"]
 
 
 def test_free_agv_never_says_ready_when_nothing_is_going_out(rendered):
     stopped = rendered["send_stop"]["text"]
-    assert "AGV ready for orders" not in stopped and "Waiting for a person" in stopped
-    assert "MRU3 is not being sent: see the banner" in stopped
-    assert "AGV ready for orders" not in rendered["flags_off"]["text"] and "AGV free, orders off" in rendered["flags_off"]["text"]
+    assert "AGV siap menerima order" not in stopped and "Menunggu operator" in stopped
+    assert "MRU3 tidak dikirim: lihat banner" in stopped
+    assert "AGV siap menerima order" not in rendered["flags_off"]["text"] and "AGV bebas, order nonaktif" in rendered["flags_off"]["text"]
 
 
 def test_the_real_station_renders_through_the_real_page(tmp_path):
@@ -273,16 +277,16 @@ def test_the_real_station_renders_through_the_real_page(tmp_path):
         httpd.shutdown()
         httpd.server_close()
         world.close()
-    assert "Hitch empty trolley C, then press START on the AGV." in dom
+    assert "Pasang trolley kosong type C, lalu tekan START di AGV." in dom
     assert 'class="trolley-type ">C<' in dom and ">AGV1: ONLINE, AUTOMATIC<" in dom
-    assert re.search(r'class="step\s+now"[^>]*>Pickup<', dom)
-    assert "Modules 2/2" in dom and "Trolley: none" in dom and "LED would be solid" in dom
+    assert re.search(r'class="step\s+now"[^>]*>Di store<', dom)
+    assert "Module 2/2" in dom and "Trolley: tidak ada" in dom and "LED akan solid" in dom
 
 
 def test_steps_mark_where_the_trip_is(rendered):
     html = rendered["at_pickup"]["currentHtml"]
-    assert re.search(r'class="step\s+now"[^>]*aria-current="step"[^>]*>Pickup<', html)
-    assert re.search(r'class="step done\s*">To pickup<', html)
+    assert re.search(r'class="step\s+now"[^>]*aria-current="step"[^>]*>Di store<', html)
+    assert re.search(r'class="step done\s*">Ke store<', html)
     assert 'class="steps"' not in rendered["ok"]["currentHtml"]
 
 
@@ -293,15 +297,15 @@ def test_page_loads_nothing_from_outside():
 
 def test_core_dead_shows_station_not_running(rendered):
     dead = rendered["dead"]
-    assert "STATION NOT RUNNING" in dead["text"] and "Restart the station" in dead["text"]
+    assert "STASIUN TIDAK BERJALAN" in dead["text"] and "Restart stasiun" in dead["text"]
     assert "tag-bad" in dead["strip"] and "dead" in dead["current"]
-    assert "All unknown" in dead["text"] and "Queue unknown" in dead["text"] and dead["buttons"] == []
+    assert "Semua tidak diketahui" in dead["text"] and "Antrian tidak diketahui" in dead["text"] and dead["buttons"] == []
 
 
 @pytest.mark.parametrize("name,words", [
-    ("torque", "check the E-stop, then press Reset"),
-    ("localization", "has not confirmed its position"),
-    ("tape", "line sensor does not see the tape"),
+    ("torque", "cek E-stop, lalu tekan Reset"),
+    ("localization", "belum konfirmasi posisinya"),
+    ("tape", "Sensor garis AGV tidak melihat tape"),
 ])
 def test_new_reasons_have_text(rendered, name, words):
     assert words in rendered[name]["text"]
@@ -311,27 +315,43 @@ def test_type_shown_large_in_pickup(rendered):
     for name in ("at_pickup", "to_pickup"):
         assert 'class="trolley-type "' in rendered[name]["currentHtml"], name
     assert 'trolley-type small' in rendered["to_machine"]["currentHtml"]
-    assert "Hitch empty trolley C" in rendered["at_pickup"]["text"]
+    assert "Pasang trolley kosong type C" in rendered["at_pickup"]["text"]
+
+
+def test_a_pair_shows_both_trolley_types_one_above_the_other(rendered):
+    html = rendered["pair_pickup"]["currentHtml"]
+    assert re.findall(r'<div class="trolley-type ">([^<]*)</div>', html) == ["A", "C"]
+    assert '<div class="type-label">2 trolley</div>' in html
+    assert len(re.findall(r'class="trolley-type', rendered["at_pickup"]["currentHtml"])) == 1
+
+
+def test_trolley_tiles_e_g_orange_f_cream_rest_white(rendered):
+    html = rendered["pair_pickup_ef"]["currentHtml"]
+    assert re.findall(r'<div class="trolley-type ([^"]*)">([^<]*)</div>', html) == [(" t-cream", "F"), (" t-orange", "G")]
+    assert 't-' not in rendered["pair_pickup"]["currentHtml"].split("type-box", 1)[1]
+    page = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    assert "--trolley-orange: #f39a2b" in page and "--trolley-cream: #f3e6c4" in page
+    assert 'TILE = { E: "orange", F: "cream", G: "orange" }' in page
 
 
 @pytest.mark.parametrize("name,words,kind", [
-    ("broker_down", "AGV1 not reachable for 0 s: broker down, bad credentials", "bad"),
-    ("not_online", "AGV1 not reachable for 0 s: CONNECTION_BROKEN", "bad"),
-    ("stale", "AGV1 not reachable for 7 s", "bad"),
+    ("broker_down", "AGV1 tidak terhubung selama 0 s: broker mati, bad credentials", "bad"),
+    ("not_online", "AGV1 tidak terhubung selama 0 s: CONNECTION_BROKEN", "bad"),
+    ("stale", "AGV1 tidak terhubung selama 7 s", "bad"),
     ("mqtt_off", "MQTT off", "warn"),
-    ("startup", "AGV1 starting", "warn"),
-    ("manual", "AGV1 not in AUTO", "warn"),
-    ("waiting", "Waiting for AGV state", "warn"),
-    ("flags_off", "Orders off", "warn"),
-    ("ok", "LED writes off", "warn"),
+    ("startup", "AGV1 sedang start", "warn"),
+    ("manual", "AGV1 tidak di AUTO", "warn"),
+    ("waiting", "Menunggu status AGV", "warn"),
+    ("flags_off", "Order nonaktif", "warn"),
+    ("ok", "Tulis LED nonaktif", "warn"),
 ])
 def test_stale_is_red_never_normal(rendered, name, words, kind):
     assert re.search(rf'tag-{kind}">{re.escape(words)}', rendered[name]["strip"]), rendered[name]["strip"]
 
 
 @pytest.mark.parametrize("name,words", [
-    ("broker_down", "Out of contact"), ("not_online", "Out of contact"), ("stale", "Out of contact for 7 s"),
-    ("startup", "AGV starting"), ("waiting", "not confirmed yet"), ("mqtt_off", "AGV not connected: MQTT off"),
+    ("broker_down", "Kontak terputus"), ("not_online", "Kontak terputus"), ("stale", "Kontak terputus selama 7 s"),
+    ("startup", "AGV sedang start"), ("waiting", "belum terkonfirmasi"), ("mqtt_off", "AGV tidak terhubung: MQTT off"),
 ])
 def test_a_frozen_call_never_looks_live(rendered, name, words):
     assert "frozen" in rendered[name]["current"], name
@@ -339,9 +359,9 @@ def test_a_frozen_call_never_looks_live(rendered, name, words):
 
 
 @pytest.mark.parametrize("name,strip,call", [
-    ("lost_minutes", "AGV1 not reachable for 4 min 05 s: CONNECTION_BROKEN", "Out of contact for 4 min 05 s. The AGV keeps driving."),
-    ("lost_hours", "AGV1 not reachable for 2 h 03 min: CONNECTION_BROKEN", "Out of contact for 2 h 03 min. The AGV keeps driving."),
-    ("broker_lost_minutes", "AGV1 not reachable for 1 min 05 s: broker down", "Out of contact for 1 min 05 s. The AGV keeps driving."),
+    ("lost_minutes", "AGV1 tidak terhubung selama 4 mnt 05 s: CONNECTION_BROKEN", "Kontak terputus selama 4 mnt 05 s. AGV tetap berjalan."),
+    ("lost_hours", "AGV1 tidak terhubung selama 2 jam 03 mnt: CONNECTION_BROKEN", "Kontak terputus selama 2 jam 03 mnt. AGV tetap berjalan."),
+    ("broker_lost_minutes", "AGV1 tidak terhubung selama 1 mnt 05 s: broker mati", "Kontak terputus selama 1 mnt 05 s. AGV tetap berjalan."),
 ])
 def test_the_timer_keeps_counting_after_the_last_will_arrives(rendered, name, strip, call):
     assert re.search(rf'tag-bad">{re.escape(strip)}<', rendered[name]["strip"]), rendered[name]["strip"]
@@ -350,23 +370,24 @@ def test_the_timer_keeps_counting_after_the_last_will_arrives(rendered, name, st
 
 def test_no_timer_is_invented_when_no_state_has_arrived(rendered):
     text = rendered["lost_no_state_yet"]["text"]
-    assert "AGV1 not reachable: CONNECTION_BROKEN" in text and "Out of contact. The AGV keeps driving." in text
-    assert "not reachable for" not in text and "contact for" not in text
+    assert "AGV1 tidak terhubung: CONNECTION_BROKEN" in text and "Kontak terputus. AGV tetap berjalan." in text
+    assert "tidak terhubung selama" not in text and "terputus selama" not in text
 
 
 def test_a_live_link_shows_no_timer(rendered):
-    assert " for " not in rendered["ok"]["strip"] and "not reachable" not in rendered["ok"]["text"]
+    assert " selama " not in rendered["ok"]["strip"] and "tidak terhubung" not in rendered["ok"]["text"]
 
 
 def test_with_no_call_the_panel_says_not_reachable_not_out_of_contact(rendered):
     text = rendered["idle_lost"]["text"]
-    assert "AGV not reachable for 12 s" in text and "Out of contact" not in text
+    assert "AGV tidak terhubung selama 12 s" in text and "Kontak terputus" not in text
 
 
 def test_a_trip_out_of_contact_never_reads_failed_or_finished(rendered):
     text = rendered["lost_minutes"]["text"].lower()
-    for word in ("failed", "finished", "aborted", "closed"):
-        assert word not in text.split("recent")[0], word
+    assert "terakhir" in text
+    for word in ("gagal", "selesai", "terhenti", "dibatalkan", "failed", "finished", "aborted", "closed"):
+        assert word not in text.split("terakhir")[0], word
 
 
 def test_manual_mode_shows_the_real_state_not_frozen(rendered):
@@ -374,45 +395,45 @@ def test_manual_mode_shows_the_real_state_not_frozen(rendered):
 
 
 def test_offline_module_says_unknown(rendered):
-    assert rendered["offline_module"]["text"].count("Buttons and LED unknown") == 4
-    assert "Modules 2/2" in rendered["ok"]["text"]
+    assert rendered["offline_module"]["text"].count("Tombol dan LED tidak diketahui") == 4
+    assert "Module 2/2" in rendered["ok"]["text"]
 
 
 def test_holds_and_faults_show_beside_the_call(rendered):
-    assert "AGV hold: field" in rendered["hold"]["text"] and "Field: violated or unknown" in rendered["hold"]["text"]
+    assert "AGV hold: field" in rendered["hold"]["text"] and "Field: terlanggar atau tidak diketahui" in rendered["hold"]["text"]
     assert "AGV fault: 12" in rendered["fault"]["text"]
 
 
 def test_banners_and_alerts_are_red(rendered):
-    assert rendered["banner_red"]["banners"] == 1 and "Acknowledge" in rendered["banner_red"]["buttons"]
-    assert rendered["alert_red"]["banners"] == 1 and "call list not saved" in rendered["alert_red"]["text"]
+    assert rendered["banner_red"]["banners"] == 1 and "OK" in rendered["banner_red"]["buttons"]
+    assert rendered["alert_red"]["banners"] == 1 and "daftar panggilan tidak tersimpan" in rendered["alert_red"]["text"]
     assert rendered["alert_red"]["buttons"] == []
 
 
 def test_send_stop_marks_the_row_and_those_behind(rendered):
     text = rendered["send_stop"]["text"]
-    assert "not sending: see banner" in text and "waiting behind MRU3" in text
-    assert rendered["send_stop"]["buttons"].count("Cancel") == 2
+    assert "tidak dikirim: lihat banner" in text and "menunggu di belakang MRU3" in text
+    assert rendered["send_stop"]["buttons"].count("Batal") == 2
 
 
 def test_cancelling_row_has_no_button(rendered):
-    assert "cancelling..." in rendered["cancelling"]["text"] and rendered["cancelling"]["buttons"] == []
+    assert "membatalkan..." in rendered["cancelling"]["text"] and rendered["cancelling"]["buttons"] == []
 
 
 def test_adopted_call_says_type_unknown(rendered):
-    assert "Type unknown: ask the machine" in rendered["adopted"]["text"]
-    assert "Unknown machine" in rendered["adopted_unknown"]["text"]
+    assert "Type tidak diketahui: tanya ke mesin" in rendered["adopted"]["text"]
+    assert "Mesin tidak diketahui" in rendered["adopted_unknown"]["text"]
     assert "MRU3-20261105T081530" in rendered["adopted_unknown"]["text"]
 
 
 def test_refused_start_reason_is_shown(rendered):
-    assert "START refused: no trolley detected" in rendered["start_refused"]["text"]
+    assert "START ditolak: trolley tidak terdeteksi" in rendered["start_refused"]["text"]
 
 
 def test_unknown_trolley_is_not_none(rendered):
-    assert "Trolley: unknown" in rendered["trolley_unknown"]["text"]
-    assert "Trolley: none" not in rendered["trolley_unknown"]["text"]
-    assert "Trolley: none" in rendered["ok"]["text"]
+    assert "Trolley: tidak diketahui" in rendered["trolley_unknown"]["text"]
+    assert "Trolley: tidak ada" not in rendered["trolley_unknown"]["text"]
+    assert "Trolley: tidak ada" in rendered["ok"]["text"]
 
 
 def test_power_supply_never_displayed(rendered):
@@ -424,7 +445,7 @@ def test_power_supply_never_displayed(rendered):
 def test_no_estop_clear_text(rendered):
     for name, result in rendered.items():
         assert not re.search(r"e-?stop[^.\n]*clear", result["text"], re.IGNORECASE), name
-    assert "hold: E-stop pressed or not yet restarted" in rendered["estop"]["text"]
+    assert "hold: E-stop ditekan atau belum di-restart" in rendered["estop"]["text"]
     assert "torque lost" not in rendered["estop"]["text"]
 
 
@@ -432,15 +453,15 @@ def test_estop_and_chain_holds_say_what_to_do(rendered):
     """AGV 2026-11-16: an E-stop hold continues after release, Reset, Start; a chain hold (torque lost, E-stop
     not pressed, activeEmergencyStop NONE) waits for Start. Neither ends the call."""
     estop, chain = rendered["estop_hold"]["text"], rendered["chain_hold"]["text"]
-    assert "hold: E-stop pressed or not yet restarted" in estop
-    assert "AGV hold after E-stop: release it, press Reset, then Start on the AGV" in estop
-    assert "(safety chain): press Start on the AGV" in chain and "hold: E-stop pressed" not in chain
-    assert "Aborted" not in estop and "Aborted" not in chain
+    assert "hold: E-stop ditekan atau belum di-restart" in estop
+    assert "AGV hold setelah E-stop: lepas E-stop, tekan Reset, lalu Start di AGV" in estop
+    assert "(safety chain): tekan Start di AGV" in chain and "hold: E-stop ditekan" not in chain
+    assert "Terhenti" not in estop and "Terhenti" not in chain
 
 
 def test_an_estop_at_home_reads_as_prerequisite(rendered):
     """AGV 2026-11-16: E-stop pressed at home is NOT_READY PREREQUISITE until the Reset completes, no own code."""
-    assert "E-stop pressed or not yet reset" in rendered["prerequisite"]["text"]
+    assert "E-stop ditekan atau belum di-reset" in rendered["prerequisite"]["text"]
 
 
 def test_no_cancel_button_past_queued(rendered):
@@ -454,32 +475,32 @@ def test_unknown_reason_is_shown_raw(rendered):
 
 def test_page_has_no_button_that_could_start_anything():
     page = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    assert set(re.findall(r'element\("button", "", "([^"]+)"\)', page)) == {"Acknowledge", "Cancel"}
+    assert set(re.findall(r'element\("button", "", "([^"]+)"\)', page)) == {"OK", "Batal"}
     assert set(re.findall(r"post\(`([^`]+)`\)", page)) == {"/api/banners/${item.id}/ack", "/api/calls/${call.seq}/cancel",
                                                               "/api/calls/${call.seq}/go"}
 
 
 def test_a_pair_says_how_to_hitch_both_trolleys(rendered):
     text = rendered["pair_pickup"]["text"]
-    assert "Pair trip: MRU1 then MRU3" in text
-    assert "Hitch 2 empty trolleys in a row, any order: MRU1 type A, MRU3 type C." in text
+    assert "Trip berpasangan: MRU1 lalu MRU3" in text
+    assert "Pasang 2 trolley kosong berurutan, urutan bebas: MRU1 type A, MRU3 type C." in text
 
 
 def test_a_pair_names_the_trolley_to_unhitch_and_the_one_that_stays(rendered):
-    assert "Unhitch only the MRU1 trolley (type A). The MRU3 trolley stays on." in rendered["pair_near_release"]["text"]
+    assert "Lepas trolley MRU1 saja (type A). Trolley MRU3 tetap terpasang." in rendered["pair_near_release"]["text"]
     far = rendered["pair_far_release"]
-    assert "Take the last empty trolley off" in far["text"]
-    assert "MRU1 (type A): Released, AGV at the other machine" in far["text"]
+    assert "Lepas trolley kosong terakhir" in far["text"]
+    assert "MRU1 (type A): Sudah dilepas, AGV di mesin lain" in far["text"]
 
 
 def test_a_pair_take_puts_the_full_trolleys_in_a_row(rendered):
-    assert "Hitch the full trolley, then press START." in rendered["pair_far_take"]["text"]
-    assert "Hitch the full MRU1 trolley in the row with the MRU3 one" in rendered["pair_near_take"]["text"]
+    assert "Pasang trolley penuh, lalu tekan START." in rendered["pair_far_take"]["text"]
+    assert "Pasang trolley penuh MRU1 berurutan dengan trolley MRU3" in rendered["pair_near_take"]["text"]
 
 
 @pytest.mark.parametrize("name,step", [
-    ("pair_pickup", "Pickup"), ("pair_near_release", "MRU1 release"), ("pair_far_release", "MRU3 release"),
-    ("pair_far_take", "MRU3 take"), ("pair_near_take", "MRU1 take"),
+    ("pair_pickup", "Di store"), ("pair_near_release", "MRU1 lepas"), ("pair_far_release", "MRU3 lepas"),
+    ("pair_far_take", "MRU3 ambil"), ("pair_near_take", "MRU1 ambil"),
 ])
 def test_the_pair_stepper_marks_the_stop(rendered, name, step):
     assert re.search(r'class="step\s+now"[^>]*aria-current="step"[^>]*>' + re.escape(step) + "<",
@@ -487,30 +508,30 @@ def test_the_pair_stepper_marks_the_stop(rendered, name, step):
 
 
 def test_the_queue_says_when_a_lone_call_goes_alone(rendered):
-    assert "waiting for a second MRU call until 08:21, then goes alone" in rendered["pair_waiting"]["text"]
+    assert "menunggu panggilan MRU kedua sampai 08:21, lalu jalan sendiri" in rendered["pair_waiting"]["text"]
     queued = rendered["pair_queued"]["text"]
-    assert "sending order with MRU1" in queued and "goes with MRU3" in queued
+    assert "mengirim order bersama MRU1" in queued and "jalan bersama MRU3" in queued
 
 
 def test_two_agvs_get_a_current_panel_each(rendered):
     panels = rendered["two_agvs"]["panels"]
     assert [p["id"] for p in panels] == ["current", "current-agv2"]
     first, second = panels
-    assert first["text"].lower().startswith("current call: agv1") and "MRU1" in first["text"]
+    assert first["text"].lower().startswith("panggilan saat ini: agv1") and "MRU1" in first["text"]
     assert "frozen" not in first["cls"]
-    assert second["text"].lower().startswith("current call: agv2") and "frozen" in second["cls"]
-    assert "not reachable" in second["text"] and "MRU1" not in second["text"]
+    assert second["text"].lower().startswith("panggilan saat ini: agv2") and "frozen" in second["cls"]
+    assert "tidak terhubung" in second["text"] and "MRU1" not in second["text"]
 
 
 def test_each_agv_has_its_own_queue(rendered):
     rows = rendered["two_agvs_queue"]["queueRows"]
     mru3, mru4, mru1 = rows
-    assert "AGV2" in mru3 and "not sending" in mru3
-    assert "waiting behind MRU3" in mru4
-    assert "AGV1" in mru1 and "sending order" in mru1 and "behind" not in mru1  # agv2's stopped call is not agv1's
+    assert "AGV2" in mru3 and "tidak dikirim" in mru3
+    assert "menunggu di belakang MRU3" in mru4
+    assert "AGV1" in mru1 and "mengirim order" in mru1 and "belakang" not in mru1  # agv2's stopped call is not agv1's
 
 
 def test_one_agv_shows_one_untitled_panel(rendered):
     for name in ("ok", "one_agv_again"):
         panels = rendered[name]["panels"]
-        assert len(panels) == 1 and panels[0]["text"].splitlines()[0].lower() == "current call", name
+        assert len(panels) == 1 and panels[0]["text"].splitlines()[0].lower() == "panggilan saat ini", name

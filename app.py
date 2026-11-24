@@ -13,11 +13,13 @@ from engine import Engine, load_config
 HERE = Path(__file__).resolve().parent
 MAX_BODY = 1024
 DRAIN_LIMIT = 65536
-# Every route there is. None creates a call or switches an output. Only go makes an order leave sooner: it ends
-# the pair wait of a call that is already queued.
+# Every route there is. None switches an output. Only go makes an order leave sooner: it ends the pair wait of a
+# call that is already queued. add (owner, 2026-11-18) queues a call exactly as a button press would, with the same
+# checks; it is taken only from this PC (loopback), whatever the host setting.
 ROUTES = (
     ("GET", "/"),
     ("GET", "/api/state"),
+    ("POST", "/api/calls/add"),
     ("POST", "/api/calls/<seq>/cancel"),
     ("POST", "/api/calls/<seq>/go"),
     ("POST", "/api/banners/<id>/ack"),
@@ -27,6 +29,7 @@ _POST_PATHS = (
     (re.compile(r"^/api/calls/(\d+)/go$"), "go"),
     (re.compile(r"^/api/banners/(\d+)/ack$"), "ack"),
 )
+ADD_PATH = "/api/calls/add"
 
 
 def make_handler(engine, station=None, host=None, port=None):
@@ -75,6 +78,8 @@ def make_handler(engine, station=None, host=None, port=None):
                 return 403, {"ok": False, "error": "foreign origin"}
             if self.headers.get_content_type() != "application/json":
                 return 415, {"ok": False, "error": "needs application/json"}
+            if self.path == ADD_PATH:
+                return self._add()
             for pattern, kind in _POST_PATHS:
                 match = pattern.match(self.path)
                 if match:
@@ -84,7 +89,26 @@ def make_handler(engine, station=None, host=None, port=None):
                         return 503, {"ok": False, "error": "the station did not answer"}
             return 404, {"ok": False, "error": "no such route"}
 
+        def _add(self):
+            """Queues a call as a press would (owner, 2026-11-18). Body: {"machine": "MRU2", "type": "F"}."""
+            if not _is_loopback(self.client_address[0]):
+                return 403, {"ok": False, "error": "calls can be added only from the station PC"}
+            try:
+                doc = json.loads(self.body or b"{}")
+            except ValueError:
+                return 400, {"ok": False, "error": "body is not JSON"}
+            if not isinstance(doc, dict) or not isinstance(doc.get("machine"), str):
+                return 400, {"ok": False, "error": 'needs {"machine": "MRU2"} and optionally "type"'}
+            kind = doc.get("type")
+            if kind is not None and not isinstance(kind, str):
+                return 400, {"ok": False, "error": "type must be a letter"}
+            try:
+                return station.command("add", (doc["machine"].strip().upper(), kind and kind.strip().upper()))
+            except queue.Empty:
+                return 503, {"ok": False, "error": "the station did not answer"}
+
         def _read_body(self):
+            self.body = b""
             try:
                 length = int(self.headers.get("Content-Length", "0"))
             except ValueError:
@@ -92,7 +116,7 @@ def make_handler(engine, station=None, host=None, port=None):
             if length < 0:
                 self.close_connection = True
                 return 400, {"ok": False, "error": "bad length"}
-            self.rfile.read(min(length, DRAIN_LIMIT))
+            self.body = self.rfile.read(min(length, DRAIN_LIMIT))
             if length > MAX_BODY:
                 self.close_connection = True
                 return 413, {"ok": False, "error": "body too large"}
@@ -123,7 +147,7 @@ def _start_station(config):
     host = config["host"]
     if not _is_loopback(host):
         print(f"WARNING: host is {host}. Anyone who can reach it can cancel a queued call. "
-              "No route can create a call or move the vehicle.", flush=True)
+              "Adding a call is taken only from this PC.", flush=True)
     return station, lock
 
 

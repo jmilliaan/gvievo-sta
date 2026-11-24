@@ -60,7 +60,7 @@ def test_bad_json_is_kept_aside_and_banner_raised(tmp_path):
     rig = Rig(tmp_path, keep_state=True, before=lambda: _write(tmp_path, "{not json"))
     assert rig.station.calls.open_calls() == []
     assert [b["kind"] for b in rig.station.calls.banners] == ["load_bad"]
-    assert "could not be read" in rig.station.calls.banners[0]["text"]
+    assert "tidak bisa dibaca" in rig.station.calls.banners[0]["text"]
     assert len(list((tmp_path / "state").glob("calls.bad-*.json"))) == 1
     rig.close()
 
@@ -103,11 +103,11 @@ def test_permission_error_retries_then_banner(tmp_path, monkeypatch):
     rig.feed(press_event("MRU1", "A"))
     assert attempts["n"] == 5
     assert len(rig.station.calls.open_calls()) == 1  # a failed save never loses a press
-    assert "call list not saved" in rig.alerts()
+    assert "daftar panggilan tidak tersimpan" in rig.alerts()
     monkeypatch.setattr(os, "replace", real)
     rig.clock.advance(11)
     rig.step()
-    assert "call list not saved" not in rig.alerts()
+    assert "daftar panggilan tidak tersimpan" not in rig.alerts()
     assert json.loads((tmp_path / "state" / "calls.json").read_text())["calls"][0]["machine"] == "MRU1"
     rig.close()
 

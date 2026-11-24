@@ -1,0 +1,6 @@
+[INFO] [1794990931.188341311] [robot_state_publisher]: got segment base_footprint
+[INFO] [1794990931.188490565] [robot_state_publisher]: got segment base_link
+[INFO] [1794990931.188512350] [robot_state_publisher]: got segment imu_frame
+[INFO] [1794990931.188525301] [robot_state_publisher]: got segment laser_frame
+[INFO] [1794990931.188537498] [robot_state_publisher]: got segment wheel_left
+[INFO] [1794990931.188549256] [robot_state_publisher]: got segment wheel_right

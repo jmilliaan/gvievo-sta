@@ -1,0 +1,249 @@
+[
+  {
+    "ip": "192.168.2.10",
+    "mac": "08:2C:14:AC:00:00",
+    "model": "CK-TP5163",
+    "module_type": "16 DI 12 DO",
+    "buttons_for": [
+      "MRU1",
+      "MRU2"
+    ],
+    "leds_for": [
+      "MRU1",
+      "MRU2"
+    ],
+    "in_config_json": true,
+    "answering": true
+  },
+  {
+    "ip": "192.168.2.11",
+    "mac": "08:2C:18:46:00:00",
+    "model": "CK-TP5163",
+    "module_type": "16 DI 12 DO",
+    "buttons_for": [
+      "MRU3",
+      "MRU4"
+    ],
+    "leds_for": [
+      "MRU3",
+      "MRU4"
+    ],
+    "in_config_json": true,
+    "answering": true
+  },
+  {
+    "ip": "192.168.2.12",
+    "mac": "08:2C:1C:A4:00:00",
+    "model": "CK-TP5163",
+    "module_type": "16 DI 12 DO",
+    "buttons_for": [
+      "STU7",
+      "STU8"
+    ],
+    "leds_for": [
+      "STU7",
+      "STU8"
+    ],
+    "in_config_json": false,
+    "answering": true
+  },
+  {
+    "ip": "192.168.2.13",
+    "mac": "08:2C:1E:3E:00:00",
+    "model": "CK-TP5163",
+    "module_type": "16 DI 12 DO",
+    "buttons_for": [
+      "STU9",
+      "STU10"
+    ],
+    "leds_for": [
+      "STU9",
+      "STU10"
+    ],
+    "in_config_json": false,
+    "answering": true
+  },
+  {
+    "ip": "192.168.2.21",
+    "mac": "08:2C:12:7C:27:3A",
+    "model": "CK-TP5321",
+    "module_type": "32 DI",
+    "buttons_for": [
+      "STU1",
+      "STU2",
+      "STU3",
+      "STU4"
+    ],
+    "leds_for": [],
+    "in_config_json": true,
+    "answering": true
+  },
+  {
+    "ip": "192.168.2.22",
+    "mac": "08:2C:1E:76:00:00",
+    "model": "CK-TP5163",
+    "module_type": "16 DI 12 DO",
+    "buttons_for": [
+      "STU5",
+      "STU6"
+    ],
+    "leds_for": [
+      "STU1",
+      "STU2",
+      "STU3",
+      "STU4",
+      "STU5",
+      "STU6"
+    ],
+    "in_config_json": true,
+    "answering": true
+  },
+  {
+    "ip": "192.168.2.31",
+    "mac": "08:2C:10:7E:27:40",
+    "model": "CK-TP5321",
+    "module_type": "32 DI",
+    "buttons_for": [
+      "BTU1",
+      "BTU2",
+      "BTU3",
+      "BTU4"
+    ],
+    "leds_for": [],
+    "in_config_json": true,
+    "answering": true
+  },
+  {
+    "ip": "192.168.2.32",
+    "mac": "08:2C:1D:E3:27:3C",
+    "model": "CK-TP5321",
+    "module_type": "32 DI",
+    "buttons_for": [
+      "BTU5",
+      "BTU6",
+      "BTU7",
+      "BTU8"
+    ],
+    "leds_for": [],
+    "in_config_json": true,
+    "answering": true
+  },
+  {
+    "ip": "192.168.2.33",
+    "mac": "08:2C:1E:22:00:00",
+    "model": "CK-TP5163",
+    "module_type": "16 DI 12 DO",
+    "buttons_for": [],
+    "leds_for": [
+      "BTU1",
+      "BTU2",
+      "BTU3",
+      "BTU4",
+      "BTU5",
+      "BTU6",
+      "BTU7",
+      "BTU8"
+    ],
+    "in_config_json": true,
+    "answering": true
+  },
+  {
+    "ip": "192.168.2.41",
+    "mac": "08:2C:15:2B:27:3D",
+    "model": "CK-TP5321",
+    "module_type": "32 DI",
+    "buttons_for": [
+      "BTU9",
+      "BTU10",
+      "BTU11",
+      "BTU12"
+    ],
+    "leds_for": [],
+    "in_config_json": true,
+    "answering": true
+  },
+  {
+    "ip": "192.168.2.42",
+    "mac": "08:2C:11:7F:27:3F",
+    "model": "CK-TP5321",
+    "module_type": "32 DI",
+    "buttons_for": [
+      "BTU13",
+      "BTU14",
+      "BTU15",
+      "BTU16"
+    ],
+    "leds_for": [],
+    "in_config_json": true,
+    "answering": true
+  },
+  {
+    "ip": "192.168.2.43",
+    "mac": "08:2C:10:FE:00:00",
+    "model": "CK-TP5163",
+    "module_type": "16 DI 12 DO",
+    "buttons_for": [],
+    "leds_for": [
+      "BTU9",
+      "BTU10",
+      "BTU11",
+      "BTU12",
+      "BTU13",
+      "BTU14",
+      "BTU15",
+      "BTU16"
+    ],
+    "in_config_json": true,
+    "answering": true
+  },
+  {
+    "ip": "192.168.2.51",
+    "mac": "08:2C:19:C7:27:3E",
+    "model": "CK-TP5321",
+    "module_type": "32 DI",
+    "buttons_for": [
+      "BTU17",
+      "BTU18",
+      "BTU19",
+      "BTU20"
+    ],
+    "leds_for": [],
+    "in_config_json": true,
+    "answering": true,
+    "note": "2026-11-17: found set to 192.168.2.12 (clash with the STU7-8 module); set back to .51 over UDP by its UID the same day"
+  },
+  {
+    "ip": "192.168.2.52",
+    "mac": "08:2C:1F:51:27:39",
+    "model": "CK-TP5321",
+    "module_type": "32 DI",
+    "buttons_for": [
+      "BTU21",
+      "BTU22",
+      "BTU23",
+      "BTU24"
+    ],
+    "leds_for": [],
+    "in_config_json": true,
+    "answering": true
+  },
+  {
+    "ip": "192.168.2.53",
+    "mac": "08:2C:17:F7:00:00",
+    "model": "CK-TP5163",
+    "module_type": "16 DI 12 DO",
+    "buttons_for": [],
+    "leds_for": [
+      "BTU17",
+      "BTU18",
+      "BTU19",
+      "BTU20",
+      "BTU21",
+      "BTU22",
+      "BTU23",
+      "BTU24"
+    ],
+    "in_config_json": true,
+    "answering": true
+  }
+]

@@ -1,0 +1,86 @@
+BTU7, BTU8 and BTU19 button walk, CONFIG mode, started 2026-11-17 09:32:43, up to 600 s
+Modules: 192.168.2.51, 192.168.2.32. Read only, FC02.
+Order: BTU7, BTU8, BTU19 in any order, each A B C E F G
+
+09:32:43.679  192.168.2.51 online
+09:32:43.690  192.168.2.32 online
+09:34:40.112  192.168.2.32 DI 10 BTU7.A ON
+09:34:40.901  192.168.2.32 DI 10 BTU7.A OFF after 0.78 s   next: BTU7.B
+09:34:41.110  192.168.2.32 DI 11 BTU7.B ON
+09:34:41.844  192.168.2.32 DI 11 BTU7.B OFF after 0.73 s   next: BTU7.C
+09:34:42.213  192.168.2.32 DI 12 BTU7.C ON
+09:34:42.944  192.168.2.32 DI 12 BTU7.C OFF after 0.73 s   next: BTU7.E
+09:34:43.471  192.168.2.32 DI 13 BTU7.E ON
+09:34:44.674  192.168.2.32 DI 13 BTU7.E OFF after 1.20 s   next: BTU7.F
+09:34:44.887  192.168.2.32 DI 14 BTU7.F ON
+09:34:45.780  192.168.2.32 DI 14 BTU7.F OFF after 0.89 s   next: BTU7.G
+09:34:46.252  192.168.2.32 DI 15 BTU7.G ON
+09:34:47.248  192.168.2.32 DI 15 BTU7.G OFF after 0.98 s   next: BTU8.A
+09:34:47.720  192.168.2.32 DI 10 BTU7.A ON
+09:34:48.560  192.168.2.32 DI 10 BTU7.A OFF after 0.83 s   next: BTU8.A
+09:34:49.138  192.168.2.32 DI 11 BTU7.B ON
+09:34:50.082  192.168.2.32 DI 11 BTU7.B OFF after 0.95 s   next: BTU8.A
+09:34:50.611  192.168.2.32 DI 12 BTU7.C ON
+09:34:51.555  192.168.2.32 DI 12 BTU7.C OFF after 0.94 s   next: BTU8.A
+09:34:51.974  192.168.2.32 DI 13 BTU7.E ON
+09:34:52.921  192.168.2.32 DI 13 BTU7.E OFF after 0.95 s   next: BTU8.A
+09:34:53.239  192.168.2.32 DI 14 BTU7.F ON
+09:34:54.294  192.168.2.32 DI 14 BTU7.F OFF after 1.05 s   next: BTU8.A
+09:34:54.663  192.168.2.32 DI 15 BTU7.G ON
+09:34:55.398  192.168.2.32 DI 15 BTU7.G OFF after 0.73 s   next: BTU8.A
+09:35:09.287  192.168.2.32 DI 18 BTU8.A ON
+09:35:10.385  192.168.2.32 DI 18 BTU8.A OFF after 1.09 s   next: BTU8.B
+09:35:10.755  192.168.2.32 DI 19 BTU8.B ON
+09:35:12.022  192.168.2.32 DI 19 BTU8.B OFF after 1.27 s   next: BTU8.C
+09:35:12.708  192.168.2.32 DI 1A BTU8.C ON
+09:35:13.963  192.168.2.32 DI 1A BTU8.C OFF after 1.25 s   next: BTU8.E
+09:35:14.592  192.168.2.32 DI 1B BTU8.E ON
+09:35:16.111  192.168.2.32 DI 1B BTU8.E OFF after 1.53 s   next: BTU8.F
+09:35:16.426  192.168.2.32 DI 1C BTU8.F ON
+09:35:17.661  192.168.2.32 DI 1C BTU8.F OFF after 1.23 s   next: BTU8.G
+09:35:18.184  192.168.2.32 DI 1D BTU8.G ON
+09:35:19.445  192.168.2.32 DI 1D BTU8.G OFF after 1.27 s   next: BTU19.A
+09:35:19.861  192.168.2.32 DI 18 BTU8.A ON
+09:35:20.971  192.168.2.32 DI 18 BTU8.A OFF after 1.11 s   next: BTU19.A
+09:35:21.392  192.168.2.32 DI 19 BTU8.B ON
+09:35:22.547  192.168.2.32 DI 19 BTU8.B OFF after 1.16 s   next: BTU19.A
+09:35:22.914  192.168.2.32 DI 1A BTU8.C ON
+09:35:24.017  192.168.2.32 DI 1A BTU8.C OFF after 1.11 s   next: BTU19.A
+09:35:24.236  192.168.2.32 DI 1B BTU8.E ON
+09:35:25.231  192.168.2.32 DI 1B BTU8.E OFF after 0.98 s   next: BTU19.A
+09:35:25.650  192.168.2.32 DI 1C BTU8.F ON
+09:35:26.543  192.168.2.32 DI 1C BTU8.F OFF after 0.89 s   next: BTU19.A
+09:35:27.023  192.168.2.32 DI 1D BTU8.G ON
+09:35:27.870  192.168.2.32 DI 1D BTU8.G OFF after 0.84 s   next: BTU19.A
+
+09:35:54.700  ended: Ctrl+C
+
+======================================================================
+RESULT: NOT PASSED
+Buttons seen: 12 of 18
+
+BTU7  A:ok  B:ok  C:ok  E:ok  F:ok  G:ok
+BTU8  A:ok  B:ok  C:ok  E:ok  F:ok  G:ok
+BTU19  A:--  B:--  C:--  E:--  F:--  G:--
+
+Missing (6):
+  BTU19.A
+  BTU19.B
+  BTU19.C
+  BTU19.E
+  BTU19.F
+  BTU19.G
+
+Out of order or wrong button (12):
+  expected nothing more on BTU7, got BTU7.A
+  expected nothing more on BTU7, got BTU7.B
+  expected nothing more on BTU7, got BTU7.C
+  expected nothing more on BTU7, got BTU7.E
+  expected nothing more on BTU7, got BTU7.F
+  expected nothing more on BTU7, got BTU7.G
+  expected nothing more on BTU8, got BTU8.A
+  expected nothing more on BTU8, got BTU8.B
+  expected nothing more on BTU8, got BTU8.C
+  expected nothing more on BTU8, got BTU8.E
+  expected nothing more on BTU8, got BTU8.F
+  expected nothing more on BTU8, got BTU8.G

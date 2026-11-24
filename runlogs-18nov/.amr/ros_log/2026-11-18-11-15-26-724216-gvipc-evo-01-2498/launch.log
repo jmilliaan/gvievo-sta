@@ -1,0 +1,7 @@
+1794975326.7254469 [INFO] [launch]: All log files can be found below /home/gvipc-evo-01/.amr/ros_log/2026-11-18-11-15-26-724216-gvipc-evo-01-2498
+1794975326.7256398 [INFO] [launch]: Default logging verbosity is set to INFO
+1794975327.3266013 [INFO] [map_server-1]: process started with pid [2503]
+1794975327.3268533 [INFO] [amcl-2]: process started with pid [2505]
+1794975327.3269897 [INFO] [localization_monitor_node-3]: process started with pid [2507]
+1794975327.3271022 [INFO] [line_follow_node-4]: process started with pid [2509]
+1794975330.3280203 [INFO] [lifecycle_manager-5]: process started with pid [2600]

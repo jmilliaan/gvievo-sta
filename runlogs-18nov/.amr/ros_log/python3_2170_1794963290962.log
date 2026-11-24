@@ -1,0 +1,56 @@
+[INFO] [1794963291.178912874] [localization_monitor]: UNLOCALIZED: waiting for /initialpose
+[INFO] [1794963291.231140243] [localization_monitor]: UNLOCALIZED: no initial pose
+[INFO] [1794963293.964793360] [localization_monitor]: map 2385x1565 loaded for scan consistency
+[INFO] [1794963432.512826529] [localization_monitor]: initial pose received: CHECKING
+[INFO] [1794963432.534766507] [localization_monitor]: CHECKING: stale: tf
+[INFO] [1794963436.118937889] [localization_monitor]: READY: operator confirmed
+[INFO] [1794963436.130638307] [localization_monitor]: READY: operator confirmed scan alignment
+[INFO] [1794964921.366015396] [localization_monitor]: initial pose received: CHECKING
+[INFO] [1794964921.436257510] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[INFO] [1794964926.785721842] [localization_monitor]: READY: operator confirmed
+[INFO] [1794964926.832829503] [localization_monitor]: READY: operator confirmed scan alignment
+[INFO] [1794964934.201471085] [localization_monitor]: initial pose received: CHECKING
+[INFO] [1794964934.231263521] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[INFO] [1794964937.909232037] [localization_monitor]: READY: operator confirmed
+[INFO] [1794964937.930912355] [localization_monitor]: READY: operator confirmed scan alignment
+[INFO] [1794966217.332985167] [localization_monitor]: LOST: scan passes through mapped obstacles (18 % of beams)
+[INFO] [1794966472.002342535] [localization_monitor]: initial pose received: CHECKING
+[INFO] [1794966472.032747188] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[INFO] [1794966475.701038077] [localization_monitor]: READY: operator confirmed
+[INFO] [1794966475.732391684] [localization_monitor]: READY: operator confirmed scan alignment
+[INFO] [1794966908.449422784] [localization_monitor]: LOST: scan passes through mapped obstacles (17 % of beams)
+[INFO] [1794967120.909840799] [localization_monitor]: initial pose received: CHECKING
+[INFO] [1794967120.931486611] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[INFO] [1794967124.412501468] [localization_monitor]: READY: operator confirmed
+[INFO] [1794967124.431820089] [localization_monitor]: READY: operator confirmed scan alignment
+[INFO] [1794967636.736880183] [localization_monitor]: LOST: scan passes through mapped obstacles (15 % of beams)
+[INFO] [1794967663.940959549] [localization_monitor]: initial pose received: CHECKING
+[INFO] [1794967664.032088727] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[INFO] [1794967667.740736649] [localization_monitor]: READY: operator confirmed
+[INFO] [1794967667.835160810] [localization_monitor]: READY: operator confirmed scan alignment
+[INFO] [1794968625.932565645] [localization_monitor]: LOST: localisation corrected by 0.16 m / 8.6 deg
+[INFO] [1794968948.114390448] [localization_monitor]: initial pose received: CHECKING
+[INFO] [1794968948.134036993] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[INFO] [1794968951.913484307] [localization_monitor]: READY: operator confirmed
+[INFO] [1794968951.930794603] [localization_monitor]: READY: operator confirmed scan alignment
+[INFO] [1794969146.632999537] [localization_monitor]: LOST: localisation corrected by 0.42 m / 3.3 deg
+[INFO] [1794969528.161757774] [localization_monitor]: initial pose received: CHECKING
+[INFO] [1794969528.232798143] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[INFO] [1794969532.059045437] [localization_monitor]: READY: operator confirmed
+[INFO] [1794969532.133229680] [localization_monitor]: READY: operator confirmed scan alignment
+[INFO] [1794969887.232344052] [localization_monitor]: LOST: localisation corrected by 0.10 m / 8.6 deg
+[INFO] [1794970210.190694657] [localization_monitor]: initial pose received: CHECKING
+[INFO] [1794970210.231429650] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[INFO] [1794970213.888459135] [localization_monitor]: READY: operator confirmed
+[INFO] [1794970213.931050294] [localization_monitor]: READY: operator confirmed scan alignment
+[INFO] [1794970625.633019046] [localization_monitor]: LOST: stale: wheels
+[INFO] [1794971040.752726948] [localization_monitor]: initial pose received: CHECKING
+[INFO] [1794971040.831298281] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[INFO] [1794971044.352053603] [localization_monitor]: READY: operator confirmed
+[INFO] [1794971044.434128579] [localization_monitor]: READY: operator confirmed scan alignment
+[INFO] [1794973287.331326788] [localization_monitor]: LOST: scan passes through mapped obstacles (15 % of beams)
+[INFO] [1794973316.009763487] [localization_monitor]: initial pose received: CHECKING
+[INFO] [1794973316.031738985] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[INFO] [1794973319.909076594] [localization_monitor]: READY: operator confirmed
+[INFO] [1794973319.931927891] [localization_monitor]: READY: operator confirmed scan alignment
+[INFO] [1794974051.433583628] [localization_monitor]: LOST: stale: scan

@@ -1,9 +1,11 @@
 # BTU9-16: station plan
 
-Status (2026-11-14): **station side built, switched off** (`calling.dispatch.btu.btu9_16_calls` false).
-- **Orders (contract v1.4):** `station/orders.py`: BTU n stops at R2-(17-n). Two facing machines are one stop, one
-  wait, one START. A stop's wait names its machines (`machines` parameter) unless it serves only its own BTU17-24
-  machine, so every v1.3 order is unchanged. `final_seq` counts stops.
+Status (2026-11-17): **station side built for contract v1.5, waiting for the AGV to apply it.** The patch for the AGV
+is `docs/agv/station-call-plan-v1.5.patch`, and the AGV session is told only on the owner's go-ahead.
+- **Orders (contract v1.5):** `station/orders.py`: BTU16 stops alone at R2-0, BTU n (9-15) at R2-(16-n) with
+  BTU n+9, and BTU17 is alone at R2-8. Two facing machines are one stop, one wait, one START. A stop's wait names its
+  machines (`machines` parameter) unless it serves only its own machine (BTU17-24, or BTU16 at R2-0), so every v1.3
+  order is unchanged. `final_seq` counts stops.
 - **Config:** `station/config.py` (`BTU9_16`, `WIRED_LED_CHANNELS`): all 48 buttons and 8 LEDs or none.
   `btu9_16_calls` needs `btu.calls` and the LEDs. With LEDs in the config, BTU9-16 are on the screen.
 - **Core:** presses are served only with both switches on; otherwise `press_not_served` says which switch. Dispatch,
@@ -45,16 +47,19 @@ Status (2026-11-14): **station side built, switched off** (`calling.dispatch.btu
 
 ## Site facts (owner, 2026-11-13)
 
-- BTU9-16 face BTU17-24 across the row: 9 faces 17, 10 faces 18, ... 16 faces 24. Machines face to face share one
-  swap stop. So BTU*n* (9-16) stops at `R2-(17-n)`, the same stop as BTU*n+8*:
+- **Superseded 2026-11-17 (owner's drawing, contract v1.5): the BTU9-16 side shifted by one.** BTU*n* (9-15) now
+  stops at `R2-(16-n)`, the same stop as BTU*n+9*. BTU16 has its own stop `R2-0`, 4.74 m before R2-1 and first on
+  the lap, and BTU17 is alone at R2-8. The stops themselves also moved forward along row 2 that day (AGV tape graph
+  g13). On 2026-11-13 the table was BTU*n* at `R2-(17-n)` with BTU*n+8*.
 
-  | Stop | R2-1 | R2-2 | R2-3 | R2-4 | R2-5 | R2-6 | R2-7 | R2-8 |
-  |---|---|---|---|---|---|---|---|---|
-  | BTU17-24 side | BTU24 | BTU23 | BTU22 | BTU21 | BTU20 | BTU19 | BTU18 | BTU17 |
-  | BTU9-16 side | BTU16 | BTU15 | BTU14 | BTU13 | BTU12 | BTU11 | BTU10 | BTU9 |
+  | Stop | R2-0 | R2-1 | R2-2 | R2-3 | R2-4 | R2-5 | R2-6 | R2-7 | R2-8 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | BTU17-24 side | | BTU24 | BTU23 | BTU22 | BTU21 | BTU20 | BTU19 | BTU18 | BTU17 |
+  | BTU9-16 side | BTU16 | BTU15 | BTU14 | BTU13 | BTU12 | BTU11 | BTU10 | BTU9 | |
 
-- BTU15 + BTU23 called: the AGV stops once, at R2-2.
-- BTU10 + BTU23 called: closer stop first, R2-2 (BTU23), then R2-7 (BTU10), as in v1.3 (L3, B1).
+- BTU15 + BTU24 called: the AGV stops once, at R2-1.
+- BTU10 + BTU23 called: closer stop first, R2-2 (BTU23), then R2-6 (BTU10), as in v1.3 (L3, B1).
+- BTU16 + BTU24 called: R2-0 (BTU16) first, then R2-1 (BTU24).
 - I/O:
   - Buttons (A B C E F G): two 32 DI modules, 192.168.2.41 and .42. Both answered on port 502 on 2026-11-13.
   - LEDs: 192.168.2.43, with 16 DI (unused) and 12 DO. Not connected yet, so it did not answer.

@@ -204,7 +204,7 @@ def test_an_order_aborted_during_an_outage_is_shown_and_not_resent(rig):
     rig.clock.advance(30)
     rig.feed(state_message(rig, idle_doc()))
     assert call.state == c.ABORTED and len(rig.link.orders()) == 1
-    assert "MRU3 trip aborted at MW-3" in rig.station.calls.banners[0]["text"]
+    assert "Trip MRU3 terhenti di MW-3" in rig.station.calls.banners[0]["text"]
 
 
 def test_a_trip_going_on_through_an_outage_keeps_its_stage_after_reconnect(rig):

@@ -1,0 +1,183 @@
+[INFO] [launch]: All log files can be found below /home/gvipc-evo-01/.amr/ros_log/2026-11-18-15-36-07-929724-gvipc-evo-01-2015
+[INFO] [launch]: Default logging verbosity is set to INFO
+[line_layer] tape localization on rev-boiacca-map-01 rev4 (graph g13), AMCL default, dynamic areas
+[INFO] [map_server-1]: process started with pid [2049]
+[INFO] [amcl-2]: process started with pid [2051]
+[INFO] [localization_monitor_node-3]: process started with pid [2053]
+[INFO] [line_follow_node-4]: process started with pid [2055]
+[amcl-2] [INFO] [1794990968.625133834] [amcl]: 
+[amcl-2] 	amcl lifecycle node launched. 
+[amcl-2] 	Waiting on external lifecycle transitions to activate
+[amcl-2] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[amcl-2] [INFO] [1794990968.631453278] [amcl]: Creating
+[map_server-1] [INFO] [1794990968.670594888] [map_server]: 
+[map_server-1] 	map_server lifecycle node launched. 
+[map_server-1] 	Waiting on external lifecycle transitions to activate
+[map_server-1] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-1] [INFO] [1794990968.672704537] [map_server]: Creating
+[line_follow_node-4] [INFO] [1794990969.405841785] [line_follow]: mission at start: plain line following (U-turn tags 0180, 0190)
+[localization_monitor_node-3] [INFO] [1794990969.444939078] [localization_monitor]: UNLOCALIZED: waiting for /initialpose
+[localization_monitor_node-3] [INFO] [1794990969.501605939] [localization_monitor]: UNLOCALIZED: no initial pose
+[line_follow_node-4] [INFO] [1794990969.769884608] [line_follow]: tape localization: rev-boiacca-map-01 rev4 g13: press At home at HOME-N2
+[line_follow_node-4] [INFO] [1794990969.775346901] [line_follow]: position engine live: site mission site-103: trips form from machine calls (1 a trip), Start at HOME-N2
+[line_follow_node-4] [WARN] [1794990969.777878631] [line_follow]: station calling is ON: an accepted order leaves HOME with no Start
+[line_follow_node-4] [WARN] [1794990969.778480637] [line_follow]: station.no_trolley_run is ON: unknown trolley and rear field states do not block a departure or a pivot, and no stop needs a trolley. A station call leaves HOME with no rear check. No trolleys on this vehicle.
+[line_follow_node-4] [INFO] [1794990969.786051851] [line_follow]: line layer up, generation 2: k_ratio=11.3 kd=0.95 normal=1592 rpm high=2849.68 rpm rate floor=40.0 Hz auto-resume clear=2.0 s
+[INFO] [lifecycle_manager-5]: process started with pid [2108]
+[lifecycle_manager-5] [INFO] [1794990971.582977256] [lifecycle_manager_localization]: Creating
+[lifecycle_manager-5] [INFO] [1794990971.593821906] [lifecycle_manager_localization]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[lifecycle_manager-5] [INFO] [1794990971.604859139] [lifecycle_manager_localization]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-5] [INFO] [1794990971.604938722] [lifecycle_manager_localization]: [34m[1mConfiguring map_server[0m[0m
+[map_server-1] [INFO] [1794990971.605424093] [map_server]: Configuring
+[map_server-1] [INFO] [1794990971.605512028] [map_io]: Loading yaml file: /home/gvipc-evo-01/amr_maps/rev-boiacca-map-01/rev4/map.yaml
+[map_server-1] [INFO] [1794990971.605887555] [map_io]: resolution: 0.05
+[map_server-1] [INFO] [1794990971.605903197] [map_io]: origin[0]: -96.5219
+[map_server-1] [INFO] [1794990971.605911267] [map_io]: origin[1]: -20.3681
+[map_server-1] [INFO] [1794990971.605917727] [map_io]: origin[2]: 0
+[map_server-1] [INFO] [1794990971.605924102] [map_io]: free_thresh: 0.196
+[map_server-1] [INFO] [1794990971.605930289] [map_io]: occupied_thresh: 0.65
+[map_server-1] [INFO] [1794990971.605936746] [map_io]: mode: trinary
+[map_server-1] [INFO] [1794990971.605943760] [map_io]: negate: 0
+[map_server-1] [INFO] [1794990971.612447045] [map_io]: Loading image_file: /home/gvipc-evo-01/amr_maps/rev-boiacca-map-01/rev4/map.pgm
+[map_server-1] [INFO] [1794990972.086167411] [map_io]: Read map /home/gvipc-evo-01/amr_maps/rev-boiacca-map-01/rev4/map.pgm: 2385 X 1565 map @ 0.05 m/cell
+[lifecycle_manager-5] [INFO] [1794990972.100458815] [lifecycle_manager_localization]: [34m[1mConfiguring amcl[0m[0m
+[amcl-2] [INFO] [1794990972.101264401] [amcl]: Configuring
+[amcl-2] [INFO] [1794990972.101438277] [amcl]: initTransforms
+[amcl-2] [INFO] [1794990972.115981027] [amcl]: initPubSub
+[amcl-2] [INFO] [1794990972.119623644] [amcl]: Subscribed to map topic.
+[lifecycle_manager-5] [INFO] [1794990972.125657248] [lifecycle_manager_localization]: [34m[1mActivating map_server[0m[0m
+[map_server-1] [INFO] [1794990972.126463984] [map_server]: Activating
+[map_server-1] [INFO] [1794990972.137542250] [map_server]: Creating bond (map_server) to lifecycle manager.
+[lifecycle_manager-5] [INFO] [1794990972.143066212] [lifecycle_manager_localization]: [34m[1mActivating amcl[0m[0m
+[amcl-2] [INFO] [1794990972.147293336] [amcl]: Received a 2385 X 1565 map @ 0.050 m/pix
+[localization_monitor_node-3] [INFO] [1794990972.236167603] [localization_monitor]: map 2385x1565 loaded for scan consistency
+[amcl-2] [INFO] [1794990972.249609623] [amcl]: Activating
+[amcl-2] [INFO] [1794990972.249668862] [amcl]: Creating bond (amcl) to lifecycle manager.
+[lifecycle_manager-5] [INFO] [1794990972.254876359] [lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+[amcl-2] [INFO] [1794990972.271010464] [amcl]: createLaserObject
+[amcl-2] [WARN] [1794990974.112371895] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [INFO] [1794990974.112622433] [amcl]: Message Filter dropping message: frame 'laser_frame' at time 1794990972.091 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[amcl-2] [WARN] [1794990976.128362235] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794990978.226877189] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794990980.263332886] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794990982.270121723] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794990984.288844638] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794990986.363148079] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794990988.379619958] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794990990.479403689] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794990992.496520866] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794990994.588519067] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794990996.703394671] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794990998.822340827] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794991000.909201419] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794991002.929429686] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794991005.043416511] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794991007.058467085] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794991009.154081538] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794991011.246523728] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794991013.265656214] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794991015.382155152] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794991017.472432564] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794991019.489543585] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794991021.604458920] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794991023.697912214] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794991025.723380299] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [WARN] [1794991027.809025289] [amcl]: AMCL cannot publish a pose or update the transform. Please set the initial pose...
+[amcl-2] [INFO] [1794991027.877234649] [amcl]: initialPoseReceived
+[amcl-2] [WARN] [1794991027.877449972] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1794991027.877325 but the latest data is at time 1794991027.856125, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-2] [INFO] [1794991027.877494039] [amcl]: Setting pose (1794991027.877494): 0.004 -1.225 -0.078
+[localization_monitor_node-3] [INFO] [1794991027.877686577] [localization_monitor]: initial pose received: CHECKING
+[amcl-2] [INFO] [1794991027.900795644] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794991027.901606874] [localization_monitor]: CHECKING: stale: tf
+[amcl-2] [INFO] [1794991028.402127960] [amcl]: Requesting no-motion update
+[amcl-2] Reallocing temp weights 501 - 180
+[amcl-2] [INFO] [1794991029.004133756] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794991029.502012924] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794991030.003366397] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794991030.602547693] [amcl]: Requesting no-motion update
+[amcl-2] Reallocing temp weights 2000 - 180
+[amcl-2] [INFO] [1794991031.202182909] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794991031.705808468] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794991031.860835742] [localization_monitor]: READY: operator confirmed
+[localization_monitor_node-3] [INFO] [1794991031.902324224] [localization_monitor]: READY: operator confirmed scan alignment
+[line_follow_node-4] [INFO] [1794991080.789500495] [line_follow]: order depart BTU23+BTU20-20261118T153805 BTU23+BTU20: taken
+[line_follow_node-4] [INFO] [1794991080.844026611] [line_follow]: line IDLE -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794991082.818650445] [line_follow]: line ARMED -> RUNNING running
+[line_follow_node-4] [INFO] [1794991125.485371320] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-153845-hold-at-att--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794991125.489281280] [line_follow]: line RUNNING -> HOLD at ATT: press Start to go on
+[line_follow_node-4] [INFO] [1794991230.815061299] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794991232.837488849] [line_follow]: line ARMED -> RUNNING departed ATT
+[line_follow_node-4] [INFO] [1794991238.382747234] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-154038-kink.csv
+[line_follow_node-4] [INFO] [1794991259.523822440] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-154059-fork-j-n-ordered.csv
+[line_follow_node-4] [INFO] [1794991260.920872774] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-154100-fork-j-s-ordered.csv
+[line_follow_node-4] [INFO] [1794991276.573866493] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-154116-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794991333.830456584] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-154213-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794991342.137941120] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-154222-fork-j-lv-ordered.csv
+[line_follow_node-4] [INFO] [1794991416.333786342] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-154336-hold-at-r2-2--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794991416.336495112] [line_follow]: line RUNNING -> HOLD at R2-2: press Start to go on
+[line_follow_node-4] [INFO] [1794991493.025689353] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794991495.049567124] [line_follow]: line ARMED -> RUNNING departed R2-2
+[line_follow_node-4] [INFO] [1794991527.080343947] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-154527-hold-at-r2-5--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794991527.083820905] [line_follow]: line RUNNING -> HOLD at R2-5: press Start to go on
+[line_follow_node-4] [INFO] [1794991540.726697297] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794991542.747730390] [line_follow]: line ARMED -> RUNNING departed R2-5
+[line_follow_node-4] [INFO] [1794991580.559651589] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-154620-fork-j-ml-unjudged.csv
+[line_follow_node-4] [INFO] [1794991613.076416588] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-154653-fork-j-stem-ordered.csv
+[line_follow_node-4] [INFO] [1794991636.259548979] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-154716-fork-j-split-ordered.csv
+[line_follow_node-4] [INFO] [1794991655.878768436] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-154735-done-at-home-n2--btu-trip-btu23--btu20.csv
+[line_follow_node-4] [INFO] [1794991655.881375139] [line_follow]: line RUNNING -> DONE at HOME-N2: BTU trip BTU23, BTU20: served - unhitch the trolleys, then press START
+[line_follow_node-4] [INFO] [1794991655.891502460] [line_follow]: tape health: 766 bins -> /home/gvipc-evo-01/.amr/reports/tape_health/2026-11-18.jsonl
+[line_follow_node-4] [INFO] [1794991668.466155568] [line_follow]: order depart BTU16+BTU22-20261118T154753 BTU16+BTU22: taken
+[line_follow_node-4] [INFO] [1794991668.526966244] [line_follow]: line DONE -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794991670.494374817] [line_follow]: line ARMED -> RUNNING running
+[line_follow_node-4] [INFO] [1794991683.036603184] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-154803-hold-safety-stop--protective-field---dri.csv
+[line_follow_node-4] [INFO] [1794991683.038301269] [line_follow]: line RUNNING -> HOLD safety stop (protective field): drive torque removed
+[line_follow_node-4] [INFO] [1794991711.747660236] [line_follow]: line HOLD -> RUNNING resumed: the cause cleared and stayed clear
+[line_follow_node-4] [INFO] [1794991743.820065371] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-154903-hold-at-att--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794991743.821708531] [line_follow]: line RUNNING -> HOLD at ATT: press Start to go on
+[line_follow_node-4] [INFO] [1794991788.726383096] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794991790.750091694] [line_follow]: line ARMED -> RUNNING departed ATT
+[line_follow_node-4] [INFO] [1794991796.175030833] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-154956-kink.csv
+[line_follow_node-4] [INFO] [1794991817.074451296] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-155017-fork-j-n-ordered.csv
+[line_follow_node-4] [INFO] [1794991818.475721475] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-155018-fork-j-s-ordered.csv
+[line_follow_node-4] [INFO] [1794991891.315344781] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-155131-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794991894.715383532] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-155134-fork-j-lv-unjudged.csv
+[line_follow_node-4] [INFO] [1794991899.636502739] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-155139-fork-j-lv-ordered.csv
+[line_follow_node-4] [INFO] [1794991957.517449157] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-155237-hold-at-r2-0--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794991957.519173101] [line_follow]: line RUNNING -> HOLD at R2-0: press Start to go on
+[line_follow_node-4] [INFO] [1794991974.185367598] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794991976.190159162] [line_follow]: line ARMED -> RUNNING departed R2-0
+[line_follow_node-4] [INFO] [1794992004.519005905] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-155324-hold-at-r2-3--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794992004.520452773] [line_follow]: line RUNNING -> HOLD at R2-3: press Start to go on
+[line_follow_node-4] [INFO] [1794992027.084466851] [line_follow]: line HOLD -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794992029.089867268] [line_follow]: line ARMED -> RUNNING departed R2-3
+[line_follow_node-4] [INFO] [1794992084.538768232] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-155444-fork-j-ml-unjudged.csv
+[localization_monitor_node-3] [INFO] [1794992085.602741815] [localization_monitor]: LOST: scan passes through mapped obstacles (23 % of beams)
+[line_follow_node-4] [INFO] [1794992116.496230547] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-155516-fork-j-stem-ordered.csv
+[line_follow_node-4] [INFO] [1794992139.678450249] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-155539-fork-j-split-ordered.csv
+[line_follow_node-4] [INFO] [1794992159.318311699] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-155559-done-at-home-n2--btu-trip-btu16--btu22.csv
+[line_follow_node-4] [INFO] [1794992159.320205630] [line_follow]: line RUNNING -> DONE at HOME-N2: BTU trip BTU16, BTU22: served - unhitch the trolleys, then press START
+[line_follow_node-4] [INFO] [1794992159.326470997] [line_follow]: tape health: 734 bins -> /home/gvipc-evo-01/.amr/reports/tape_health/2026-11-18.jsonl
+[amcl-2] [INFO] [1794992162.387631294] [amcl]: initialPoseReceived
+[amcl-2] [WARN] [1794992162.387789324] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1794992162.387703 but the latest data is at time 1794992162.373136, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-2] [INFO] [1794992162.387829565] [amcl]: Setting pose (1794992162.387829): 0.004 -1.225 -0.078
+[localization_monitor_node-3] [INFO] [1794992162.390288198] [localization_monitor]: initial pose received: CHECKING
+[localization_monitor_node-3] [INFO] [1794992162.402558348] [localization_monitor]: CHECKING: no AMCL update yet - converging in place (or drive slowly)
+[amcl-2] [INFO] [1794992162.403182980] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794992162.902069539] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794992163.402443136] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794992164.002011330] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794992164.602091222] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794992165.202412752] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1794992165.802638031] [amcl]: Requesting no-motion update
+[localization_monitor_node-3] [INFO] [1794992166.088619042] [localization_monitor]: READY: operator confirmed
+[localization_monitor_node-3] [INFO] [1794992166.102809187] [localization_monitor]: READY: operator confirmed scan alignment
+[line_follow_node-4] [INFO] [1794992238.671583207] [line_follow]: order depart BTU15+BTU19-20261118T155723 BTU15+BTU19: taken
+[line_follow_node-4] [INFO] [1794992238.732798685] [line_follow]: line DONE -> ARMED Start: warning, moving in 2.0 s
+[line_follow_node-4] [INFO] [1794992240.699787143] [line_follow]: line ARMED -> RUNNING running
+[line_follow_node-4] [INFO] [1794992282.931934278] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-155802-hold-at-att--press-start-to-go-on.csv
+[line_follow_node-4] [INFO] [1794992282.938930032] [line_follow]: line RUNNING -> HOLD at ATT: press Start to go on
+[line_follow_node-4] [INFO] [1794992284.406081089] [line_follow]: line trace: /home/gvipc-evo-01/.amr/logs/line_trace/20261118-155804-fault-authority-lost--manual-takeover--s.csv
+[line_follow_node-4] [INFO] [1794992284.407452513] [line_follow]: line HOLD -> FAULT authority lost: manual takeover: selector left AUTO
+[line_follow_node-4] [INFO] [1794992284.409337274] [line_follow]: tape health: 51 bins -> /home/gvipc-evo-01/.amr/reports/tape_health/2026-11-18.jsonl
+[localization_monitor_node-3] [INFO] [1794992306.506293331] [localization_monitor]: LOST: scan passes through mapped obstacles (18 % of beams)
