@@ -1,6 +1,6 @@
 """Replays a logs/state-YYYY-MM-DD.jsonl file through the mapping table.
 
-Run: python3.11 tests/replay_state_log.py logs/state-2026-11-05.jsonl MRU3-20261105T081530
+Run: python3 tools/tests/replay_state_log.py logs/state-2026-11-05.jsonl MRU3-20261105T081530
 """
 import json
 import sys

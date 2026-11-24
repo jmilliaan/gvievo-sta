@@ -10,7 +10,7 @@ Everything is on `192.168.2.0/24`. See [docs/network-diagram.html](docs/network-
 
 | Device | IP | Connection | Notes |
 |---|---|---|---|
-| Station PC | `192.168.2.5` | Switch | Windows 11 |
+| Station PC | `192.168.2.5` | Switch | Ubuntu 22.04 since the handover ([plan](docs/plans/UBUNTU-HANDOVER-PLAN.md)). Bridge `br0`: `enp3s0` to the switch, `enp2s0` to the old Windows PC. On `192.168.2.250` until the cut-over |
 | DIO 1 | `192.168.2.10` | Switch, daisy chained | CK-TP5163 |
 | DIO 2 | `192.168.2.11` | Switch, daisy chained | CK-TP5163 |
 | DIO 3 | `192.168.2.51` | Planned | 32 DI, model not recorded yet. BTU17 to BTU20 buttons |
@@ -27,13 +27,13 @@ Everything is on `192.168.2.0/24`. See [docs/network-diagram.html](docs/network-
 
 ## Run the DIO monitor
 
-Python 3.11. The monitor uses only the standard library. Calling with MQTT also needs [requirements-station.txt](requirements-station.txt). The PC needs an address on `192.168.2.x`.
+Ubuntu's own Python 3 (3.10 on 22.04), with no venv. The monitor uses only the standard library. Calling with MQTT also needs [requirements-station.txt](requirements-station.txt), installed for the station user with `python3 -m pip install --user -r requirements-station.txt`, never with `sudo`. The PC needs an address on `192.168.2.x`.
 
 ```
-python3.11 app.py
+python3 app.py
 ```
 
-Then open http://127.0.0.1:8080. On Windows, `python` may be a Microsoft Store stub, so use `python3.11`.
+Then open http://127.0.0.1:8080. To start the whole station, use `scripts/start-station.sh` (see Files). On the old Windows PC the same code ran as `python3.11 app.py`, because `python` there may be a Microsoft Store stub.
 
 The page shows every channel of every module:
 
@@ -48,7 +48,7 @@ With `calling.leds.write_enabled` off, as shipped, the monitor only reads (Modbu
 
 [config.json](config.json) holds the web address, poll timing and one entry per module. To add a module, add an entry with its IP and channel names. Channel keys are hex, as on the IO sheet. Each module gets its own polling thread, so one offline module doesn't delay the others. A module has 16 DI and 12 DO unless its entry sets `di_count` and `do_count`. A module with `do_count` 0 is never asked for outputs.
 
-To open the page from another device, set `host` to `0.0.0.0` and allow the port through Windows Firewall. The page has no login. With calling on, anyone who can reach the page can cancel a queued call or acknowledge a banner, and `app.py` prints a warning at start-up. No route can create a call or move the vehicle.
+To open the page from another device, set `host` to `0.0.0.0` and allow the port through `ufw`. The page has no login. With calling on, anyone who can reach the page can cancel a queued call or acknowledge a banner, and `app.py` prints a warning at start-up. No route can create a call or move the vehicle.
 
 The `calling` block is all off as shipped:
 
@@ -74,9 +74,9 @@ A button press queues one call per machine, first come, first served. The trolle
 
 **If sending stops on a call:** the banner gives the AGV's reason, and later calls wait behind it. Either cancel the call, or fix the cause and acknowledge, which tries again with a new order.
 
-To try it with no hardware, run the module simulator with `python3.11 tests/sim_modules.py`, then `python3.11 app.py tests/fixtures/config_sim.json`. That config also expects a broker on `127.0.0.1:18830`, and the fake AGV in `tests/fake_agv.py` to play the vehicle. It is not the vehicle: a pass here says nothing about the real AGV.
+To try it with no hardware, run the module simulator with `python3 tools/tests/sim_modules.py`, then `python3 app.py tools/tests/fixtures/config_sim.json`. That config also expects a broker on `127.0.0.1:18830`, its credentials in `/etc/gvi-station/sim-mqtt.json`, and the fake AGV in `tools/tests/fake_agv.py` to play the vehicle. It is not the vehicle: a pass here says nothing about the real AGV.
 
-Tests: `python3.11 -m pytest -q`. They use loopback only and never reach a real module or the AGV. They use Mosquitto when it is installed, and otherwise `tests/mini_broker.py`, in which case the ACL tests skip. The design and the interface contract are in [docs/CODING-PLAN.md](docs/CODING-PLAN.md).
+Tests: `python3 -m pytest -q`, after `python3 -m pip install --user -r requirements-dev.txt`. They use loopback only and never reach a real module or the AGV. They use Mosquitto when it is installed, and otherwise `tools/tests/mini_broker.py`, in which case the ACL tests skip. On Linux the module simulator binds port 502, which needs `net.ipv4.ip_unprivileged_port_start=502` (handover plan, D7). The design and the interface contract are in [docs/CODING-PLAN.md](docs/CODING-PLAN.md).
 
 ## IO mapping
 
@@ -141,11 +141,12 @@ Done:
 - Offline handling, recovery and rejection of bad replies were tested against a simulator.
 - Both modules were moved to `192.168.2.x` and confirmed after a power cycle.
 - The station's call system is written and passes its tests against simulated modules, Mosquitto and a fake AGV. It has not run on real modules or the real AGV.
-- Mosquitto is installed and passes broker checks B1 to B4, B11 and B12 from section 11.5 of the plan.
+- On the Windows PC, Mosquitto passed broker checks B1 to B4, B11 and B12 from section 11.5 of the plan. On this PC they must all be run again.
 - The owner confirmed the buttons and LEDs on the real modules on 2026-11-06.
 
 Still open:
 
+- **Finish the Ubuntu handover**: [docs/plans/UBUNTU-HANDOVER-PLAN.md](docs/plans/UBUNTU-HANDOVER-PLAN.md). The code runs on Linux. The broker set-up, the copy of `state/` and the cut-over to `192.168.2.5` are still to do.
 - **Finish broker checks B5 to B10**: section 11.5 of the plan.
 - **Build the AGV side**, in gvievo-01, on the AGV.
 - **Get named approval before the station writes to the real LED outputs.** The owner decided on 2026-11-06 to skip the relay rating check. No rated life is known, so blinking wear on the relays is an accepted risk.
@@ -159,17 +160,20 @@ Read [section 2 of PROTOCOL.md](docs/PROTOCOL.md#2-safety-rules) before sending 
 
 | Path | Purpose |
 |---|---|
-| [start-station.cmd](start-station.cmd) | Start here: checks the network, starts the broker if needed, then runs `app.py` (via [scripts/start-station.ps1](scripts/start-station.ps1)) |
+| [scripts/start-station.sh](scripts/start-station.sh) | Start here: checks the network, starts the broker if needed, then runs `app.py`. `--check-only` reports and starts nothing |
+| [deploy/gvi-station.service](deploy/gvi-station.service) | The station as a systemd service. Shipped, not enabled |
+| [start-station.cmd](start-station.cmd) | The Windows launcher, kept until the handover is done (via [scripts/start-station.ps1](scripts/start-station.ps1)) |
 | [app.py](app.py) | Web server and entry point |
 | [engine.py](engine.py) | Modbus poller. Reads only, with optional hooks. Kept beside `app.py` because the monitor runs without the `station` package |
 | [config.json](config.json) | Modules, channel names and the `calling` switches |
 | [requirements-station.txt](requirements-station.txt) | The MQTT library, needed only with `calling.mqtt.enabled` |
-| [pytest.ini](pytest.ini) | Runs `tests/` only, never the nested `gvievo-01/` or `VDA5050/` repos |
+| [requirements-dev.txt](requirements-dev.txt) | For the tests only |
+| [pytest.ini](pytest.ini) | Runs `tools/tests/` only, never the nested `gvievo-01/` or `VDA5050/` repos |
 | [web/index.html](web/index.html) | The monitor page |
 | [station/](station/) | The call system: presses, calls, mapping, orders, dispatch, MQTT link, LEDs, and `dio_write.py`, the only live code that can write |
 | [tools/](tools/) | Hardware test tools: `test_sender.py`, `led_test.py`, the BTU button logs and checks, and `first_write.py`, which switches each real LED once with a person watching. Not run by the station |
-| [tests/](tests/) | Tests, module simulator, fake AGV and test broker. Data files in [tests/fixtures/](tests/fixtures/) |
-| [broker/](broker/) | Example Mosquitto config and ACL, no passwords |
+| [tools/tests/](tools/tests/) | Tests, module simulator, fake AGV and test broker. Data files in [tools/tests/fixtures/](tools/tests/fixtures/) |
+| [broker/](broker/) | Mosquitto config, ACL and systemd override for Ubuntu, no passwords. Set-up: CODING-PLAN section 11 |
 | [docs/](docs/) | [CODING-PLAN.md](docs/CODING-PLAN.md) (design and the AGV interface contract), [PROTOCOL.md](docs/PROTOCOL.md) (DIO module protocol), [network-diagram.html](docs/network-diagram.html) |
 | [docs/plans/](docs/plans/) | Feature plans: MRU pairs, BTU laps, BTU9-16, BTU1-8, cancel buttons |
 | [docs/agv/](docs/agv/) | Prompts sent to the AGV agent and its answers |

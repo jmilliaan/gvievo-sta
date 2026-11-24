@@ -1,7 +1,7 @@
 """Hardware test tool: sets one mapped LED to solid, blink or off. App must be stopped.
 
 Takes the station's lock, runs one ModulePoller with a CoilWriter as its hook, so the allow-list, the approval file
-and the read-back all apply. Covered by DIO-WRITE-2. Run: python3.11 tools/led_test.py MRU1 blink [config.json] [--seconds N]
+and the read-back all apply. Covered by DIO-WRITE-2. Run: python3 tools/led_test.py MRU1 blink [config.json] [--seconds N]
 """
 import argparse
 import sys

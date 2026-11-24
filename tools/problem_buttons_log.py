@@ -3,7 +3,7 @@ Reads them directly from 192.168.2.31 (BTU4), .21 (STU2) and .22 (STU5, STU6), o
 Only reads inputs (FC02): it cannot change a module. Same checks and verdict as tools/btu9_16_button_log.py.
 
 Run, with the station app STOPPED (a module takes one client):
-    python3.11 tools/problem_buttons_log.py
+    python3 tools/problem_buttons_log.py
 
 Press, one at a time, each about half a second:
     BTU4.C, then STU2.F, then STU5 A B C E F G, then STU6 A B C E F G.

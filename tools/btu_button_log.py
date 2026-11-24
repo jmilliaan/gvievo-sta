@@ -1,12 +1,11 @@
 """Logs BTU17-24 button presses for one person walking the machines (BTU9-16: tools/btu9_16_button_log.py). Only reads inputs (FC02): it cannot change a module.
 
-Run: python3.11 tools/btu_button_log.py
+Run: python3 tools/btu_button_log.py
 Press every button in order: BTU17 A B C E F G, then BTU18, up to BTU24. Stops at 10 minutes, or on Ctrl+C.
 Saves btu-buttons-<date>-<time>.txt in reports/button-tests/. Each event is saved as it happens, and the verdict is
 added at the end. The station app must be stopped: one client per module.
 """
 import argparse
-import signal
 import socket
 import sys
 import threading
@@ -21,6 +20,7 @@ sys.path.insert(0, str(ROOT))
 
 from engine import FC_READ_INPUTS, MODBUS_PORT, load_config, read_bits  # noqa: E402
 from station.config import TYPES  # noqa: E402
+from station.stopsignals import on_stop_signals  # noqa: E402
 
 DURATION_S = 600.0
 POLL_S = 0.05
@@ -268,17 +268,13 @@ def run(config, out, seconds=DURATION_S, poll_s=POLL_S, quiet=False, should_stop
     return passed, why
 
 
-def _interrupt(signum, frame):
-    raise KeyboardInterrupt
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", default=str(ROOT / "config.json"))
     parser.add_argument("--seconds", type=float, default=DURATION_S)
     parser.add_argument("--out", help="the text file to write. Default: a new dated file in reports/button-tests/")
     args = parser.parse_args(argv)
-    signal.signal(signal.SIGBREAK, _interrupt)  # closing the console window still writes the verdict
+    on_stop_signals()  # closing the window or terminal still writes the verdict
     out = Path(args.out) if args.out else REPORTS / f"btu-buttons-{datetime.now():%Y%m%d-%H%M%S}.txt"
     config = load_config(args.config)
     try:

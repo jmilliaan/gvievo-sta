@@ -1,10 +1,16 @@
 """Shared test helpers. Every address used here is loopback."""
+import contextlib
 import copy
+import functools
+import http.server
 import itertools
 import json
 import shutil
 import subprocess
+import threading
 import time
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 import engine
@@ -79,25 +85,53 @@ def clone(doc):
 
 
 def find_browser():
-    """Chrome or Edge for the page tests, or None."""
+    """Chrome, Chromium or Edge for the page tests, or None."""
     for path in (
         "C:/Program Files/Google/Chrome/Application/chrome.exe",
         "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
         "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
         "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+        "/snap/bin/chromium",  # Ubuntu's chromium-browser package installs this snap
     ):
         if Path(path).exists():
             return path
-    return shutil.which("chrome") or shutil.which("msedge")
+    for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome", "msedge"):
+        if shutil.which(name):
+            return shutil.which(name)
+    return None
 
 
 def dump_dom(url, tmp_path, budget_ms=2500):
     """The page's DOM after it has run for a while, from a headless browser."""
     browser = find_browser()
     profile = tmp_path / f"profile-{next(_address)}"
-    result = subprocess.run(
-        [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
-         f"--user-data-dir={profile}", f"--virtual-time-budget={budget_ms}", "--dump-dom", url],
-        capture_output=True, timeout=60,
-    )
+    with _served(url) as url:
+        result = subprocess.run(
+            [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+             f"--user-data-dir={profile}", f"--virtual-time-budget={budget_ms}", "--dump-dom", url],
+            capture_output=True, timeout=60,
+        )
     return result.stdout.decode("utf-8", "replace")
+
+
+@contextlib.contextmanager
+def _served(url):
+    """A file:// URL, served over loopback HTTP instead. Ubuntu's Chromium is a snap with its own /tmp, so it cannot
+    open a file under pytest's tmp_path, and gives an empty page. Any other URL is used as it is."""
+    if not url.startswith("file:"):
+        yield url
+        return
+    path = Path(urllib.request.url2pathname(urllib.parse.urlparse(url).path))
+    handler = functools.partial(_QuietFiles, directory=str(path.parent))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}/{urllib.parse.quote(path.name)}"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+class _QuietFiles(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass

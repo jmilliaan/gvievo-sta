@@ -1,7 +1,7 @@
 """FAKE AGV. A real MQTT client that behaves as the contract says, with no AGV code.
 
 It proves the station against the contract. It does NOT prove the real AGV: the hardware tests still have to
-happen. CLI, to drive the screen by hand: python3.11 tests/fake_agv.py --port 18830 --password ...
+happen. CLI, to drive the screen by hand: python3 tools/tests/fake_agv.py --port 18830 --password ...
 """
 import argparse
 import json

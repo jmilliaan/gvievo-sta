@@ -6,7 +6,7 @@ Same tool as tools/btu9_16_leds_walk.py, with this row.
 CHANGES PHYSICAL OUTPUTS. PROTOCOL.md: a write needs explicit human approval. Running it is that approval. Refuses
 while the station app runs: a module takes one client. If this program is killed without Ctrl+C, one LED stays on.
 
-    python3.11 tools/stu1_6_leds_walk.py
+    python3 tools/stu1_6_leds_walk.py
 """
 import sys
 from pathlib import Path

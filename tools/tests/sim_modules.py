@@ -5,7 +5,7 @@ engine.MODBUS_PORT is fixed. Writes are refused unless allow_writes(True): any
 function other than FC01 or FC02 is then logged as FORBIDDEN and the connection
 dropped. Nothing here can reach a real module.
 
-CLI, for a person: python3.11 tests/sim_modules.py [--allow-writes]
+CLI, for a person: python3 tools/tests/sim_modules.py [--allow-writes]
 Then type: press MRU1.A | hold MRU1.A | release MRU1.A | drop 10 | restore 10 | reboot 10 | show | quit
 """
 import ipaddress
@@ -18,6 +18,20 @@ from pathlib import Path
 
 DI_COUNT = 16
 DO_COUNT = 12
+
+
+def hard_close(sock):
+    """Close so that it is seen at once. On Linux, close() alone does not wake a thread blocked in accept() or recv()
+    on the socket: the listener keeps the port (the next bind fails with "Address already in use"), and the other end
+    of a connection never sees it go. shutdown() first wakes them. Windows needs no shutdown, and allows it."""
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass  # not connected, or already gone
+    try:
+        sock.close()
+    except OSError:
+        pass
 
 
 def _recv_exact(conn, count):
@@ -54,7 +68,14 @@ class SimModule:
     def start(self):
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        sock.bind((self.ip, self.port))
+        try:
+            sock.bind((self.ip, self.port))
+        except PermissionError as error:
+            sock.close()
+            raise PermissionError(
+                f"cannot bind {self.ip}:{self.port}. On Linux a port below 1024 needs "
+                f"net.ipv4.ip_unprivileged_port_start={self.port} or lower (docs/plans/UBUNTU-HANDOVER-PLAN.md, D7)"
+            ) from error
         sock.listen(8)
         self._listener = sock
         threading.Thread(target=self._accept, args=(sock,), daemon=True).start()
@@ -69,12 +90,9 @@ class SimModule:
             listener, self._listener = self._listener, None
             conns, self._conns = self._conns, set()
         if listener:
-            listener.close()
+            hard_close(listener)
         for conn in conns:
-            try:
-                conn.close()
-            except OSError:
-                pass
+            hard_close(conn)
 
     def restore(self):
         if self._listener is None:

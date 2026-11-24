@@ -88,7 +88,10 @@ sections 7.6 and 10. Each result switches on one row of the proven-cases table i
   - `decode_identity`
   - `read_identity` (FC03 `0xA000` x35 over Modbus TCP)
 - Binds to `192.168.2.5` on Windows. The adapter also carries `192.168.137.1` (ICS), and a broadcast must leave
-  on the right address.
+  on the right address. On Ubuntu (since the handover, `docs/plans/UBUNTU-HANDOVER-PLAN.md`) a socket bound to
+  `192.168.2.5` does not receive broadcast replies: bind to `""` with `SO_BROADCAST` and send to the `br0`
+  broadcast address `192.168.2.255`, as the UDP socket note in PROTOCOL.md section 8 says. Check that `ufw` lets the replies
+  in: they come from the modules' addresses, not as answers conntrack has seen. There is no ICS address on this PC.
 - Takes a transport argument so tests can use a fake module. Broadcast on loopback is unreliable.
 - If port 52445 is taken (`WinError 10048`, usually the vendor tool open), the start check says so and goes on
   in check-only mode. Nothing is written.

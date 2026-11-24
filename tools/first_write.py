@@ -3,13 +3,12 @@
 THIS CHANGES PHYSICAL OUTPUTS on the modules in the config. Stop the app first. Stand at the LEDs and know how to
 cut output power. Only the four outputs named MRUn.LED can be touched, and each one needs a typed confirmation.
 
-  python3.11 tools/first_write.py MRU1
-  python3.11 tools/first_write.py all
+  python3 tools/first_write.py MRU1
+  python3 tools/first_write.py all
 """
 import argparse
 import itertools
 import json
-import signal
 import socket
 import sys
 import time
@@ -24,6 +23,7 @@ from station.config import LED_CHANNELS, LED_RE, MRU_MACHINES as MACHINES  # noq
 from station.core import AlreadyRunning, acquire_lock  # noqa: E402
 from station.dio_write import write_coil  # noqa: E402
 from station.orders import utc_stamp  # noqa: E402
+from station.stopsignals import on_stop_signals  # noqa: E402
 
 HOLD_S = 2.0
 
@@ -197,17 +197,13 @@ def run(config, machines, ask=input, say=print, hold_s=HOLD_S, app_dir=ROOT):
     return results
 
 
-def _interrupt(signum, frame):
-    raise KeyboardInterrupt
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("machine", choices=[*MACHINES, "all"])
     parser.add_argument("--config", default=str(ROOT / "config.json"))
     parser.add_argument("--hold", type=float, default=HOLD_S, help="seconds each output stays on")
     args = parser.parse_args(argv)
-    signal.signal(signal.SIGBREAK, _interrupt)
+    on_stop_signals()
     print("DIO-WRITE-1: this switches real outputs. Stand at the LEDs, and know how to cut output power.", flush=True)
     machines = list(MACHINES) if args.machine == "all" else [args.machine]
     try:

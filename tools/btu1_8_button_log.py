@@ -3,7 +3,7 @@
 their row: the same modes (CONFIG, SHEET, --learn), checks and verdict.
 
 Run, with the station app STOPPED (it reads .31 and .32 too, and a module takes one client):
-    python3.11 tools/btu1_8_button_log.py
+    python3 tools/btu1_8_button_log.py
 With the station running, use tools/btu1_8_button_check.py instead: it reads the same inputs through the station.
 
 Press every button in order: BTU1 A B C E F G, then BTU2, up to BTU8. One at a time, each about half a second.

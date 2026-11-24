@@ -1,8 +1,8 @@
 """Sends the AGV to one or two machines NOW, ahead of the station's queue (owner, 2026-11-17).
 
-    python3.11 tools/send_now.py MRU1 MRU2
-    python3.11 tools/send_now.py BTU20
-    python3.11 tools/send_now.py MRU3 --dry-run      (checks and prints the order, sends nothing)
+    python3 tools/send_now.py MRU1 MRU2
+    python3 tools/send_now.py BTU20
+    python3 tools/send_now.py MRU3 --dry-run      (checks and prints the order, sends nothing)
 
 MOVES THE REAL VEHICLE. Running it is the owner's approval.
 

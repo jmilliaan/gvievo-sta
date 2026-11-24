@@ -1,8 +1,8 @@
 """Adds a call to the station's queue from this PC, as if the machine's button had been pressed (owner, 2026-11-18).
 
-    python3.11 tools/add_call.py MRU2 F       (MRU2 wants an empty trolley of type F)
-    python3.11 tools/add_call.py BTU13 A
-    python3.11 tools/add_call.py MRU1         (no trolley type: the screen shows none)
+    python3 tools/add_call.py MRU2 F       (MRU2 wants an empty trolley of type F)
+    python3 tools/add_call.py BTU13 A
+    python3 tools/add_call.py MRU1         (no trolley type: the screen shows none)
 
 The running station makes the call, with every check a button press gets: the machine's group is switched on, an AGV
 serves it, and the machine has no open call yet. The call joins the back of the queue and pairs like a pressed call.

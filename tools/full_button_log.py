@@ -2,7 +2,7 @@
 Only reads inputs (FC02): it cannot change a module. The same checks and verdict as tools/btu9_16_button_log.py.
 
 Run, with the station app STOPPED (a module takes one client):
-    python3.11 tools/full_button_log.py
+    python3 tools/full_button_log.py
 
 Press every button, one at a time, each about half a second:
   - all MRU first, then all BTU, then all STU;

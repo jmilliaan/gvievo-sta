@@ -129,7 +129,7 @@
       "enabled": true,
       "host": "192.168.2.5",
       "port": 1883,
-      "credentials_file": "C:/ProgramData/gvi-station/station-mqtt.json"
+      "credentials_file": "/etc/gvi-station/station-mqtt.json"
     },
     "dispatch": {
       "send_orders": true,

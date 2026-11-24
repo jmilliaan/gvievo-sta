@@ -6,7 +6,7 @@ whole, so G is checked between working neighbours. 18 buttons on 192.168.2.32 (B
 Only reads inputs (FC02): it cannot change a module. Same checks and verdict as tools/btu9_16_button_log.py.
 
 Run, with the station app STOPPED (a module takes one client):
-    python3.11 tools/btu7_8_19_button_log.py
+    python3 tools/btu7_8_19_button_log.py
 
 Press each machine once, A B C E F G, one button at a time, about half a second each. The three machines can go in
 any order. Stops when all 18 are seen, at 10 minutes, or on Ctrl+C. Saves btu7-8-19-buttons-<date>-<time>.txt in

@@ -7,7 +7,7 @@ CHANGES PHYSICAL OUTPUTS. PROTOCOL.md: a write needs explicit human approval. Ru
 station app first: it reads .43 too, and a module takes one client. If this program is killed without Ctrl+C,
 one LED stays on.
 
-    python3.11 tools/btu9_16_leds_walk.py
+    python3 tools/btu9_16_leds_walk.py
 
 BTU1-8 are wired the same way on 192.168.2.33: tools/btu1_8_leds_walk.py runs this tool with their row (use_bank).
 """

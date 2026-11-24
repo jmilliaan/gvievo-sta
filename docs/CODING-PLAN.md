@@ -45,8 +45,8 @@ the station code.
 | Q5 | **Late cancel (contract 11.7).** A cancel that loses the race is refused and the trip continues | Accept. The screen says "too late to cancel" | Nothing |
 | Q6 | **Where the warehouse operator looks.** `config.json:2` binds the page to `127.0.0.1`, so only a screen on the station PC can see it. The page has no login, and it gains a cancel action | Keep `127.0.0.1` and put the screen on the station PC. Changing it needs a login decision first | S2 floor use |
 | Q7 | **LEDs when the station exits cleanly.** Off is honest ("nobody is listening"), though a call stays saved | Off. A killed process cannot do this and leaves the LED as it was (`PROTOCOL.md:53`) | S6 |
-| Q8 | **How the station starts.** Nothing starts `app.py` today | By hand until S9, then a Task Scheduler entry at logon. A Windows service adds nothing yet | S9 |
-| Q9 | **Ethernet down at boot.** The broker binds to 192.168.2.5, an address Windows drops while the adapter has no link. It was absent on this PC when last checked (only Wi-Fi 10.13.14.14 had an address) | Set service restart on failure (section 11.4). A red "broker not reachable" on the screen covers the rest | S3 |
+| Q8 | **How the station starts.** Since the Ubuntu handover: `scripts/start-station.sh` by hand, then `deploy/gvi-station.service` (handover plan, D5). On Windows it was to be a Task Scheduler entry at logon | By hand until S9 and a floor run on Ubuntu, then enable the systemd service | S9 |
+| Q9 | **Ethernet down at boot.** The broker binds to 192.168.2.5. On Windows the address went away while the adapter had no link. On Ubuntu it sits on bridge `br0` with `ignore-carrier: true` (handover plan, D8), so it should stay | Mosquitto override: restart every 5 s on failure (section 11.4). A red "broker not reachable" on the screen covers the rest | S3 |
 | Q10 | **Press timing.** Two consecutive on-samples, at least 80 ms apart, at `poll_s` 0.1. A very quick tap can be missed (section 5.3) | Keep it, and measure real presses in S1 before the floor uses it | S1 human step |
 | Q11 | **`manufacturer` = `gvi` (contract 11.9).** It is part of every topic and every ACL line | Keep it. Change it before S3, because later it means editing both ends | S3 |
 | Q12 | **Broker passwords on plain MQTT (contract 11.8).** Anyone with the Wi-Fi PSK can read them | Accept for now and protect the PSK. TLS is a later contract change | S3 |
@@ -314,7 +314,7 @@ simulator reports any other function as `FORBIDDEN`).
     "enabled": false,
     "host": "192.168.2.5",
     "port": 1883,
-    "credentials_file": "C:/ProgramData/gvi-station/station-mqtt.json"
+    "credentials_file": "/etc/gvi-station/station-mqtt.json"
   },
   "dispatch": { "send_orders": false },
   "agvs": [
@@ -873,138 +873,90 @@ message timestamp with a clock (contract section 1).
 Full JSON schema validation runs in tests only, with `VDA5050/json_schemas` if present and `jsonschema`
 installed, as in the AGV plan's `test_vda_schema.py`. Unknown keys are ignored.
 
-## 11. Broker on Windows
+## 11. Broker on Ubuntu
 
-All of this is a **human step on the station PC with administrator rights**. Paths and service behaviour
-are general knowledge of Mosquitto on Windows, and I have not run them here. Verify each one at install and
-correct this section with what actually happened.
+Since the handover (`docs/plans/UBUNTU-HANDOVER-PLAN.md`) the broker runs on the Ubuntu station PC. All of this is a
+**human step with sudo**. Not yet run on this PC: correct this section with what actually happened. The Windows
+install of 2026-11-06 is kept in 11.6, because B1 to B4, B11 and B12 were passed there.
 
 ### 11.1 Install
 
-1. Connect the Ethernet cable and confirm 192.168.2.5 is on the adapter (`Get-NetIPAddress -IPAddress
-   192.168.2.5`). The listener cannot start without it.
-2. Download the current 2.x Windows 64-bit installer from mosquitto.org. Installed on 2026-11-06: version 2.1.2.
-3. Run it, and keep the service component. Default folder: `C:\Program Files\mosquitto`.
-4. Create `C:\ProgramData\gvi-station\mosquitto\`. Everything secret lives here, outside both repos.
+1. `192.168.2.5/24` must be on `br0` (`ip -4 addr show br0`). The listener cannot start without it. Until the
+   cut-over this PC is `192.168.2.250`, and the broker stays disabled.
+2. `sudo apt install mosquitto mosquitto-clients` (Ubuntu 22.04: 2.0.11). Installed 2026-11-24, then
+   `sudo systemctl disable --now mosquitto`, because the stock config listens on localhost.
+3. `sudo mkdir -p /etc/mosquitto/gvi /etc/gvi-station`. Everything secret lives there, outside both repos.
 
 ### 11.2 Files
 
-`broker/mosquitto.conf.example` in this repo (no secrets), copied to
-`C:\Program Files\mosquitto\mosquitto.conf`, which is where the Windows service reads its config (verify):
+| Repo file | Goes to | Owner, mode |
+|---|---|---|
+| `broker/mosquitto.conf.example` | `/etc/mosquitto/mosquitto.conf`, replacing the stock file whole | `root:root`, 0644 |
+| `broker/acl.example` | `/etc/mosquitto/gvi/acl` | `root:mosquitto`, 0640 |
+| (made by `mosquitto_passwd`) | `/etc/mosquitto/gvi/passwd` | `root:mosquitto`, 0640 |
+| (written by hand) | `/etc/gvi-station/station-mqtt.json`, `{ "username": "station", "password": "..." }` | `root:gvipc-evo-sta`, 0640 |
+| `broker/mosquitto.override.conf` | `sudo systemctl edit mosquitto` | |
 
-```text
-listener 1883 192.168.2.5
-protocol mqtt
-allow_anonymous false
-password_file C:\ProgramData\gvi-station\mosquitto\passwd
-acl_file C:\ProgramData\gvi-station\mosquitto\acl
-persistence false
-log_dest file C:\ProgramData\gvi-station\mosquitto\mosquitto.log
-log_type error
-log_type warning
-log_type notice
-log_type information
-connection_messages true
-log_timestamp_format %Y-%m-%dT%H:%M:%S
-```
+The stock `mosquitto.conf` sets `persistence true`, and its `include_dir` would let a file in `conf.d` add a
+listener, so the example replaces it whole. Keep the line `listener 1883 192.168.2.5`. It must be the only listener:
+no loopback, and no default on all addresses. The PC also has a Wi-Fi link, and the broker must not be on it.
 
-Keep the line `listener 1883 192.168.2.5`. It must be the only listener: no loopback, and no default on all
-addresses. The PC also has a hotspot Wi-Fi link, and the broker must not be on it.
-
-`broker/acl.example`, copied to `C:\ProgramData\gvi-station\mosquitto\acl` (contract section 1):
-
-```text
-user station
-topic write vda5050/v3/gvi/+/order
-topic write vda5050/v3/gvi/+/instantActions
-topic read vda5050/v3/gvi/+/state
-topic read vda5050/v3/gvi/+/connection
-
-user agv1
-topic write vda5050/v3/gvi/agv1/state
-topic write vda5050/v3/gvi/agv1/connection
-topic read vda5050/v3/gvi/agv1/order
-topic read vda5050/v3/gvi/agv1/instantActions
-
-user watch
-topic read vda5050/v3/gvi/#
-```
-
-The `agv2` lines are added when AGV 2 arrives (section 18). Nothing outside these lines is allowed. `station` cannot
-read `order` or `instantActions`, so a watcher logged in as `station` would make "no order sent" pass whatever
-happened. For diagnosis and for every hardware test, watch as user `watch`, which reads all four topics and publishes
-nothing (contract section 1):
+The ACL is the same as on Windows (contract section 1). The `agv2` lines are added when AGV 2 arrives (section 18).
+`station` cannot read `order` or `instantActions`, so a watcher logged in as `station` would make "no order sent" pass
+whatever happened. For diagnosis and for every hardware test, watch as user `watch`, which reads all four topics and
+publishes nothing:
 
 ```text
 mosquitto_sub -h 192.168.2.5 -u watch -P ... -t "vda5050/v3/gvi/#" -v
 ```
 
-How Mosquitto treats that wildcard against the ACL is general knowledge, so verify it: B11 and the hardware D2 first
-prove that the watcher sees a published order. The firewall rule in 11.3 stays, so a watcher runs on the station PC.
-
-Passwords, from an administrator prompt in the Mosquitto folder:
+Passwords: copy `passwd` from the Windows PC, so the `agv1` password stays the one on the vehicle. If 2.0.11 cannot
+read a hash that 2.1.2 wrote, make the file again with the same passwords:
 
 ```text
-.\mosquitto_passwd -c C:\ProgramData\gvi-station\mosquitto\passwd station
-.\mosquitto_passwd C:\ProgramData\gvi-station\mosquitto\passwd agv1
-.\mosquitto_passwd C:\ProgramData\gvi-station\mosquitto\passwd watch
+sudo mosquitto_passwd -c /etc/mosquitto/gvi/passwd station
+sudo mosquitto_passwd /etc/mosquitto/gvi/passwd agv1
+sudo mosquitto_passwd /etc/mosquitto/gvi/passwd watch
+sudo chown root:mosquitto /etc/mosquitto/gvi/passwd && sudo chmod 640 /etc/mosquitto/gvi/passwd
 ```
 
-Station credentials, `C:\ProgramData\gvi-station\station-mqtt.json`:
-
-```json
-{ "username": "station", "password": "..." }
-```
-
-**`passwd` permissions, seen at the 2026-11-06 install.** `mosquitto_passwd` left `passwd` readable only by the user who
-ran it. The service runs as SYSTEM, so at its next start it logged `Unable to open pwfile` and stopped. The log file
-was also unreadable, even from an administrator prompt, until ownership was taken. After `mosquitto_passwd`, including
-any later password change, run this from an administrator prompt, once the `icacls` restriction below is in place,
-then restart the service:
-
-```powershell
-takeown /F "C:\ProgramData\gvi-station" /A /R /D Y
-icacls "C:\ProgramData\gvi-station\*" /reset /T
-```
-
-Restrict the folder to Administrators, SYSTEM and the user who runs `app.py` (`icacls`). The `agv1` password
-goes to the vehicle's `station-mqtt.json` (AGV plan section 12.2). Do not put any password in a repo, a log or
-a chat.
+Mosquitto starts as root, reads the files, then runs as user `mosquitto`, and reads them again on a reload, so the
+group must be `mosquitto`. On Windows the service could not read a `passwd` made by another user (11.6); check the
+same here with `sudo systemctl restart mosquitto` after every password change. Do not put any password in a repo, a
+log or a chat.
 
 ### 11.3 Firewall
 
-Inbound only, from the two AGV addresses, to this address only, on any profile. The Ethernet network has no
-gateway, so Windows may class it as Public:
+`ufw` is active on this PC. Inbound 1883 only from the two AGV addresses, to this address only:
 
-```powershell
-New-NetFirewallRule -DisplayName "GVI MQTT from AGVs" -Direction Inbound -Action Allow `
-  -Protocol TCP -LocalAddress 192.168.2.5 -LocalPort 1883 `
-  -RemoteAddress 192.168.2.110,192.168.2.120 `
-  -Program "C:\Program Files\mosquitto\mosquitto.exe" -Profile Any
+```text
+sudo ufw allow in on br0 proto tcp from 192.168.2.110 to 192.168.2.5 port 1883 comment 'GVI MQTT agv1'
+sudo ufw allow in on br0 proto tcp from 192.168.2.120 to 192.168.2.5 port 1883 comment 'GVI MQTT agv2'
+sudo ufw status verbose
 ```
 
-The station's own connection to 192.168.2.5 stays on the PC. A narrow rule means a client on the hotspot or
-elsewhere on the LAN cannot reach it. The bind address and the rule are two separate protections, and S3 tests
-each one. Module traffic is outbound from the PC and needs no rule (`PROTOCOL.md:95`).
+Default incoming must be deny. The station's own connection to 192.168.2.5 stays on the PC (loopback traffic is not
+filtered by these rules). Module traffic is outbound and needs no rule (`PROTOCOL.md:95`). Frames bridged between the
+old Windows PC on `enp2s0` and the switch are not filtered, because `br_netfilter` is not loaded: keep it that way.
 
 ### 11.4 Service
 
-```powershell
-sc.exe config mosquitto start= delayed-auto
-sc.exe failure mosquitto reset= 86400 actions= restart/5000/restart/10000/restart/30000
-Restart-Service mosquitto
-Get-Service mosquitto
-Get-NetTCPConnection -LocalPort 1883 -State Listen
+```text
+sudo systemctl edit mosquitto        (paste broker/mosquitto.override.conf)
+sudo systemctl enable --now mosquitto
+systemctl status mosquitto
+ss -ltnp | grep 1883
 ```
 
-The listen line must show `192.168.2.5` and nothing else. If the adapter has no link at boot, the service is
-expected to fail (verify, Q9), and the failure actions retry it, with the last action repeating. S3 tests it by
-booting with the cable out, then plugging it in. If the service does not recover, it needs a Task Scheduler entry on
-the network-link event, or a manual start documented in the README. Do not add a second listener to work around it.
+The listen line must show `192.168.2.5:1883` and nothing else. With `ignore-carrier: true` on `br0` (handover plan,
+D8) the address stays when both cables are out, so the broker should start at boot regardless. If it does not, the
+override retries every 5 s without giving up. B8 and B9 test it. Do not add a second listener to work around it.
 
-Also unverified: what a running broker does when the link drops and returns. S3 tests it.
+Also unverified: what a running broker does when the link drops and returns. B10 tests it.
 
 ### 11.5 Checks (S3's done-when)
+
+All twelve must be run again on this PC, whatever passed on Windows.
 
 | # | Do | Expected |
 |---|---|---|
@@ -1013,13 +965,27 @@ Also unverified: what a running broker does when the link drops and returns. S3 
 | B3 | `mosquitto_pub` as `station` to `.../agv1/state`, with a `sub` on it | The publish is dropped by the ACL |
 | B4 | Connect from `127.0.0.1` | Refused: no listener |
 | B5 | From a phone or laptop on the hotspot, try port 1883 on the PC's Wi-Fi address | Refused or timed out |
-| B6 | From a LAN address other than the two AGV addresses, try 192.168.2.5:1883 | Blocked by the firewall rule |
+| B6 | From a LAN address other than the two AGV addresses, try 192.168.2.5:1883 | Blocked by the `ufw` rule. The old Windows PC on `enp2s0` is such an address |
 | B7 | Publish a retained message to `connection` as `agv1`, restart the service, subscribe | Retained message is gone (`persistence false`) |
-| B8 | Reboot the PC with the cable in | Listening on 192.168.2.5 after boot |
-| B9 | Reboot with the cable out, plug it in | Listening again, or the documented manual step |
-| B10 | Pull and refit the cable with a client connected | Record what happens |
+| B8 | Reboot the PC with the cables in | Listening on 192.168.2.5 after boot |
+| B9 | Reboot with the cables out, plug them in | Listening again, or the documented manual step |
+| B10 | Pull and refit the switch cable with a client connected | Record what happens |
 | B11 | `mosquitto_sub` as `watch` on `vda5050/v3/gvi/#`. `mosquitto_pub` as `station` to `.../agv1/order`, to a test payload with the AGV bridge not connected | The watcher shows it. Without this, no "no order sent" result can be trusted |
 | B12 | `mosquitto_pub` as `watch` to `.../agv1/order`, with the watcher still on | The publish is dropped by the ACL: the watcher shows nothing |
+
+### 11.6 History: the broker on Windows (2026-11-06 to the handover)
+
+Kept for the record. Mosquitto 2.1.2, installed in `C:\Program Files\mosquitto`, with the config there and the
+secrets in `C:\ProgramData\gvi-station\mosquitto\`. The same `listener`, ACL and settings as above.
+
+- `mosquitto_passwd` left `passwd` readable only by the user who ran it. The service ran as SYSTEM, so at its next
+  start it logged `Unable to open pwfile` and stopped. The fix was `takeown /F "C:\ProgramData\gvi-station" /A /R /D Y`
+  and `icacls "C:\ProgramData\gvi-station\*" /reset /T`, then a restart.
+- Firewall: `New-NetFirewallRule` inbound TCP 1883 to 192.168.2.5 from 192.168.2.110 and .120, for
+  `mosquitto.exe`, any profile.
+- Service: `sc.exe config mosquitto start= delayed-auto` and
+  `sc.exe failure mosquitto reset= 86400 actions= restart/5000/restart/10000/restart/30000`.
+- Passed there: B1 to B4, B11 and B12. Never done: B5 to B10.
 
 ## 12. Orders for MRU1 to MRU4
 

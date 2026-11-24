@@ -30,7 +30,7 @@
       "enabled": true,
       "host": "127.0.0.1",
       "port": 18830,
-      "credentials_file": "C:/ProgramData/gvi-station/sim-mqtt.json"
+      "credentials_file": "/etc/gvi-station/sim-mqtt.json"
     },
     "dispatch": {
       "send_orders": true,

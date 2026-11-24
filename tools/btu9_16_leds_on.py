@@ -1,7 +1,7 @@
 """Turns on all BTU9-16 LEDs (192.168.2.43 DO0-3 and DO6-9) and holds them until Ctrl+C, which turns them off.
 Writes outputs: running it is the approval. Refuses while the station app runs (one client per module).
 
-    python3.11 tools/btu9_16_leds_on.py
+    python3 tools/btu9_16_leds_on.py
 
 BTU1-8 are wired the same way on 192.168.2.33: tools/btu1_8_leds_on.py runs this with their row.
 """

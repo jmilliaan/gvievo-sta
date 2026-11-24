@@ -1,0 +1,5 @@
+# For the tests only, beside requirements-station.txt. Ubuntu (handover plan, D2): no venv, no sudo:
+#   python3 -m pip install --user -r requirements-station.txt -r requirements-dev.txt
+# Versions as installed on the station PC on 2026-11-24. jsonschema 3.2.0 came from apt (python3-jsonschema), and is
+# needed only by test_schema_valid, which skips without it or without the VDA5050/ clone.
+pytest==9.2.0

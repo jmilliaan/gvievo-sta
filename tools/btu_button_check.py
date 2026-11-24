@@ -1,7 +1,7 @@
 """Checks the BTU17-24 buttons while the station keeps running. Reads the station's /api/state, not the modules, so it adds
 no Modbus client and cannot change anything.
 
-Run: python3.11 tools/btu_button_check.py
+Run: python3 tools/btu_button_check.py
 Press every button in order: BTU17 A B C E F G, then BTU18, up to BTU24. Hold each about half a second.
 Stops when all 48 are seen, at 10 minutes, or on Ctrl+C. Saves btu-buttons-<date>-<time>.txt in reports/button-tests/,
 with the same verdict as tools/btu_button_log.py. BTU9-16: tools/btu9_16_button_check.py, which runs this with its row.

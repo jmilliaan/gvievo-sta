@@ -1,12 +1,16 @@
-# Copy to C:\Program Files\mosquitto\mosquitto.conf. No secrets here. See docs/CODING-PLAN.md section 11.
+# Ubuntu: replaces /etc/mosquitto/mosquitto.conf whole. No secrets here. See docs/CODING-PLAN.md section 11.
+# It replaces the stock file rather than going in conf.d, because the stock file sets `persistence true`, which this
+# must not have (B7). There is no include_dir, so nothing in conf.d can add a listener.
 # This must stay the only listener: no loopback, and no default on all addresses.
+# The Windows PC used the same lines with paths under C:\ProgramData\gvi-station\mosquitto\ (CODING-PLAN 11, history).
 listener 1883 192.168.2.5
 protocol mqtt
 allow_anonymous false
-password_file C:\ProgramData\gvi-station\mosquitto\passwd
-acl_file C:\ProgramData\gvi-station\mosquitto\acl
+password_file /etc/mosquitto/gvi/passwd
+acl_file /etc/mosquitto/gvi/acl
 persistence false
-log_dest file C:\ProgramData\gvi-station\mosquitto\mosquitto.log
+pid_file /run/mosquitto/mosquitto.pid
+log_dest file /var/log/mosquitto/mosquitto.log
 log_type error
 log_type warning
 log_type notice

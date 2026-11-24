@@ -6,10 +6,9 @@ CHANGES PHYSICAL OUTPUTS. PROTOCOL.md: a write needs explicit human approval. Ru
 while the station app runs: a module takes one client. If this program is killed without Ctrl+C or closing its
 window, one LED stays on.
 
-    python3.11 tools/stu7_10_leds_walk.py
+    python3 tools/stu7_10_leds_walk.py
 """
 import argparse
-import signal
 import sys
 import time
 from pathlib import Path
@@ -20,6 +19,7 @@ from all_leds_on import ROOT, Module  # noqa: E402
 from btu_button_log import Refused, check_app_is_stopped  # noqa: E402
 from engine import load_config  # noqa: E402
 from stu7_10_button_log import STU7_10  # noqa: E402
+from station.stopsignals import on_stop_signals  # noqa: E402
 
 LEDS = {"STU7": ("192.168.2.12", 0), "STU8": ("192.168.2.12", 6),
         "STU9": ("192.168.2.13", 0), "STU10": ("192.168.2.13", 6)}
@@ -81,16 +81,12 @@ def run(modules, step_s=STEP_S, steps=None, out=print, leds=None):
     return count
 
 
-def _interrupt(signum, frame):
-    raise KeyboardInterrupt
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", default=str(ROOT / "config.json"))
     parser.add_argument("--step", type=float, default=STEP_S, help="seconds per LED")
     args = parser.parse_args(argv)
-    signal.signal(signal.SIGBREAK, _interrupt)  # closing the console window still turns them off
+    on_stop_signals()  # closing the window or terminal still turns them off
     try:
         check_app_is_stopped(load_config(args.config))
     except Refused as error:

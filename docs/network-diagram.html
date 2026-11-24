@@ -122,7 +122,7 @@
 <div class="stage" id="stage">
 <section class="slide" id="slide" aria-label="Station network diagram">
 
-  <svg class="dwg" id="dwg" viewBox="0 0 1920 1080" role="img" aria-label="Network on 192.168.2.0/24. The Windows station PC at 192.168.2.5, an access point called agv_field at 192.168.2.254 and a daisy chain of two CK-TP5163 DIO modules at 192.168.2.10 and 192.168.2.11 each use one port of an 8-port switch. The AGV at 192.168.2.110 connects by Wi-Fi through agv_field. A second AGV is planned at 192.168.2.120. Modbus TCP, vendor UDP and SSH work today. The MQTT broker runs on the station PC, bound to 192.168.2.5 on TCP 1883, and the AGV's MQTT client is not built yet. The station's call system is written and switched off. Writes to the LED outputs sit behind a flag that ships off. The station PC reaches the internet by Wi-Fi from a mobile hotspot, which is not shared with the LAN and cannot reach the broker.">
+  <svg class="dwg" id="dwg" viewBox="0 0 1920 1080" role="img" aria-label="Network on 192.168.2.0/24. The Ubuntu station PC at 192.168.2.5, an access point called agv_field at 192.168.2.254 and a daisy chain of two CK-TP5163 DIO modules at 192.168.2.10 and 192.168.2.11 each use one port of an 8-port switch. The AGV at 192.168.2.110 connects by Wi-Fi through agv_field. A second AGV is planned at 192.168.2.120. Modbus TCP, vendor UDP and SSH work today. The MQTT broker runs on the station PC, bound to 192.168.2.5 on TCP 1883, and the AGV's MQTT client is not built yet. The station's call system is written and switched off. Writes to the LED outputs sit behind a flag that ships off. The station PC reaches the internet by Wi-Fi from a mobile hotspot, which is not shared with the LAN and cannot reach the broker.">
     <text class="head" x="60" y="60">Station network</text>
     <text class="sub" x="60" y="94" style="fill:#3d4553">Station PC · DIO chain · agv_field · AGV</text>
     <text class="sub" x="1860" y="56" text-anchor="end">gvievo-sta · checked 2026-11-06</text>
@@ -215,7 +215,7 @@
   el('text', { class: 'zonesub', x: HOTSPOT.x, y: HOTSPOT.y + HOTSPOT.h + 72 }, labels, 'Broker not reachable from it.');
 
   /* ---- station PC ---- */
-  card({ ...PC, head: 'Station PC', side: 'WINDOWS 11', kind: 'agv', ip: '192.168.2.5', lines: ['Wi-Fi 10.13.14.14'] });
+  card({ ...PC, head: 'Station PC', side: 'UBUNTU 22.04', kind: 'agv', ip: '192.168.2.5', lines: ['Wi-Fi 10.206.83.67 (DHCP)'] });
   el('line', { x1: PC.x + 14, y1: PC.y + 124, x2: PC.x + PC.w - 14, y2: PC.y + 124, stroke: '#cbd2de', 'stroke-width': 2 }, labels);
   [
     ['DIO engine', 'reads both modules', 'live'],

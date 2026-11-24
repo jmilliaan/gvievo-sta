@@ -3,10 +3,9 @@ STU9 .13 DO0, STU10 .13 DO6 (owner, 2026-11-14). No other output is written. Eac
 
 Writes outputs: running it is the approval. Refuses while the station app runs (one client per module).
 
-    python3.11 tools/stu7_10_leds_on.py
+    python3 tools/stu7_10_leds_on.py
 """
 import argparse
-import signal
 import sys
 from pathlib import Path
 
@@ -16,17 +15,14 @@ import all_leds_on as tool  # noqa: E402
 from btu_button_log import Refused, check_app_is_stopped  # noqa: E402
 from engine import load_config  # noqa: E402
 from stu7_10_leds_walk import DO_COUNT, led_map  # noqa: E402
-
-
-def _interrupt(signum, frame):
-    raise KeyboardInterrupt
+from station.stopsignals import on_stop_signals  # noqa: E402
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", default=str(tool.ROOT / "config.json"))
     args = parser.parse_args(argv)
-    signal.signal(signal.SIGBREAK, _interrupt)  # closing the console window still turns them off
+    on_stop_signals()  # closing the window or terminal still turns them off
     try:
         check_app_is_stopped(load_config(args.config))
     except Refused as error:

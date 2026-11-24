@@ -10,6 +10,18 @@ import threading
 from dataclasses import dataclass
 
 
+def hard_close(sock):
+    """shutdown() first, so a thread blocked in accept() or recv() wakes on Linux too (as in sim_modules.hard_close)."""
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
+    try:
+        sock.close()
+    except OSError:
+        pass
+
+
 def topic_matches(pattern, topic):
     pattern_parts, topic_parts = pattern.split("/"), topic.split("/")
     for index, part in enumerate(pattern_parts):
@@ -115,10 +127,7 @@ class _Session:
             self.closed = True
             if self.broker.sessions.get(self.client_id) is self:
                 del self.broker.sessions[self.client_id]
-        try:
-            self.conn.close()
-        except OSError:
-            pass
+        hard_close(self.conn)
         if send_will and self.will and not self.broker.stopping:
             self.broker.route(self.client_id, *self.will)
 
@@ -223,7 +232,7 @@ class MiniBroker:
         """As a broker restart would be: everyone cut off, wills not sent, retained messages gone."""
         self.stopping = True
         if self.listener:
-            self.listener.close()
+            hard_close(self.listener)
             self.listener = None
         for session in list(self.sessions.values()):
             session.close(send_will=False)

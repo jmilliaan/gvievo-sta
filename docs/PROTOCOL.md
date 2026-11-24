@@ -115,7 +115,7 @@ If nothing is found, check these in order:
 2. The module has had time to boot. The vendor tool says 3 to 8 seconds after power-up. [TOOL]
 3. The firewall. No rule was needed on the test laptop, but that may differ elsewhere.
 
-On Windows, `python` may be a Microsoft Store stub. Run `python3.11` explicitly.
+On Windows, `python` may be a Microsoft Store stub. Run `python3.11` explicitly. On the Ubuntu station PC, run `python3`.
 
 ## 5. Modbus TCP: digital IO
 

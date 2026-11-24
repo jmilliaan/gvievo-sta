@@ -1,0 +1,25 @@
+# The station as a systemd service (handover plan, D5). Shipped, not enabled: enable it only after a start by hand
+# with scripts/start-station.sh has worked on the floor.
+#   sudo cp deploy/gvi-station.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now gvi-station      (journalctl -u gvi-station -f to watch)
+# A second copy is still refused by state/station.lock, so starting app.py by hand while this runs fails safely.
+[Unit]
+Description=GVI AGV station (gvievo-sta)
+Wants=mosquitto.service network-online.target
+After=mosquitto.service network-online.target
+
+[Service]
+Type=simple
+User=gvipc-evo-sta
+WorkingDirectory=/home/gvipc-evo-sta/gvievo-sta
+ExecStart=/usr/bin/python3 -u /home/gvipc-evo-sta/gvievo-sta/app.py
+# SIGINT is Ctrl+C: the clean exit switches the LEDs off and logs the stop. SIGTERM does the same since the
+# handover, so this only makes the intent plain.
+KillSignal=SIGINT
+TimeoutStopSec=15
+# Not restarted after a crash: the owner decides that (handover plan, D5). A clean stop is never restarted.
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

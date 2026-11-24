@@ -4,7 +4,7 @@ The LEDs are DO4-DO11 of the module at 192.168.2.53 (config.json): DO4 is BTU17 
 CHANGES PHYSICAL OUTPUTS. PROTOCOL.md: a write needs explicit human approval. The station's approval file covers
 192.168.2.10 and .11 only, not this module. If this program is killed without Ctrl+C, the LEDs stay on.
 
-    python3.11 tools/btu_leds_on.py
+    python3 tools/btu_leds_on.py
 """
 import socket
 import struct

@@ -1,6 +1,7 @@
 """station-core: the one thread that owns calls and dispatch. Everything else talks to it through a queue."""
 import json
 import queue
+import sys
 import threading
 import time
 import traceback
@@ -34,15 +35,23 @@ class AlreadyRunning(RuntimeError):
 
 
 def acquire_lock(state_dir):
-    """Exclusive until this process ends, however it ends. Keep the returned file open."""
-    import msvcrt
+    """Exclusive until this process ends, however it ends. Keep the returned file open.
 
+    The kernel drops the lock when the process ends, even when it is killed: flock on Linux, msvcrt on Windows.
+    """
     folder = Path(state_dir)
     folder.mkdir(parents=True, exist_ok=True)
     handle = open(folder / "station.lock", "a+b")
     handle.seek(0)
     try:
-        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        if sys.platform == "win32":
+            import msvcrt
+
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError as error:
         handle.close()
         raise AlreadyRunning(f"another station is running on {folder}") from error

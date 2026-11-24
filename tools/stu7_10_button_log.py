@@ -3,7 +3,7 @@ inputs (FC02): it cannot change a module. This is tools/btu9_16_button_log.py wi
 (SHEET, CONFIG, --learn), checks and verdict.
 
 Run, with the station app STOPPED (a module takes one client):
-    python3.11 tools/stu7_10_button_log.py
+    python3 tools/stu7_10_button_log.py
 
 Press every button in order: STU7 A B C E F G, then STU8, STU9, STU10. One at a time, each about half a second.
 Stops when all 24 are seen, at 10 minutes, or on Ctrl+C. Saves stu7-10-buttons-<date>-<time>.txt in reports/button-tests/.

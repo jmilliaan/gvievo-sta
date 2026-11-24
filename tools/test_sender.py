@@ -3,10 +3,10 @@
 Not for starting the real AGV moving. Own client id, never gvi-station, which the broker would kick off.
 Refuses any broker other than 127.0.0.1 without --real. Every send is logged.
 
-  python3.11 tools/test_sender.py --machine MRU3 --seen 1042 --password-file creds.json
-  python3.11 tools/test_sender.py --machine MRU1+MRU3 --seen 1042 --password-file creds.json   (a pair, v1.2 proposal)
-  python3.11 tools/test_sender.py --cancel MRU3-20261105T081530 --password-file creds.json
-  python3.11 tools/test_sender.py --raw body.json --topic order --password-file creds.json
+  python3 tools/test_sender.py --machine MRU3 --seen 1042 --password-file creds.json
+  python3 tools/test_sender.py --machine MRU1+MRU3 --seen 1042 --password-file creds.json   (a pair, v1.2 proposal)
+  python3 tools/test_sender.py --cancel MRU3-20261105T081530 --password-file creds.json
+  python3 tools/test_sender.py --raw body.json --topic order --password-file creds.json
 """
 import argparse
 import json

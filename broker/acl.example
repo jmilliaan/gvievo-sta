@@ -1,4 +1,4 @@
-# Copy to C:\ProgramData\gvi-station\mosquitto\acl. Nothing outside these lines is allowed.
+# Ubuntu: copy to /etc/mosquitto/gvi/acl (owner root:mosquitto, mode 0640). Nothing outside these lines is allowed.
 user station
 topic write vda5050/v3/gvi/+/order
 topic write vda5050/v3/gvi/+/instantActions

@@ -245,11 +245,18 @@ def _start_app(tmp_path, doc, *, extra=""):
         "import app\n"
         "app.main()\n"
     ) % (ROOT, path, extra)
+    # Windows: a group of its own, so CTRL_BREAK_EVENT reaches only the app.
+    group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if sys.platform == "win32" else {}
     return subprocess.Popen([sys.executable, "-u", "-c", code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, cwd=ROOT, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+                            text=True, cwd=ROOT, **group)
 
 
-@pytest.mark.parametrize("how", ["ctrl_c", "ctrl_break"])
+# Every way a person or the system stops the station, except a kill, which cannot be caught (the next test).
+STOPS = ["ctrl_c", "ctrl_break"] if sys.platform == "win32" else ["ctrl_c", "sigterm", "sighup"]
+STOP_SIGNALS = {"ctrl_break": "CTRL_BREAK_EVENT", "sigterm": "SIGTERM", "sighup": "SIGHUP"}
+
+
+@pytest.mark.parametrize("how", STOPS)
 def test_clean_exit_turns_off(tmp_path, how):
     doc = raw_config(tmp_path, leds=True)
     config = load(tmp_path, doc)
@@ -262,8 +269,8 @@ def test_clean_exit_turns_off(tmp_path, how):
     process = _start_app(tmp_path, doc, extra=extra)
     try:
         wait_until(lambda: sim.do[MRU1_CH] is True, what="the LED on")
-        if how == "ctrl_break":
-            process.send_signal(signal.CTRL_BREAK_EVENT)
+        if how in STOP_SIGNALS:
+            process.send_signal(getattr(signal, STOP_SIGNALS[how]))
         process.wait(10)
         assert sim.do[MRU1_CH] is False
         log = (tmp_path / "logs" / "station.log").read_text(encoding="utf-8")

@@ -3,7 +3,6 @@ import ipaddress
 import json
 import queue
 import re
-import signal
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -158,17 +157,15 @@ def _is_loopback(host):
         return False
 
 
-def _raise_interrupt(signum, frame):
-    raise KeyboardInterrupt
-
-
 def main():
     config = load_config(sys.argv[1] if len(sys.argv) > 1 else HERE / "config.json")
     station, lock = (None, None)
     if config.get("calling", {}).get("enabled") is True:
         station, lock = _start_station(config)
     if station is not None:
-        signal.signal(signal.SIGBREAK, _raise_interrupt)  # closing the console window: LEDs go off first
+        from station.stopsignals import on_stop_signals
+
+        on_stop_signals()  # a closed window or terminal, or systemctl stop: the LEDs go off first
     engine = Engine(config, hooks=station.hooks() if station else None)
     if station is not None:
         station.attach_engine(engine)

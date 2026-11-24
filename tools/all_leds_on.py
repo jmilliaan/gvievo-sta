@@ -9,10 +9,9 @@ while the station app runs: a module takes one client. A module that does not an
 others still light. If this program is killed without Ctrl+C or closing its window, the LEDs stay on: run it again
 and press Ctrl+C.
 
-    python3.11 tools/all_leds_on.py
+    python3 tools/all_leds_on.py
 """
 import argparse
-import signal
 import socket
 import struct
 import sys
@@ -27,6 +26,7 @@ from btu9_16_leds_walk import request  # noqa: E402
 from btu_button_log import Refused, check_app_is_stopped  # noqa: E402
 from engine import load_config  # noqa: E402
 from station.config import LED_RE  # noqa: E402
+from station.stopsignals import on_stop_signals  # noqa: E402
 
 TIMEOUT_S = 1.0
 
@@ -126,15 +126,11 @@ def hold(modules, seconds=None, out=print):
     return good
 
 
-def _interrupt(signum, frame):
-    raise KeyboardInterrupt
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", default=str(ROOT / "config.json"))
     args = parser.parse_args(argv)
-    signal.signal(signal.SIGBREAK, _interrupt)  # closing the console window still turns them off
+    on_stop_signals()  # closing the window or terminal still turns them off
     config = load_config(args.config)
     try:
         check_app_is_stopped(config)

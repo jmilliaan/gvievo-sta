@@ -4,7 +4,7 @@ wired the same way on .31 and .32: tools/btu1_8_button_log.py runs this tool wit
 on .21 (32 DI) and .22 (16 DI): tools/stu1_6_button_log.py runs it with their layout (use_layout).
 
 Run, with the station app STOPPED (it reads .41 and .42 too, and a module takes one client):
-    python3.11 tools/btu9_16_button_log.py
+    python3 tools/btu9_16_button_log.py
 With the station running, use tools/btu9_16_button_check.py instead: it reads the same inputs through the station.
 
 Press every button in order: BTU9 A B C E F G, then BTU10, up to BTU16. One at a time, each about half a second.
@@ -23,7 +23,6 @@ On .42, BTU13-16 the same. Each BTU's six inputs are the buttons A B C E F G in 
 """
 import argparse
 import json
-import signal
 import socket
 import sys
 import threading
@@ -39,6 +38,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from btu_button_log import MIN_ON_S, Press, Recorder, Refused, check_app_is_stopped, summary  # noqa: E402
 from engine import FC_READ_INPUTS, MODBUS_PORT, load_config, read_bits  # noqa: E402
 from station.config import TYPES  # noqa: E402
+from station.stopsignals import on_stop_signals  # noqa: E402
 
 FULL_ROW = tuple(f"BTU{number}" for number in range(9, 17))
 ROW = FULL_ROW  # the machines walked: all eight, or fewer after use_row (tools/btu14_16_button_log.py)
@@ -356,10 +356,6 @@ def run(config, out, seconds=DURATION_S, poll_s=POLL_S, quiet=False, should_stop
     return passed, why
 
 
-def _interrupt(signum, frame):
-    raise KeyboardInterrupt
-
-
 def main(argv=None, description=__doc__):
     parser = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", default=str(ROOT / "config.json"))
@@ -367,7 +363,7 @@ def main(argv=None, description=__doc__):
     parser.add_argument("--learn", action="store_true", help="ignore the sheet and learn the inputs from the walk")
     parser.add_argument("--out", help="the text file to write. Default: a new dated file in reports/button-tests/")
     args = parser.parse_args(argv)
-    signal.signal(signal.SIGBREAK, _interrupt)  # closing the console window still writes the verdict
+    on_stop_signals()  # closing the window or terminal still writes the verdict
     out = Path(args.out) if args.out else REPORTS / f"{PREFIX}-{datetime.now():%Y%m%d-%H%M%S}.txt"
     config = load_config(args.config)
     try:

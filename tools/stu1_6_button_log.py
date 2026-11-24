@@ -3,7 +3,7 @@
 SHEET, --learn), checks and verdict.
 
 Run, with the station app STOPPED (it reads .21 and .22 too, and a module takes one client):
-    python3.11 tools/stu1_6_button_log.py
+    python3 tools/stu1_6_button_log.py
 With the station running, use tools/stu1_6_button_check.py instead: it reads the same inputs through the station.
 
 Press every button in order: STU1 A B C E F G, then STU2, up to STU6. One at a time, each about half a second.
