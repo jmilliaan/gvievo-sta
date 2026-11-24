@@ -21,7 +21,7 @@ SCHEMA = 1
 RECENT_KEPT = 20
 ORDER_IDS_KEPT = 50
 
-_MACHINE_RE = re.compile(r"^(MRU[1-4]|BTU(9|1[0-9]|2[0-4]))$")
+_MACHINE_RE = re.compile(r"^(MRU[1-4]|BTU([1-9]|1[0-9]|2[0-4])|STU([1-9]|10))$")
 
 
 class UnknownCall(LookupError):

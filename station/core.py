@@ -11,9 +11,10 @@ from types import SimpleNamespace
 
 from . import calls as c
 from . import contract, dispatch, leds, orders, persist
+from . import traffic as tr
 from .applog import AppLog
 from .calls import CallList, CannotCancel, UnknownBanner, UnknownCall
-from .config import BTU9_16, NOT_YET_SERVED, TYPES
+from .config import BTU9_16, TYPES, calls_switched_on
 from .mapping import LED_BY_STATE, map_state, refs
 from .presses import Ambiguous, Press, PressDetector, Samples, Stuck, StuckCleared, TooShort
 
@@ -132,6 +133,8 @@ class Station:
         self.cycles_path = cc.state_dir / "led_cycles.json"
         self.calls, problem = persist.load_json(self.calls_path, CallList.from_dict)
         self.calls = self.calls or CallList()
+        self.traffic_path = cc.state_dir / "traffic.json"
+        saved_traffic, traffic_problem = persist.load_json(self.traffic_path, tr.Traffic.parse_saved)
         self.save_ok = True
         self.next_save_retry = None
         self.outcomes = {}
@@ -169,6 +172,18 @@ class Station:
         if problem:
             self.log.event("load_bad", path=str(self.calls_path), error=problem)
             self._banner("load_bad", None, f"Daftar panggilan tersimpan tidak bisa dibaca: {problem}")
+            self.save()
+        try:
+            self.traffic = tr.Traffic(cc.agvs, self.clock(), saved_traffic, log=self.log.event)
+        except (ValueError, KeyError, TypeError) as error:
+            traffic_problem = f"{self.traffic_path.name}: {error}"
+            self.traffic = tr.Traffic(cc.agvs, self.clock(), None, log=self.log.event)
+        if traffic_problem:
+            # Nothing remembered: CLUSTER is rebuilt from the AGVs' GRANTED entries (13.9), but a saved operator
+            # hold is lost, so an operator checks the floor.
+            self.log.event("load_bad", path=str(self.traffic_path), error=traffic_problem)
+            self._banner("load_bad", None, f"Data lalu lintas tersimpan tidak bisa dibaca: {traffic_problem}. "
+                                           "Cek area HOME dan cluster di lantai.")
             self.save()
 
     def _make_writers(self):
@@ -310,16 +325,13 @@ class Station:
     def _on_press(self, press):
         self.log.event("press", machine=press.machine, type=press.type, on_time=press.on_time)
         group = orders.group_of(press.machine)
-        switched_on = {"MRU": self.cc.mru_calls, "BTU": self.cc.btu_calls}.get(group, False)
+        switched_on = calls_switched_on(self.cc, press.machine)
         why = f"panggilan {group} nonaktif di stasiun (calling.dispatch.{(group or '').lower()}.calls)"
-        if switched_on and press.machine in BTU9_16:
+        if press.machine in BTU9_16:
             if press.machine not in self.cc.machines:
-                switched_on, why = False, "LED BTU9-16 tidak ada di config, jadi tidak dilayani"
-            elif not self.cc.btu9_16_calls:
-                switched_on, why = False, "panggilan BTU9-16 nonaktif (calling.dispatch.btu.btu9_16_calls)"
-        for label, row, _ in NOT_YET_SERVED:
-            if press.machine in row:
-                why = f"{label} belum punya rute AGV: jalur dan stop AGV-02 belum dipetakan (contract v1.5)"
+                why = "LED BTU9-16 tidak ada di config, jadi tidak dilayani"
+            elif self.cc.btu_calls and not self.cc.btu9_16_calls:
+                why = "panggilan BTU9-16 nonaktif (calling.dispatch.btu.btu9_16_calls)"
         if switched_on and press.machine not in self.cc.owner:
             switched_on, why = False, "tidak ada AGV yang melayani mesin ini (calling.agvs machines)"
         if not switched_on:
@@ -370,6 +382,7 @@ class Station:
         elif kind == "unmapped":
             self.unmapped[event[1]] = event[2]
         elif kind == "mqtt_connected":
+            self.traffic.on_mqtt_connected()
             self.broker_reason = ""
             for view in self.views.values():
                 view.connection = None
@@ -397,7 +410,23 @@ class Station:
             return self._go_command(number)
         if kind == "add":
             return self._add_command(*number)
+        if kind in ("z1_clear", "cluster_clear", "cluster_revoke"):
+            return self._traffic_command(kind, number)
         return 404, {"ok": False, "error": "unknown command"}
+
+    def _traffic_command(self, kind, serial):
+        """13.8. The screen has asked "checked on the floor" before it sends any of these."""
+        if serial is not None and serial not in self.agvs:
+            return 404, {"ok": False, "error": f"unknown AGV {serial}"}
+        if kind == "z1_clear":
+            ok, error = self.traffic.clear_z1(serial)
+        elif kind == "cluster_clear":
+            ok, error = self.traffic.clear_cluster()
+        else:
+            ok, error = self.traffic.revoke(self.clock(), serial)
+        self.log.event("traffic_command", kind=kind, serial=serial, ok=ok, error=error)
+        self._save_traffic()
+        return (200, {"ok": True}) if ok else (409, {"ok": False, "error": error})
 
     def _add_command(self, machine, kind):
         """Owner, 2026-11-18 (tools/add_call.py): queues a call from the station PC. It goes through _on_press, so it
@@ -501,6 +530,7 @@ class Station:
                 self.log.event("agv_link", serial=serial, **{"from": view.connection, "to": doc["connectionState"]})
                 view.state_since_link = False  # a repeated ONLINE changes nothing, so it never lands here
             view.connection = doc["connectionState"]
+            self.traffic.on_connection(serial, doc["connectionState"], self.clock())
         elif name == "state":
             problem = dispatch.state_problem(doc, agv["manufacturer"], serial)
             if problem:
@@ -517,6 +547,7 @@ class Station:
         view.last_header_id = doc["headerId"]
         self.log.state(doc, t)
         self._log_agv_changes(view, doc)
+        self._zone_responses(view.serial, doc, t)
         if doc["operatingMode"] == "STARTUP":
             return
         view.confirmed = True
@@ -532,6 +563,42 @@ class Station:
                 self._read_refusal(call, doc)
         self._maybe_adopt(view, doc)
         self._drop_ended_warnings()
+
+    def _can_send(self):
+        return bool(self.cc.send_orders and self.link and self.link.connected())
+
+    def _zone_responses(self, serial, doc, t):
+        """Contract v1.6 section 13: answers the CLUSTER requests listed in this state."""
+        items = self.traffic.on_state(serial, doc, t, self._can_send())
+        if items:
+            message = tr.build_responses(self.agvs[serial], items, datetime.now(timezone.utc))
+            if not self.link.publish(serial, "responses", message):
+                self.log.event("zone_response_not_sent", serial=serial, responses=items)
+        self._save_traffic()
+
+    def _orders_out(self):
+        """{serial: orderId} formed for that AGV and not shown yet: sent, being resent, or about to be. Z1 holds it
+        (section 12). Not only what this run has sent: an order sent before a station restart is saved this way."""
+        out = {}
+        for call in self.calls.open_calls():
+            if call.agv and call.order_id and not call.shown:
+                out.setdefault(call.agv, call.order_id)
+        return out
+
+    def _not_free(self, view, open_calls, now):
+        """Every reason this AGV takes no order now: the contract's checks, then Z1, 13.9 and 13.10 (v1.6)."""
+        return (dispatch.agv_free(view, open_calls, now)
+                + self.traffic.dispatch_holds(view.serial, now, self._orders_out()))
+
+    def _save_traffic(self):
+        if not self.traffic.dirty:
+            return
+        try:
+            persist.save_json(self.traffic_path, self.traffic.to_dict())
+        except OSError as error:
+            self.log.event("save_failed", path=str(self.traffic_path), error=str(error))
+        else:
+            self.traffic.dirty = False
 
     def _log_agv_changes(self, view, doc):
         serial = view.serial
@@ -708,6 +775,7 @@ class Station:
         if not self.save_ok and self.next_save_retry is not None and now >= self.next_save_retry:
             self.save()
         self._dispatch(now)
+        self._save_traffic()
         self._set_led_intents()
         if self.writers:
             self._periodic_cycle_save(now)
@@ -722,7 +790,7 @@ class Station:
             head = self.calls.head(serial, self.serves[serial])
             if head is None or head.send_stop or head.adopted:
                 continue  # a stopped head still holds this AGV's queue (Q15), and only this AGV's
-            if dispatch.choose_agv(head, self.cc.agvs, self.cc.owner) is not agv or dispatch.agv_free(view, open_calls, now):
+            if dispatch.choose_agv(head, self.cc.agvs, self.cc.owner) is not agv or self._not_free(view, open_calls, now):
                 continue
             # An order already formed is sent again until the AGV shows it. It need not be the head's (B2).
             head = min((x for x in open_calls if x.state == c.QUEUED and x.order_id and not x.cancelling
@@ -770,7 +838,11 @@ class Station:
                 groups.setdefault(orders.group_of(x.machine), []).append(x)
         return groups
 
-    def _group_wait(self, group):
+    def _group_wait(self, group, serial=None):
+        """The pair wait of a group, for this AGV. 0: every call goes alone, at once. ROW3 and STU7-10 never pair, and
+        neither does an AGV set to one machine per order (contract v1.6 section 2a)."""
+        if group in orders.SINGLE_GROUPS or (serial and self.agvs[serial].get("one_machine_per_order")):
+            return 0
         return self.cc.btu_pair_wait_s if group == "BTU" else self.cc.pair_wait_s
 
     def _trip_calls(self, serial, now):
@@ -780,7 +852,7 @@ class Station:
         owner, 2026-11-13)."""
         ready = []
         for group, waiting in self._waiting(serial).items():
-            wait = self._group_wait(group)
+            wait = self._group_wait(group, serial)
             if wait <= 0:
                 ready.append(waiting[:1])
             elif len(waiting) >= 2:
@@ -803,8 +875,8 @@ class Station:
     def _pair_wait_until(self, call, now):
         """For the screen: the local time a call alone in its group leaves alone, or None."""
         group = orders.group_of(call.machine)
-        wait = self._group_wait(group)
         serial = call.agv or self.cc.owner.get(call.machine)
+        wait = self._group_wait(group, serial if serial in self.agvs else None)
         if group is None or wait <= 0 or call.go_alone or self._waiting(serial).get(group) != [call]:
             return None
         left = wait - self._waited(call, now)
@@ -938,7 +1010,7 @@ class Station:
             "confirmed": view.confirmed,
             "state_age_s": round(now - view.last_state_t, 1) if view.last_state_t is not None else None,
             "operating_mode": None, "free": False,
-            "not_free_reasons": dispatch.agv_free(view, self.calls.open_calls(), now),
+            "not_free_reasons": self._not_free(view, self.calls.open_calls(), now),
             "order_id": "", "last_node_id": "", "driving": False, "trolley": "unknown",
             "field_violation": None, "emergency_stop": None, "errors": [],
         }
@@ -1012,4 +1084,5 @@ class Station:
             "machines": self._machine_rows(now),
             "banners": [dict(b) for b in self.calls.banners],
             "alerts": self._alerts(),
+            "traffic": self.traffic.snapshot(now, self._orders_out()),
         }

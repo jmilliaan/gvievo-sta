@@ -8,6 +8,9 @@ closer machine is AWAY between its release and its take, while the AGV serves th
 
 A BTU order (contract v1.3) has one swap stop per machine and no U-turn. Each call reads its own swap action: rows 14
 and 15. A BTU call never reaches the MRU rows 6 to 9 and 13.
+
+Contract v1.6: a ROW3 order (BTU1-8, STU1-6) is read as a one-stop BTU order, at its R3-k stop. An STU7-10 order is read
+as a one-MRU order: the same :MW and :ME ids.
 """
 from dataclasses import dataclass
 
@@ -75,7 +78,7 @@ def map_state(order_id, shown, state, machine=None):
                 return ROWS[4]
         return ROWS[5]
     att = _action_status(state, f"{order_id}:ATT")
-    if pair and orders.group_of(pair[0]) == "BTU":
+    if pair and orders.group_of(pair[0]) in orders.SWAP_GROUPS:  # BTU (v1.3) and ROW3 (v1.6): one swap per machine
         swap = _action_status(state, orders.swap_action_id(order_id, machine if machine in pair else pair[0]))
         if swap == "FINISHED":
             return ROWS[14]

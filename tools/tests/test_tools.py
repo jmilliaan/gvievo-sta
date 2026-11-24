@@ -26,8 +26,8 @@ def args(tmp_path, broker, *more):
 
 def test_test_sender_refuses_a_real_broker_without_the_flag(tmp_path):
     with pytest.raises(SystemExit, match="--real"):
-        test_sender.main(["--host", "192.168.2.5", "--machine", "MRU1", "--password-file", "unused"])
-    test_sender.check_host("192.168.2.5", True)
+        test_sender.main(["--host", "192.168.2.250", "--machine", "MRU1", "--password-file", "unused"])
+    test_sender.check_host("192.168.2.250", True)
     test_sender.check_host("127.0.0.1", False)
 
 
@@ -60,7 +60,7 @@ def test_test_sender_builds_a_pair_closer_machine_first():
     assert [n["nodeId"] for n in doc["nodes"]] == ["HOME-N", "ATT", "MW-1", "MW-3", "ME-3", "ME-1", "HOME-N"]
 
 
-@pytest.mark.parametrize("text", ["MRU1+MRU1", "MRU1+MRU2+MRU3", "MRU1+BTU17", "BTU8", "MRU5"])
+@pytest.mark.parametrize("text", ["MRU1+MRU1", "MRU1+MRU2+MRU3", "MRU1+BTU17", "BTU8+BTU7", "STU7+STU8", "MRU5"])
 def test_test_sender_refuses_a_bad_machine(text):
     import argparse
 
@@ -124,4 +124,4 @@ def test_tool_files_exist_where_the_plan_says():
     for name in ("mosquitto.conf.example", "acl.example"):
         text = (ROOT / "broker" / name).read_text(encoding="utf-8")
         assert "password " not in text.lower().replace("password_file", "")
-    assert "listener 1883 192.168.2.5" in (ROOT / "broker" / "mosquitto.conf.example").read_text(encoding="utf-8")
+    assert "listener 1883 192.168.2.250" in (ROOT / "broker" / "mosquitto.conf.example").read_text(encoding="utf-8")

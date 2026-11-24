@@ -119,6 +119,13 @@
   }
   .banner button { background: #fff; color: var(--bad); border-color: #fff; }
 
+  /* Traffic at HOME (contract v1.6): one line per fact, and a button only where an operator must act. */
+  .traffic { background: var(--panel); border: 2px solid var(--ink); padding: 8px 12px; margin-bottom: 10px; }
+  .traffic-title { font: 700 18px var(--head); text-transform: uppercase; margin-right: 8px; }
+  .traffic-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 6px;
+    font-size: 17px; font-weight: 600; }
+  .traffic-note { font-size: 15px; font-weight: 600; margin-top: 6px; }
+
   button {
     min-height: 40px; padding: 4px 16px;
     background: var(--panel); color: var(--ink); border: 2px solid var(--ink);
@@ -236,6 +243,7 @@
   <div id="strip"></div>
   <div id="alerts"></div>
   <div id="banners"></div>
+  <div id="traffic" class="traffic" hidden></div>
   <div class="call-grid">
     <div id="currents" class="currents"><div id="current" class="panel current-panel"></div></div>
     <div class="side">
@@ -323,6 +331,7 @@
   const machinesBox = document.getElementById("machines");
   const recentBox = document.getElementById("recent");
   const postNote = document.getElementById("post-note");
+  const trafficBox = document.getElementById("traffic");
   const lastBuilt = {};
 
   const STATE_LABEL = {
@@ -413,6 +422,12 @@
     CANCEL_PENDING: "pembatalan masih dipantau",
     NOT_READY: "AGV belum siap",
     ROUTE: "AGV tidak bisa menyusun rute: lihat layar AGV",
+    // contract v1.6
+    Z1_HELD: "AGV lain sedang berangkat dari home (Z1): tunggu",
+    OTHER_AGV_NOT_ZONE_CAPABLE: "AGV lain belum pakai kontrol lalu lintas (v1.5) dan sedang di luar home: satu AGV jalan sekali waktu",
+    ZONE_CONFLICT: "Konflik cluster: dua AGV memegang izin. Lihat panel lalu lintas",
+    ZONE_HELD: "AGV masih memegang izin cluster dari sebelum restart: lepas izin di layar AGV setelah cek lantai",
+    ZONES_MISSING: "Peta AGV tidak punya area cluster: AGV menolak order",
   };
   const reasonText = (reason) => REASON[reason] || reason;
 
@@ -439,6 +454,8 @@
     });
     if (agv.link === "broker_down") return lost(`: broker mati${agv.link_reason ? `, ${agv.link_reason}` : ""}`);
     if (agv.connection && agv.connection !== "ONLINE") return lost(`: ${agv.connection}`);
+    // A configured AGV the station has never heard from (contract v1.6 section 11 item 5).
+    if (agv.state_age_s === null && !agv.connection) return lost(": stasiun tidak bisa melihatnya");
     if (agv.state_age_s === null) return { text: "Menunggu status AGV", kind: "warn", call: "belum terkonfirmasi" };
     if (!agv.connection) return lost(": tidak ada pesan connection");
     if (agv.link === "stale") return lost("");
@@ -462,8 +479,8 @@
     strip.replaceChildren(...items);
   }
 
-  function post(path) {
-    return fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+  function post(path, body = {}) {
+    return fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(async (reply) => {
         if (reply.ok) { postNote.textContent = ""; return; }
         const detail = await reply.json().catch(() => ({}));
@@ -486,6 +503,7 @@
 
   // AGV_HOLD causes with their own words (AGV, 2026-11-16). Any other cause is shown raw.
   const HOLD_CAUSE = {
+    traffic: "AGV berhenti sebelum cluster, menunggu izin dari stasiun (lalu lintas)",
     estop: "AGV hold setelah E-stop: lepas E-stop, tekan Reset, lalu Start di AGV",
     chain: "AGV hold: motor kehilangan daya padahal E-stop tidak ditekan (safety chain): tekan Start di AGV",
   };
@@ -827,6 +845,88 @@
       ...(words.length ? words : [element("span", "recent-item", "tidak ada")]));
   }
 
+  // Traffic at HOME (contract v1.6 sections 12 and 13). Every operator action asks for the floor check first.
+  const Z1_KIND = {
+    order_out: "order sudah dikirim, belum terlihat di AGV",
+    leaving: "sedang berangkat dari home",
+    settling: "baru lewat ATT, tunggu 4 s",
+    ended_early: "trip berhenti sebelum lewat ATT: AGV bisa berdiri di mana saja antara home dan ATT",
+    restarted: "AGV restart di tengah order sebelum lewat ATT",
+  };
+  const upper = (serial) => (serial || "").toUpperCase();
+
+  function floorAction(label, question, path, body = {}) {
+    const button = element("button", "", label);
+    button.onclick = () => {
+      if (confirm(`${question}\n\nSudah dicek di lantai?`)) post(path, { ...body, floor_checked: true });
+    };
+    return button;
+  }
+
+  function clusterRow(t) {
+    const row = element("div", "traffic-row");
+    const holder = upper(t.holder);
+    const way = t.home_bound ? "pulang" : "berangkat";
+    if (t.state === "conflict") {
+      row.append(tag(`KONFLIK CLUSTER: ${t.conflict}. Tidak ada order atau izin yang dikirim`, "bad"));
+      for (const agv of t.agvs) {
+        row.append(floorAction(`Cabut izin ${upper(agv.serial)}`,
+          `Cabut izin cluster ${upper(agv.serial)}? Pastikan ${upper(agv.serial)} dan trolleynya tidak di dalam cluster.`,
+          "/api/traffic/cluster/revoke", { serial: agv.serial }));
+      }
+      return row;
+    }
+    if (t.state === "free") {
+      row.append(tag("Cluster: kosong", "ok"));
+      return row;
+    }
+    if (t.state === "unconfirmed") {
+      row.append(tag(`Cluster: ${holder} sudah melepas izin, tapi koneksi sempat putus: pelepasan belum terkonfirmasi`, "bad"),
+        floorAction("Bebaskan cluster", `Bebaskan cluster? Pastikan ${holder} dan trolleynya sudah keluar dari cluster.`,
+          "/api/traffic/cluster/clear"));
+      return row;
+    }
+    if (t.state === "revoking") {
+      row.append(tag(`Cluster: izin ${holder} dicabut, menunggu AGV melepasnya`, "warn"));
+      return row;
+    }
+    row.append(tag(`Cluster: dipakai ${holder} (${way})`, "warn"));
+    if (t.waiting_for_trolleys_off) row.append(element("span", "", `${holder} di home: menunggu trolley dilepas`));
+    if (t.holder_offline_s > 0) {
+      row.append(tag(`${holder} tidak terhubung ${duration(t.holder_offline_s)}`, "bad"),
+        floorAction("Cabut izin", `Cabut izin cluster ${holder}? Pastikan ${holder} dan trolleynya tidak di dalam cluster.`,
+          "/api/traffic/cluster/revoke"));
+    }
+    return row;
+  }
+
+  function showTraffic(data) {
+    const t = data.traffic;
+    const busy = t && (t.state !== "free" || t.queue.length || t.z1.some((z) => z.held) || t.starting);
+    trafficBox.hidden = !t || (data.agvs.length < 2 && !busy);
+    if (trafficBox.hidden) return;
+    const items = [element("span", "traffic-title", "Lalu lintas HOME"), clusterRow(t)];
+    if (t.starting) items.push(element("div", "traffic-note", "Stasiun baru start: izin cluster menunggu status kedua AGV"));
+    if (t.queue.length) {
+      items.push(element("div", "traffic-row", `Menunggu cluster: ${t.queue.map((q) =>
+        `${upper(q.serial)} (${q.home_bound ? "pulang" : "berangkat"}, ${duration(q.waiting_s)})`).join(", ")}`));
+    }
+    for (const z of t.z1.filter((z) => z.held)) {
+      const row = element("div", "traffic-row");
+      row.append(tag(`Z1 ${upper(z.serial)}: ${Z1_KIND[z.kind] || z.reason}`, z.operator ? "bad" : "warn"));
+      if (z.operator) {
+        row.append(floorAction("Bebaskan Z1",
+          `Bebaskan Z1 untuk ${upper(z.serial)}? Pastikan ${upper(z.serial)} tidak di jalur antara home dan ATT.`,
+          `/api/traffic/z1/${z.serial}/clear`));
+      }
+      items.push(row);
+    }
+    for (const agv of t.agvs.filter((agv) => agv.zone_capable === false && data.agvs.length > 1)) {
+      items.push(element("div", "traffic-note", `${upper(agv.serial)} belum pakai kontrol lalu lintas (kontrak v1.5): satu AGV jalan sekali waktu`));
+    }
+    trafficBox.replaceChildren(...items);
+  }
+
   function showAlerts(items) {
     alertsBox.replaceChildren(...items.map((text) => {
       const row = element("div", "banner");
@@ -849,6 +949,7 @@
     strip.replaceChildren(tag(strong, "bad"));
     alertsBox.replaceChildren();
     bannersBox.replaceChildren();
+    trafficBox.hidden = true;  // nothing here is live
     dropExtraPanels([]);
     currentBox.className = "panel current-panel dead";
     const body = element("div", "panel-body");
@@ -871,6 +972,7 @@
     showStrip(data, online, total);
     ifChanged("alerts", data.alerts, () => showAlerts(data.alerts));
     ifChanged("banners", data.banners, () => showBanners(data.banners));
+    ifChanged("traffic", [data.traffic, data.agvs.length], () => showTraffic(data));
     dropExtraPanels(data.agvs);
     const panels = data.agvs.length ? data.agvs : [undefined];
     panels.forEach((agv, index) => {

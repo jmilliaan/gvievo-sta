@@ -64,8 +64,11 @@ def test_a_walk_on_the_sheet_passes_and_prints_the_config(tmp_path, row):
     assert '"ip": "127.37.1.13", "di_count": 16, "do_count": 12' in text and '"D": "STU10.G"' in text
 
 
-def test_the_station_does_not_know_stu7_10_yet():
-    assert not sc.BUTTON_RE.match("STU7.A") and not sc.LED_RE.match("STU10.LED")
+def test_the_station_knows_stu7_10_since_v1_6():
+    assert sc.BUTTON_RE.match("STU7.A") and sc.LED_RE.match("STU10.LED")
+    assert sc.STU7_10 == stu7_10_button_log.STU7_10
+    assert {machine: (ip, channel) for machine, channel in sc.STU7_10_LED_CHANNELS.items()
+            for ip in [stu7_10_leds_walk.LEDS[machine][0]]} == stu7_10_leds_walk.LEDS
 
 
 SIM_LEDS = {"STU7": ("127.37.2.12", 0), "STU8": ("127.37.2.12", 6),

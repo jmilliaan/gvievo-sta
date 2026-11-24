@@ -138,6 +138,44 @@ CASES.update({
     "one_agv_again": case(),  # after the two-AGV cases: the second panel is gone again
 })
 
+
+def traffic(**changes):
+    """The traffic block of contract v1.6 (station/traffic.py snapshot)."""
+    block = {"state": "free", "holder": None, "request_id": None, "home_bound": False,
+             "waiting_for_trolleys_off": False, "holder_offline_s": 0.0, "conflict": None, "starting": False,
+             "queue": [], "z1": [{"held": False, "reason": "", "operator": False, "kind": "", "serial": s}
+                                 for s in ("agv1", "agv2")],
+             "agvs": [{"serial": s, "zone_capable": True, "mixed_hold": None} for s in ("agv1", "agv2")]}
+    block.update(changes)
+    return block
+
+
+def traffic_case(**changes):
+    return dict(two_agvs_case(), traffic=traffic(**changes))
+
+
+CASES.update({
+    "traffic_free": traffic_case(),
+    "traffic_held": traffic_case(state="held", holder="agv2", request_id="BTU5-1:CLUSTER:2", home_bound=True,
+                                 waiting_for_trolleys_off=True,
+                                 queue=[{"serial": "agv1", "request_id": "MRU1-1:CLUSTER:1", "waiting_s": 12.0,
+                                         "home_bound": False}]),
+    "traffic_offline": traffic_case(state="held", holder="agv2", request_id="BTU5-1:CLUSTER:1",
+                                    holder_offline_s=75.0),
+    "traffic_unconfirmed": traffic_case(state="unconfirmed", holder="agv2", request_id="BTU5-1:CLUSTER:2"),
+    "traffic_conflict": traffic_case(state="conflict", conflict="agv1 and agv2 both list CLUSTER as GRANTED"),
+    "traffic_z1": traffic_case(z1=[{"held": True, "reason": "x", "operator": True, "kind": "ended_early",
+                                    "serial": "agv1"},
+                                   {"held": True, "reason": "y", "operator": False, "kind": "leaving",
+                                    "serial": "agv2"}]),
+    "traffic_mixed": traffic_case(agvs=[{"serial": "agv1", "zone_capable": False, "mixed_hold": None},
+                                        {"serial": "agv2", "zone_capable": True, "mixed_hold": "agv1"}]),
+    "traffic_reasons": dict(two_agvs_case(agv2={"not_free_reasons": ["Z1_HELD", "OTHER_AGV_NOT_ZONE_CAPABLE"],
+                                                "free": False}), traffic=traffic()),
+    "never_heard": two_agvs_case(agv2={"link": "no_state", "connection": None, "state_age_s": None}),
+    "one_agv_no_traffic_panel": dict(case(), traffic=traffic(z1=[], agvs=[])),
+})
+
 HARNESS = """
   const scenarios = %s;
   const out = {};
@@ -535,3 +573,38 @@ def test_one_agv_shows_one_untitled_panel(rendered):
     for name in ("ok", "one_agv_again"):
         panels = rendered[name]["panels"]
         assert len(panels) == 1 and panels[0]["text"].splitlines()[0].lower() == "panggilan saat ini", name
+
+
+# -- contract v1.6: traffic at HOME ------------------------------------------------------------------------------------
+def test_the_traffic_panel_shows_the_cluster_and_who_waits(rendered):
+    text = rendered["traffic_held"]["text"]
+    assert "LALU LINTAS HOME" in text.upper() and "Cluster: dipakai AGV2 (pulang)" in text
+    assert "menunggu trolley dilepas" in text and "Menunggu cluster: AGV1 (berangkat, 12 s)" in text
+    assert "Cluster: kosong" in rendered["traffic_free"]["text"]
+    assert not any("izin" in b or "Bebaskan" in b for b in rendered["traffic_held"]["buttons"])
+
+
+def test_operator_buttons_appear_only_where_an_operator_must_act(rendered):
+    assert "Cabut izin" in rendered["traffic_offline"]["buttons"]
+    assert "AGV2 tidak terhubung 1 mnt 15 s" in rendered["traffic_offline"]["text"]
+    assert "Bebaskan cluster" in rendered["traffic_unconfirmed"]["buttons"]
+    assert "belum terkonfirmasi" in rendered["traffic_unconfirmed"]["text"]
+    assert {"Cabut izin AGV1", "Cabut izin AGV2"} <= set(rendered["traffic_conflict"]["buttons"])
+    assert "KONFLIK CLUSTER" in rendered["traffic_conflict"]["text"]
+    z1 = rendered["traffic_z1"]
+    assert z1["buttons"].count("Bebaskan Z1") == 1  # only the hold that needs an operator
+    assert "Z1 AGV1: trip berhenti sebelum lewat ATT" in z1["text"] and "Z1 AGV2: sedang berangkat" in z1["text"]
+
+
+def test_a_v1_5_agv_and_the_new_reasons_are_named(rendered):
+    assert "AGV1 belum pakai kontrol lalu lintas" in rendered["traffic_mixed"]["text"]
+    text = rendered["traffic_reasons"]["text"]
+    assert "AGV lain sedang berangkat dari home (Z1)" in text and "satu AGV jalan sekali waktu" in text
+
+
+def test_an_agv_the_station_never_heard_from_says_so(rendered):
+    assert "AGV2 tidak terhubung: stasiun tidak bisa melihatnya" in rendered["never_heard"]["strip"]
+
+
+def test_one_agv_with_nothing_happening_has_no_traffic_panel(rendered):
+    assert "LALU LINTAS HOME" not in rendered["one_agv_no_traffic_panel"]["text"].upper()

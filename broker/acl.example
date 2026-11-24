@@ -1,7 +1,9 @@
 # Ubuntu: copy to /etc/mosquitto/gvi/acl (owner root:mosquitto, mode 0640). Nothing outside these lines is allowed.
+# Contract v1.6 section 1 (docs/agv/agv-reply-contract-v1.6.md): responses added, and agv2.
 user station
 topic write vda5050/v3/gvi/+/order
 topic write vda5050/v3/gvi/+/instantActions
+topic write vda5050/v3/gvi/+/responses
 topic read vda5050/v3/gvi/+/state
 topic read vda5050/v3/gvi/+/connection
 
@@ -10,6 +12,14 @@ topic write vda5050/v3/gvi/agv1/state
 topic write vda5050/v3/gvi/agv1/connection
 topic read vda5050/v3/gvi/agv1/order
 topic read vda5050/v3/gvi/agv1/instantActions
+topic read vda5050/v3/gvi/agv1/responses
+
+user agv2
+topic write vda5050/v3/gvi/agv2/state
+topic write vda5050/v3/gvi/agv2/connection
+topic read vda5050/v3/gvi/agv2/order
+topic read vda5050/v3/gvi/agv2/instantActions
+topic read vda5050/v3/gvi/agv2/responses
 
 user watch
 topic read vda5050/v3/gvi/#

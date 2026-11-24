@@ -46,7 +46,7 @@ the station code.
 | Q6 | **Where the warehouse operator looks.** `config.json:2` binds the page to `127.0.0.1`, so only a screen on the station PC can see it. The page has no login, and it gains a cancel action | Keep `127.0.0.1` and put the screen on the station PC. Changing it needs a login decision first | S2 floor use |
 | Q7 | **LEDs when the station exits cleanly.** Off is honest ("nobody is listening"), though a call stays saved | Off. A killed process cannot do this and leaves the LED as it was (`PROTOCOL.md:53`) | S6 |
 | Q8 | **How the station starts.** Since the Ubuntu handover: `scripts/start-station.sh` by hand, then `deploy/gvi-station.service` (handover plan, D5). On Windows it was to be a Task Scheduler entry at logon | By hand until S9 and a floor run on Ubuntu, then enable the systemd service | S9 |
-| Q9 | **Ethernet down at boot.** The broker binds to 192.168.2.5. On Windows the address went away while the adapter had no link. On Ubuntu it sits on bridge `br0` with `ignore-carrier: true` (handover plan, D8), so it should stay | Mosquitto override: restart every 5 s on failure (section 11.4). A red "broker not reachable" on the screen covers the rest | S3 |
+| Q9 | **Ethernet down at boot.** The broker binds to 192.168.2.250. On Windows the address went away while the adapter had no link. On Ubuntu it sits on bridge `br0` with `ignore-carrier: true` (handover plan, D8), so it should stay | Mosquitto override: restart every 5 s on failure (section 11.4). A red "broker not reachable" on the screen covers the rest | S3 |
 | Q10 | **Press timing.** Two consecutive on-samples, at least 80 ms apart, at `poll_s` 0.1. A very quick tap can be missed (section 5.3) | Keep it, and measure real presses in S1 before the floor uses it | S1 human step |
 | Q11 | **`manufacturer` = `gvi` (contract 11.9).** It is part of every topic and every ACL line | Keep it. Change it before S3, because later it means editing both ends | S3 |
 | Q12 | **Broker passwords on plain MQTT (contract 11.8).** Anyone with the Wi-Fi PSK can read them | Accept for now and protect the PSK. TLS is a later contract change | S3 |
@@ -168,7 +168,7 @@ So the station can be built and proved only against the fake AGV until AGV P7.
 ### 3.1 Parts
 
 ```text
- buttons, LEDs            station PC (192.168.2.5)                         AGV (192.168.2.110)
+ buttons, LEDs            station PC (192.168.2.250)                         AGV (192.168.2.110)
  +-----------+   Modbus   +---------------------------------------------+
  | DIO 1, 2  |<---------->| engine.py pollers (one thread per module)   |
  +-----------+   TCP 502  |   | samples         ^ between-cycles hook   |
@@ -182,7 +182,7 @@ So the station can be built and proved only against the fake AGV until AGV P7.
                           |   |                 v                       |
                           | station/link  (paho)    app.py + index.html |
                           +---|-----------------------------------------+
-                              | MQTT, 192.168.2.5:1883
+                              | MQTT, 192.168.2.250:1883
                           +---v------+   Wi-Fi via agv_field   +----------------------+
                           | Mosquitto|<----------------------->| station_bridge_node  |
                           +----------+                         +----------------------+
@@ -312,7 +312,7 @@ simulator reports any other function as `FORBIDDEN`).
   "press": { "min_on_s": 0.08, "release_s": 0.08, "held_warn_s": 10 },
   "mqtt": {
     "enabled": false,
-    "host": "192.168.2.5",
+    "host": "192.168.2.250",
     "port": 1883,
     "credentials_file": "/etc/gvi-station/station-mqtt.json"
   },
@@ -881,8 +881,8 @@ install of 2026-11-06 is kept in 11.6, because B1 to B4, B11 and B12 were passed
 
 ### 11.1 Install
 
-1. `192.168.2.5/24` must be on `br0` (`ip -4 addr show br0`). The listener cannot start without it. Until the
-   cut-over this PC is `192.168.2.250`, and the broker stays disabled.
+1. `192.168.2.250/24` must be on `br0` (`ip -4 addr show br0`). The listener cannot start without it. The station PC
+   keeps `.250` (owner, 2026-11-24): it does not take over the Windows PC's `.5`.
 2. `sudo apt install mosquitto mosquitto-clients` (Ubuntu 22.04: 2.0.11). Installed 2026-11-24, then
    `sudo systemctl disable --now mosquitto`, because the stock config listens on localhost.
 3. `sudo mkdir -p /etc/mosquitto/gvi /etc/gvi-station`. Everything secret lives there, outside both repos.
@@ -898,7 +898,7 @@ install of 2026-11-06 is kept in 11.6, because B1 to B4, B11 and B12 were passed
 | `broker/mosquitto.override.conf` | `sudo systemctl edit mosquitto` | |
 
 The stock `mosquitto.conf` sets `persistence true`, and its `include_dir` would let a file in `conf.d` add a
-listener, so the example replaces it whole. Keep the line `listener 1883 192.168.2.5`. It must be the only listener:
+listener, so the example replaces it whole. Keep the line `listener 1883 192.168.2.250`. It must be the only listener:
 no loopback, and no default on all addresses. The PC also has a Wi-Fi link, and the broker must not be on it.
 
 The ACL is the same as on Windows (contract section 1). The `agv2` lines are added when AGV 2 arrives (section 18).
@@ -907,11 +907,14 @@ whatever happened. For diagnosis and for every hardware test, watch as user `wat
 publishes nothing:
 
 ```text
-mosquitto_sub -h 192.168.2.5 -u watch -P ... -t "vda5050/v3/gvi/#" -v
+mosquitto_sub -h 192.168.2.250 -u watch -P ... -t "vda5050/v3/gvi/#" -v
 ```
 
-Passwords: copy `passwd` from the Windows PC, so the `agv1` password stays the one on the vehicle. If 2.0.11 cannot
-read a hash that 2.1.2 wrote, make the file again with the same passwords:
+Passwords: a `passwd` written by Windows' 2.1.2 does **not** work with Ubuntu's 2.0.11 (seen 2026-11-24). Its `$7$`
+hashes carry a 64-byte salt and 1000 iterations, and 2.0.11 logs `Unable to decode password salt for user ...,
+removing entry` for every user, so nobody can log in. Make the file again with the same passwords: `station`'s from
+`/etc/gvi-station/station-mqtt.json`, `agv1`'s from the vehicle's `~/.amr/station-mqtt.json`, so neither end changes.
+`watch` got a new password on 2026-11-24. By hand:
 
 ```text
 sudo mosquitto_passwd -c /etc/mosquitto/gvi/passwd station
@@ -930,12 +933,12 @@ log or a chat.
 `ufw` is active on this PC. Inbound 1883 only from the two AGV addresses, to this address only:
 
 ```text
-sudo ufw allow in on br0 proto tcp from 192.168.2.110 to 192.168.2.5 port 1883 comment 'GVI MQTT agv1'
-sudo ufw allow in on br0 proto tcp from 192.168.2.120 to 192.168.2.5 port 1883 comment 'GVI MQTT agv2'
+sudo ufw allow in on br0 proto tcp from 192.168.2.110 to 192.168.2.250 port 1883 comment 'GVI MQTT agv1'
+sudo ufw allow in on br0 proto tcp from 192.168.2.120 to 192.168.2.250 port 1883 comment 'GVI MQTT agv2'
 sudo ufw status verbose
 ```
 
-Default incoming must be deny. The station's own connection to 192.168.2.5 stays on the PC (loopback traffic is not
+Default incoming must be deny. The station's own connection to 192.168.2.250 stays on the PC (loopback traffic is not
 filtered by these rules). Module traffic is outbound and needs no rule (`PROTOCOL.md:95`). Frames bridged between the
 old Windows PC on `enp2s0` and the switch are not filtered, because `br_netfilter` is not loaded: keep it that way.
 
@@ -948,7 +951,7 @@ systemctl status mosquitto
 ss -ltnp | grep 1883
 ```
 
-The listen line must show `192.168.2.5:1883` and nothing else. With `ignore-carrier: true` on `br0` (handover plan,
+The listen line must show `192.168.2.250:1883` and nothing else. With `ignore-carrier: true` on `br0` (handover plan,
 D8) the address stays when both cables are out, so the broker should start at boot regardless. If it does not, the
 override retries every 5 s without giving up. B8 and B9 test it. Do not add a second listener to work around it.
 
@@ -960,18 +963,29 @@ All twelve must be run again on this PC, whatever passed on Windows.
 
 | # | Do | Expected |
 |---|---|---|
-| B1 | `mosquitto_sub -h 192.168.2.5 -u station -P ... -t vda5050/v3/gvi/agv1/state` | Connects and waits |
+| B1 | `mosquitto_sub -h 192.168.2.250 -u station -P ... -t vda5050/v3/gvi/agv1/state` | Connects and waits |
 | B2 | Same with a wrong password, and with no credentials | Refused |
 | B3 | `mosquitto_pub` as `station` to `.../agv1/state`, with a `sub` on it | The publish is dropped by the ACL |
 | B4 | Connect from `127.0.0.1` | Refused: no listener |
 | B5 | From a phone or laptop on the hotspot, try port 1883 on the PC's Wi-Fi address | Refused or timed out |
-| B6 | From a LAN address other than the two AGV addresses, try 192.168.2.5:1883 | Blocked by the `ufw` rule. The old Windows PC on `enp2s0` is such an address |
+| B6 | From a LAN address other than the two AGV addresses, try 192.168.2.250:1883 | Blocked by the `ufw` rule. The old Windows PC on `enp2s0` is such an address |
 | B7 | Publish a retained message to `connection` as `agv1`, restart the service, subscribe | Retained message is gone (`persistence false`) |
-| B8 | Reboot the PC with the cables in | Listening on 192.168.2.5 after boot |
+| B8 | Reboot the PC with the cables in | Listening on 192.168.2.250 after boot |
 | B9 | Reboot with the cables out, plug them in | Listening again, or the documented manual step |
 | B10 | Pull and refit the switch cable with a client connected | Record what happens |
 | B11 | `mosquitto_sub` as `watch` on `vda5050/v3/gvi/#`. `mosquitto_pub` as `station` to `.../agv1/order`, to a test payload with the AGV bridge not connected | The watcher shows it. Without this, no "no order sent" result can be trusted |
 | B12 | `mosquitto_pub` as `watch` to `.../agv1/order`, with the watcher still on | The publish is dropped by the ACL: the watcher shows nothing |
+
+**Results on this PC (Mosquitto 2.0.11, listener 192.168.2.250):**
+
+- **Passed, 2026-11-24:** B1 to B4, B11 and B12.
+- **B7, 2026-11-24, passed:**
+  - With AGV 1 connected, `{"b7test": true}` was published retained to `vda5050/v3/gvi/agv1/connection` as `agv1`, under client id `b7-test`. A `--retained-only` subscribe as `watch` returned it.
+  - `sudo systemctl restart mosquitto` at 11:57:52 WIB.
+  - Nine seconds later the retained message was AGV 1's own new ONLINE (headerId 17, sent 3 s after the restart). The test message was gone.
+  - AGV 1 and the station reconnected on their own. The station showed agv1 ONLINE with a fresh state.
+  - The station drops the test payload as an invalid connection message, so it never changed the station's view of agv1.
+- **Not yet run:** B5, B6, B8, B9 and B10.
 
 ### 11.6 History: the broker on Windows (2026-11-06 to the handover)
 
@@ -1468,7 +1482,7 @@ difference in the text fails.
 |---|---|---|
 | `test_monitor_unchanged.py` | `test_state_reply_is_exactly_todays_shape_when_calling_off`, `test_monitor_imports_only_the_standard_library`, `test_offline_shows_none_not_false`, `test_bad_reply_takes_module_offline`, `test_module_recovers`, `test_config_rejects_duplicate_ip`, `test_config_rejects_channel_out_of_range`, `test_page_shows_no_server_when_app_dies`, `test_a_bad_callback_does_not_kill_the_poller`, `test_cycle_s_only_with_hooks_and_page_ignores_it` | S0, S1 |
 | `test_presses.py` | `test_rising_edge_held_two_samples_is_one_press`, `test_single_sample_is_too_short`, `test_held_button_presses_once`, `test_held_past_warn_sets_stuck_once`, `test_on_at_start_is_blocked_until_released`, `test_online_again_with_button_on_makes_no_press`, `test_online_again_with_button_off_makes_no_press`, `test_press_during_outage_is_not_seen`, `test_bounce_cannot_make_two_presses`, `test_two_buttons_one_machine_is_ambiguous`, `test_ambiguous_needs_release_of_both`, `test_two_machines_same_sample_are_two_presses`, `test_unassigned_channels_do_nothing[6,7,E,F]`, `test_every_mapped_channel_gives_its_name[12 per module]`, `test_rearm_needs_release_time`, `test_on_too_soon_stays_rising`, `test_stuck_button_blocks_that_machines_other_buttons`, `test_blocked_past_warn_sets_stuck_once`, `test_each_rise_logs_press_samples[call, ignored, too_short, ambiguous]` | S1 |
-| `test_config_station.py` | `test_calling_absent_is_off`, `test_unknown_key_is_fatal`, `test_d_button_is_refused`, `test_duplicate_button_is_refused`, `test_three_leds_is_refused`, `test_led_on_channel_1_is_refused`, `test_bad_name_is_refused`, `test_blink_below_half_second_is_refused`, `test_send_orders_needs_mqtt`, `test_credentials_inside_repo_is_refused`, `test_committed_config_has_everything_off`, `test_relative_state_dir_resolves_against_the_app_folder` | S1 |
+| `test_config_station.py` | `test_calling_absent_is_off`, `test_unknown_key_is_fatal`, `test_d_button_is_refused`, `test_duplicate_button_is_refused`, `test_three_leds_is_refused`, `test_led_on_channel_1_is_refused`, `test_bad_name_is_refused`, `test_blink_below_half_second_is_refused`, `test_send_orders_needs_mqtt`, `test_credentials_inside_repo_is_refused`, `test_committed_config_is_the_floor_setting`, `test_relative_state_dir_resolves_against_the_app_folder` | S1 |
 | `test_calls.py` | `test_press_makes_one_queued_call`, `test_second_press_is_ignored_until_closed`, `test_queue_is_first_come_first_served`, `test_same_tick_order_is_stable`, `test_requeue_keeps_place_and_new_id`, `test_cancel_unsent_deletes`, `test_cancel_past_queued_is_refused`, `test_press_ignored_while_cancelling`, `test_terminal_frees_the_button`, `test_recent_keeps_twenty`, `test_any_state_may_jump_to_any_row`, `test_held_through_the_trip_makes_no_new_call`, `test_requeue_stops_after_limit`, `test_ack_clears_requeue_count_and_resumes`, `test_second_instance_refuses` | S1, S5 |
 | `test_persist.py` | `test_save_then_load_is_identical`, `test_crash_before_replace_keeps_old_file`, `test_leftover_tmp_is_removed`, `test_bad_json_is_kept_aside_and_banner_raised`, `test_wrong_schema_is_kept_aside`, `test_permission_error_retries_then_banner`, `test_shown_is_saved_before_the_state_change_is_published`, `test_no_monotonic_time_is_saved`, `test_abort_banner_survives_restart`, `test_send_stop_and_requeues_survive_restart` | S1, S5 |
 | `test_api.py` | `test_no_route_can_create_a_call_or_send_an_order`, `test_post_routes_501_when_calling_off`, `test_core_death_is_shown`, `test_cancel_ok`, `test_cancel_409_past_queued`, `test_cancel_404_unknown`, `test_post_needs_json_content_type`, `test_post_rejects_foreign_host`, `test_post_rejects_foreign_origin`, `test_body_over_1kb_is_refused`, `test_ack_clears_only_that_banner`, `test_core_timeout_gives_503`, `test_public_host_warns` | S2 |
@@ -1490,8 +1504,34 @@ Neither repo imports the other.
 
 ## 18. AGV 2 extension points
 
-AGV 2 is planned at 192.168.2.120 (owner, 2026-11-14; the AGV docs say the same since that day). Traffic control is not built. Today the station sends to
-`agv1` only (contract section 9). Nothing below is built now, except where marked. The aim is only to avoid closing it off.
+**Contract v1.6, built on branch `contract-v1.6` (2026-11-24).** The owner signed off v1.6 on 2026-11-24
+([docs/agv/agv-reply-contract-v1.6.md](agv/agv-reply-contract-v1.6.md)), and it supersedes the 2026-11-14 notes below
+where they differ: every AGV 2 order serves one machine (no STU pairs, no shared facing stop on row 3).
+- **AGV 2's orders** (`station/orders.py`): ROW3 is BTU1-8 and STU1-6, one swap stop each at R3-1 to R3-14, in the
+  one-BTU-stop shape; STU7-10 release at SW-n and take at SE-n in the one-MRU shape. `mapping.py` reads them as BTU and
+  MRU rows.
+- **Config** (`station/config.py`): STU7-10 are valid names (all 24 buttons and 4 LEDs or none, `.12` and `.13`);
+  `calling.dispatch.row3.calls` and `calling.dispatch.stu.calls` switch the new groups (both off in the committed
+  config until the joint test); `agvs[i].one_machine_per_order` (agv2: true). With two AGVs, every machine whose group
+  is switched on needs an AGV. `config.json` lists agv2 (`HOME-N`) with BTU1-8 and STU1-10.
+- **Traffic** (`station/traffic.py`, pure; wired in `core.py`): Z1 DEPART as extra not-free reasons (`Z1_HELD`), the
+  CLUSTER arbiter answering `zoneRequests` on `responses`, the unbroken-link rule, revoke, the start-up wait, conflict
+  (`ZONE_CONFLICT`), and 13.10 (`OTHER_AGV_NOT_ZONE_CAPABLE`). It saves `state/traffic.json` on every change.
+- **13.10, station reading:** with mixed versions the station keeps one AGV out at a time in both directions: the
+  v1.6 AGV is held while the v1.5 AGV is ONLINE and away from home (the contract's rule), and the v1.5 AGV likewise
+  while the other is away, which gives the contract's stated effect.
+- **Z1, station reading:** an order ended by the station's own `cancelOrder` (FINISHED) counts as "never moved", like
+  `DEPARTURE_CANCELLED`: v1.5 section 9 accepts a cancel only during the warning.
+- **Screen:** a "Lalu lintas HOME" panel (holder, queue, Z1 holds, waiting for trolleys off) with the three operator
+  actions of 13.8, each behind a floor-check confirmation; HTTP routes `POST /api/traffic/...` need
+  `{"floor_checked": true}`.
+- **Tests:** `test_traffic.py`, plus updated `test_two_agvs.py`, `test_btu1_8.py`, `test_stu1_6.py`, `test_stu7_10.py`,
+  `test_screen.py`, `test_api.py`.
+- **Not yet done:** the `agv2` broker user and the v1.6 ACL on this PC (owner's sudo; `broker/acl.example` has the
+  lines), the joint no-motion test with AGV 2, then `row3.calls` on.
+
+AGV 2 is planned at 192.168.2.120 (owner, 2026-11-14; the AGV docs say the same since that day). The rest of this section
+is the plan as written on 2026-11-14, before v1.6.
 
 **Owner decisions, 2026-11-14.** One contract document covers both AGVs: AGV-02's stops and order shapes are added to it
 as a new version, not kept in a second contract. AGV-02's machines follow the existing patterns, so no new kind of stop work is
@@ -1521,7 +1561,7 @@ are: buttons on `192.168.2.31` and `.32`, LEDs on `.33`. STU1-6 too: buttons on 
 | Dispatch loop | Runs per AGV on that AGV's own queue: `calls.head(serial, machines)`, pairs only within one AGV, and a stopped call holds only its own AGV's queue. **Built now** (2026-11-14), `test_two_agvs.py` | Unchanged |
 | Broker | `agv2` user has no password or ACL lines yet | Add password, ACL lines per section 11.2, firewall already allows .120 (owner, 2026-11-14) |
 | Screen | Status strip built from a list of AGVs. With two or more, a current panel per AGV, from each AGV row's `current` and `trip`, and each queue row names its AGV (`owner`). **Built now** (2026-11-14), `test_screen.py` | Unchanged |
-| Traffic control | None | A later station function, called in the dispatch loop before sending, and possibly a zone lock on released orders. The AGV refuses `released: false` today, so a horizon needs a contract change |
+| Traffic control | **Built** (v1.6, 2026-11-24): `station/traffic.py`, see the start of this section | Unchanged |
 
 Do not write a traffic control stub. Do not write code that assumes there is exactly one current call globally: use "the
 current call of this AGV". `test_two_views_do_not_share_state` keeps this honest with two fake serials on the pure functions.
@@ -1534,7 +1574,7 @@ Update these in the phase that makes them true, not before.
 |---|---|---|---|
 | `README.md` | `:5` | "A read-only monitor for the station's digital IO, plus a machine-call system behind a config switch that defaults off." | S1 |
 | `README.md` | `:18` | AGV 2: `192.168.2.120`, Planned | S3 |
-| `README.md` | `:23` | Broker status: Mosquitto on this PC, bound to 192.168.2.5, TCP 1883. Name the service. State that the protocol is a VDA5050 subset and not compliant | S3 |
+| `README.md` | `:23` | Broker status: Mosquitto on this PC, bound to 192.168.2.250, TCP 1883. Name the service. State that the protocol is a VDA5050 subset and not compliant | S3 |
 | `README.md` | `:27` | Section 10.1's wording | S4 |
 | `README.md` | `:42` | "With `calling.leds.write_enabled` off, as shipped, the monitor only reads (FC01 and FC02). `station/dio_write.py` can switch the four LED outputs, and only they, once that flag is on. Read `PROTOCOL.md` section 2 first." | S6 |
 | `README.md` | `:46-48` | Add the `calling` block, and the warning on `host` | S2 |
@@ -1543,17 +1583,19 @@ Update these in the phase that makes them true, not before.
 | `README.md` | `:77-87` | Add new files. Change `engine.py`'s line only if its meaning changes | Each |
 | `README.md` | New section | How to run with calling on, what each flag does, how to acknowledge, what to do if the AGV is aborted, how to run tests | S2, then each |
 | `engine.py` | `:1-5` | "Implements only FC01 and FC02. A caller may pass hooks." Add "See `station/dio_write.py`." in S6 | S1, S6 |
-| `config.json` | New block | Section 4, everything off. `test_committed_config_has_everything_off` | S1 |
+| `config.json` | New block | Section 4. Shipped all off; on since the floor runs of 2026-11-17. `test_committed_config_is_the_floor_setting` | S1 |
 | `.gitignore` | New lines | `/state/`, `/logs/` | S1 |
-| `network-diagram.html` | `:124` label, cards around `:216` and `:253` | MQTT from planned to actual, broker bound to 192.168.2.5, AGV 2 at 192.168.2.120 planned, hotspot excluded from the broker. Add a note that DO writes exist behind a flag. Read the file's drawing code first: I only searched it for addresses | S3 |
+| `network-diagram.html` | `:124` label, cards around `:216` and `:253` | MQTT from planned to actual, broker bound to 192.168.2.250, AGV 2 at 192.168.2.120 planned, hotspot excluded from the broker. Add a note that DO writes exist behind a flag. Read the file's drawing code first: I only searched it for addresses | S3 |
 | `PROTOCOL.md` | Section 5 and `:580` | With real results only: FC05 observed, echo observed, polarity observed. Change `[DOC]` to `[TESTED]` where earned. `:611` still places `do_on.py` in the root, so correct it | S1, S7 |
 | `PROTOCOL.md` | `:584` | Note that the station uses one connection per module and has still not tested more | S7 |
 | `broker/` | New | Section 11's example files | S3 |
 
 **Outside this repo, for the owner.** `gvievo-01/alpha-setup.md:174`, `:451` and `:456` list the Wi-Fi gateway as 192.168.2.10, which is now DIO 1. Traffic from the AGV to the broker stays on the subnet, so it does not
 depend on the gateway. It should still be corrected on the vehicle, so that the AGV does not send off-subnet traffic to a module. The
-AGV repo owns that document, and this plan does not edit it. On 2026-11-14 the owner set the gateway to 192.168.2.5, this PC, for both
-units, and the AGV session was asked to correct its document.
+AGV repo owns that document, and this plan does not edit it. On 2026-11-14 the owner set the gateway to 192.168.2.5, then the station PC, for both
+units, and the AGV session was asked to correct its document. Since the Ubuntu handover the station PC is
+192.168.2.250 and `.5` stays the old Windows PC: the AGV's gateway and broker address are open items for the AGV repo
+(handover plan, D11).
 
 **Wording rule.** Nowhere in the README, the diagram, the screen, or a log is this system called VDA5050 compliant. Say
 "a subset of VDA5050 3.0.0 over MQTT, not compliant". `test_no_compliance_claim` greps tracked text files for
@@ -1661,7 +1703,7 @@ the type is legible. The AGV rows move to S4's human check, and the LED rows to 
 **Files.** `broker/mosquitto.conf.example`, `broker/acl.example`, `README.md:18`, `:23`, `network-diagram.html`. Everything else lives on the PC,
 outside the repos.
 
-**Behaviour.** Mosquitto is a service, bound to 192.168.2.5:1883, with passwords and ACL.
+**Behaviour.** Mosquitto is a service, bound to 192.168.2.250:1883, with passwords and ACL.
 
 **Tests first.** B1 to B12 in section 11.5 are written down before the install. `tests/mosquitto_test.conf` is separate and can precede it.
 
@@ -1857,7 +1899,7 @@ Facts from the AGV, 2026-11-06. Reported by the Claude Code agent on the vehicle
 | `STARTUP` with the base in fault | Lasts as long as the fault, with no reason in the message. AGV plan R3 makes this deliberate, so a live order is not read as Aborted | A shown call stays frozen and the screen says "AGV starting" | AGV code run on the station PC |
 | False arrival | At 11:25 an MRU4 trip ended 1.26 m off, on the south bay, and reported "served". Not known to be fixed | The station trusts arrival: row 3 closes the call and the next one can go. Check during P0 | Vehicle plan-4 section 11.1 |
 | Wi-Fi firmware crashes | During trips, at least 10 s without link, on 3 of the last 4 boots before the check. No link data exists from a moving AGV | Expect link lost on screen during trips. Section 9 of the contract covers it | Vehicle journal |
-| AGV default gateway | 192.168.2.5, this PC, not the 192.168.2.10 in `alpha-setup.md`. Owner confirmed for both units, 2026-11-14 | MQTT stays on the subnet, so it does not depend on this | Vehicle |
+| AGV default gateway | 192.168.2.5, the then station PC, not the 192.168.2.10 in `alpha-setup.md`. Owner confirmed for both units, 2026-11-14. Since the handover `.5` is the old Windows PC and the station is `.250` (handover plan, D11) | MQTT stays on the subnet, so it does not depend on this | Vehicle |
 | Ping to this PC | No replies, while TCP to 1883 worked 302 of 302: median 8.1 ms, worst 88 ms, AGV at rest. Dropped ICMP is inferred | Check the link with a TCP connect, not ping | Vehicle |
 | DIO MAC addresses | 192.168.2.10 is `08:2c:14:ac:00:00` and 192.168.2.11 is `08:2c:18:46:00:00`. The AGV's panel DIO at 192.168.1.30 also reports the first one, on another network | No clash here unless those networks are bridged | This PC's ARP table; vehicle |
 | Departure warning | 2.0 s measured. Torque wait up to 4.0 s for a station order | The 6 s cancel watch is check 4's 5 s plus 1 s, not the warning, so it stands | Vehicle trip logs |
@@ -1869,7 +1911,15 @@ Facts from the AGV, 2026-11-06. Reported by the Claude Code agent on the vehicle
 
 ## Interface contract
 
-**Contract version 1.5, 2026-11-17.** Between the station (`gvievo-sta`) and the AGV (`gvievo-01`).
+**Contract version 1.6, 2026-11-24, signed off by the owner.** Between the station (`gvievo-sta`) and the AGV (`gvievo-01`).
+
+**Changes from 1.5** are in [`contract-v1.6.md`](contract-v1.6.md), which is part of this contract:
+- traffic control at HOME (zone Z1 DEPART and the RELEASE zone CLUSTER);
+- the `responses` topic and `state.zoneRequests`;
+- AGV 2's order shapes;
+- the broker at 192.168.2.250 with its ACL.
+
+Where the text below and that file differ, that file wins. The v1.5 text follows, with the broker address and topic list updated.
 
 **Changes from 1.4.** The BTU9-16 side of the stop table shifted by one (owner's drawing, 2026-11-17). `R2-k` serves
 BTU(25 − k) and BTU(16 − k) for k 1 to 7. `R2-8` serves BTU17 alone. BTU16 alone has a new stop, `R2-0`, the first met on
@@ -1894,7 +1944,7 @@ loss, and an unseen order is resent with the same orderId (sections 8 and 9). `s
 
 ### 1. Transport
 
-**Broker.** Mosquitto on the station PC, MQTT 3.1.1, TCP `192.168.2.5:1883`, listener bound to that address only. Settings: `persistence false`, `allow_anonymous false`, a password file and an ACL file kept outside both repos.
+**Broker.** Mosquitto on the station PC, MQTT 3.1.1, TCP `192.168.2.250:1883` (since v1.6; it was `192.168.2.5`), listener bound to that address only. Settings: `persistence false`, `allow_anonymous false`, a password file and an ACL file kept outside both repos.
 
 **Topics.** `manufacturer` is `gvi`. `serialNumber` is `agv1`, and `agv2` for AGV 2. The `version` field in every message is `"3.0.0"`.
 
@@ -1905,15 +1955,15 @@ loss, and an unseen order is resent with the same orderId (sections 8 and 9). `s
 | `vda5050/v3/gvi/agv1/state` | AGV | station | 0 | no |
 | `vda5050/v3/gvi/agv1/connection` | AGV, and the broker for the last will | station | 1 | yes |
 
-AGV 2 uses the same four topics with `agv2` in place of `agv1`. No other topic exists.
+AGV 2 uses the same topics with `agv2` in place of `agv1`. Since v1.6 each AGV also has `vda5050/v3/gvi/agvN/responses` (station → AGV, QoS 0, no retain; [`contract-v1.6.md`](contract-v1.6.md) section 1). No other topic exists.
 
 **Clients.**
 
 | Client id | Username | Address | May publish | May subscribe |
 |---|---|---|---|---|
-| `gvi-station` | `station` | 192.168.2.5 | `.../+/order`, `.../+/instantActions` | `.../+/state`, `.../+/connection` |
-| `gvi-agv1` | `agv1` | 192.168.2.110 | own `state`, `connection` | own `order`, `instantActions` |
-| `gvi-agv2` (later) | `agv2` | 192.168.2.120 | own `state`, `connection` | own `order`, `instantActions` |
+| `gvi-station` | `station` | 192.168.2.250 | `.../+/order`, `.../+/instantActions`, `.../+/responses` | `.../+/state`, `.../+/connection` |
+| `gvi-agv1` | `agv1` | 192.168.2.110 | own `state`, `connection` | own `order`, `instantActions`, `responses` (v1.6) |
+| `gvi-agv2` | `agv2` | 192.168.2.120 | own `state`, `connection` | own `order`, `instantActions`, `responses` |
 | any test tool id, never a client id above | `watch` | the station PC (the firewall allows only the two AGV addresses from elsewhere) | nothing | `vda5050/v3/gvi/#`, read only, for test watchers and logs |
 
 **Session.** Clean session true, keepalive 10 s, reconnect every 2 s. Neither client keeps an offline queue: a publish while disconnected is dropped.

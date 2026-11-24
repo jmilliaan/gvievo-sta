@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-_MACHINE = r"(MRU[1-4]|BTU[1-9]|BTU1[0-9]|BTU2[0-4]|STU[1-6])"
+_MACHINE = r"(MRU[1-4]|BTU[1-9]|BTU1[0-9]|BTU2[0-4]|STU[1-9]|STU10)"
 BUTTON_RE = re.compile(rf"^{_MACHINE}\.([ABCEFG])$")
 LED_RE = re.compile(rf"^{_MACHINE}\.LED$")
 SERIAL_RE = re.compile(r"^agv[0-9]+$")
@@ -17,22 +17,37 @@ BTU9_16 = tuple(f"BTU{number}" for number in range(9, 17))
 # BTU9-16 LEDs on 192.168.2.43, owner's sheet of 2026-11-14 ("PL"). DO4, DO5, DOA and DOB are unused.
 WIRED_LED_CHANNELS = {"BTU9": 0, "BTU10": 1, "BTU13": 2, "BTU14": 3, "BTU11": 6, "BTU12": 7, "BTU15": 8, "BTU16": 9}
 # BTU1-8: AGV-02's row (owner, 2026-11-14), wired as BTU9-16 are: buttons on 192.168.2.31 (BTU1-4) and .32 (BTU5-8),
-# LEDs on .33, owner's sheet of 2026-11-14. No order can name them until contract v1.5 does, so a press is logged and
-# shown, never a call, and their LEDs are only ever held off. All 48 buttons and 8 LEDs, or none.
+# LEDs on .33, owner's sheet of 2026-11-14. All 48 buttons and 8 LEDs, or none. Served by contract v1.6 (group ROW3,
+# with STU1-6), with calling.dispatch.row3.calls on.
 BTU1_8 = tuple(f"BTU{number}" for number in range(1, 9))
 BTU1_8_LED_CHANNELS = {"BTU1": 0, "BTU2": 1, "BTU5": 2, "BTU6": 3, "BTU3": 6, "BTU4": 7, "BTU7": 8, "BTU8": 9}
 # STU1-6: AGV-02's, facing BTU1-6 (owner, 2026-11-14). Buttons on 192.168.2.21 (STU1-4, 32 DI) and .22 (STU5-6, DI 0-5
 # and 8-D), LEDs on .22's outputs, owner's sheet of 2026-11-14. Each STU's six inputs are taken as A B C E F G, as on a
-# BTU. Like BTU1-8: logged and shown, never a call, LEDs held off. All 36 buttons and 6 LEDs, or none.
+# BTU. All 36 buttons and 6 LEDs, or none. Served by contract v1.6 (group ROW3), with calling.dispatch.row3.calls on.
 STU1_6 = tuple(f"STU{number}" for number in range(1, 7))
 STU1_6_LED_CHANNELS = {"STU1": 0, "STU2": 1, "STU3": 2, "STU4": 6, "STU5": 7, "STU6": 8}
-# Rows wired but not served by any order yet: (name, machines, {machine: LED output}).
-NOT_YET_SERVED = (("BTU1-8", BTU1_8, BTU1_8_LED_CHANNELS), ("STU1-6", STU1_6, STU1_6_LED_CHANNELS))
+# STU7-10: AGV-02's, release and take with the U-turn on the AGV, like MRU1-4 (contract v1.6, group STU). Sheet of
+# 2026-11-14 (tools/stu7_10_button_log.py): buttons on 192.168.2.12 (STU7 DI 0-5, STU8 DI 8-D) and .13 (STU9, STU10),
+# LEDs on .12 DO0 (STU7) and DO6 (STU8), .13 DO0 (STU9) and DO6 (STU10). All 24 buttons and 4 LEDs, or none.
+STU7_10 = ("STU7", "STU8", "STU9", "STU10")
+STU7_10_LED_CHANNELS = {"STU7": 0, "STU8": 6, "STU9": 0, "STU10": 6}
+# AGV-02's rows, each all there or all absent: (name, machines, {machine: LED output}).
+SOUTH_ROWS = (("BTU1-8", BTU1_8, BTU1_8_LED_CHANNELS), ("STU1-6", STU1_6, STU1_6_LED_CHANNELS),
+              ("STU7-10", STU7_10, STU7_10_LED_CHANNELS))
+ROW3 = BTU1_8 + STU1_6  # one swap stop each, R3-1 to R3-14 (contract v1.6 section 2a)
 TYPES = "ABCEFG"
-SERVABLE = MACHINES + BTU9_16  # every machine an order can name today, and so every machine an AGV can be given
+SERVABLE = MACHINES + BTU9_16 + ROW3 + STU7_10  # every machine an order can name, and so every machine an AGV can be given
 LED_CHANNELS = (0, 6)  # MRU. A BTU has one fixed output: BTU17 is DO4, up to BTU24 on DO11 (hex B), the last output. Nothing is on DO0 to DO3
 
 _OPTIONAL = object()  # a key that may be left out
+
+
+class _Optional:
+    """A block that may be left out. When it is there, its keys are checked like any other block."""
+
+    def __init__(self, shape):
+        self.shape = shape
+
 
 SHAPE = {
     "enabled": None,
@@ -42,9 +57,14 @@ SHAPE = {
     "mqtt": {"enabled": None, "host": None, "port": None, "credentials_file": None},
     "dispatch": {"send_orders": None,
                  "mru": {"calls": None, "pair_wait_s": None},
-                 "btu": {"calls": None, "pair_wait_s": None, "btu9_16_calls": None}},
+                 "btu": {"calls": None, "pair_wait_s": None, "btu9_16_calls": None},
+                 # contract v1.6: BTU1-8 and STU1-6 (ROW3) and STU7-10 (STU). Left out: off. Never paired.
+                 "row3": _Optional({"calls": None}),
+                 "stu": _Optional({"calls": None})},
     # machines: the machines this AGV serves. Needed with two or more AGVs. With one, leaving it out means all.
-    "agvs": [{"serial": None, "manufacturer": None, "home_node": None, "attach_node": None, "machines": _OPTIONAL}],
+    # one_machine_per_order: never a pair for this AGV (contract v1.6 section 2a, agv2). Left out: false.
+    "agvs": [{"serial": None, "manufacturer": None, "home_node": None, "attach_node": None, "machines": _OPTIONAL,
+              "one_machine_per_order": _OPTIONAL}],
     "leds": {"write_enabled": None, "blink_on_s": None, "blink_off_s": None, "cycle_warn": None},
 }
 
@@ -83,6 +103,8 @@ class CallingConfig:
     leds: dict         # {ip: {channel: machine}}
     machines: tuple    # the machines in this config, in screen order
     owner: dict = field(default_factory=dict)  # {machine: serial}: the AGV that serves each machine
+    row3_calls: bool = False  # calling.dispatch.row3.calls: a BTU1-8 or STU1-6 press makes a call (contract v1.6)
+    stu_calls: bool = False  # calling.dispatch.stu.calls: an STU7-10 press makes a call (contract v1.6)
     username: str = field(default="", repr=False)
     password: str = field(default="", repr=False)
 
@@ -94,6 +116,7 @@ class CallingConfig:
             "mqtt_host": self.mqtt_host, "mqtt_port": self.mqtt_port, "send_orders": self.send_orders,
             "mru": {"calls": self.mru_calls, "pair_wait_s": self.pair_wait_s},
             "btu": {"calls": self.btu_calls, "pair_wait_s": self.btu_pair_wait_s, "btu9_16_calls": self.btu9_16_calls},
+            "row3": {"calls": self.row3_calls}, "stu": {"calls": self.stu_calls},
             "agvs": self.agvs, "write_enabled": self.write_enabled, "blink_on_s": self.blink_on_s,
             "blink_off_s": self.blink_off_s, "cycle_warn": self.cycle_warn,
         }
@@ -108,10 +131,12 @@ def _check_shape(node, shape, where):
                 raise ConfigError(f"{where}.{key}: unknown key")
         for key, sub in shape.items():
             if key not in node:
-                if sub is _OPTIONAL:
+                if sub is _OPTIONAL or isinstance(sub, _Optional):
                     continue
                 raise ConfigError(f"{where}.{key}: missing")
-            if sub is not None and sub is not _OPTIONAL:
+            if isinstance(sub, _Optional):
+                _check_shape(node[key], sub.shape, f"{where}.{key}")
+            elif sub is not None and sub is not _OPTIONAL:
                 _check_shape(node[key], sub, f"{where}.{key}")
     elif isinstance(shape, list):
         if not isinstance(node, list):
@@ -138,14 +163,15 @@ def _flag(block, key, where):
 def _led_channels(machine):
     if machine in WIRED_LED_CHANNELS:
         return (WIRED_LED_CHANNELS[machine],)
-    for _, _, channels in NOT_YET_SERVED:
+    for _, _, channels in SOUTH_ROWS:
         if machine in channels:
             return (channels[machine],)
     return LED_CHANNELS if machine in MRU_MACHINES else (BTU_MACHINES.index(machine) + 4,)  # BTU17 is DO4: nothing on DO0 to DO3
 
 
 def _io_maps(config):
-    """The MRUs are always required. BTU17-24 are all there or all absent, and so are the BTU9-16, BTU1-8 and STU1-6 buttons."""
+    """The MRUs are always required. BTU17-24 are all there or all absent, and so are the BTU9-16, BTU1-8, STU1-6 and
+    STU7-10 buttons."""
     buttons, leds = {}, {}
     seen = {}
     lamps = {}
@@ -158,7 +184,7 @@ def _io_maps(config):
                 continue
             match = BUTTON_RE.match(name)
             if not match:
-                raise ConfigError(f"{ip} DI {channel:X}: {name} is not a button name (MRU1 to MRU4, BTU1 to BTU24, STU1 to STU6, A B C E F G)")
+                raise ConfigError(f"{ip} DI {channel:X}: {name} is not a button name (MRU1 to MRU4, BTU1 to BTU24, STU1 to STU10, A B C E F G)")
             if name in seen:
                 raise ConfigError(f"{name} is on two channels")
             seen[name] = True
@@ -171,7 +197,7 @@ def _io_maps(config):
                 continue
             match = LED_RE.match(name)
             if not match:
-                raise ConfigError(f"{ip} DO {channel:X}: {name} is not an LED name (MRU1.LED to MRU4.LED, BTU1.LED to BTU24.LED, STU1.LED to STU6.LED)")
+                raise ConfigError(f"{ip} DO {channel:X}: {name} is not an LED name (MRU1.LED to MRU4.LED, BTU1.LED to BTU24.LED, STU1.LED to STU10.LED)")
             allowed = _led_channels(match.group(1))
             if channel not in allowed:
                 raise ConfigError(f"{ip} DO {channel:X}: {name} must be on channel {' or '.join(map(str, allowed))}")
@@ -188,7 +214,7 @@ def _io_maps(config):
         for kind in TYPES:
             if f"{machine}.{kind}" not in seen:
                 raise ConfigError(f"button {machine}.{kind} has no channel")
-    later = {machine for _, row, _ in NOT_YET_SERVED for machine in row}
+    later = {machine for _, row, _ in SOUTH_ROWS for machine in row}
     served = {machine for machine in lamps if machine not in BTU9_16 and machine not in later}
     if served != set(machines):
         raise ConfigError(f"expected exactly one LED per machine, found {sorted(served)}")
@@ -199,7 +225,7 @@ def _io_maps(config):
         if not has_btu:
             raise ConfigError("BTU9-16 LEDs need the BTU17-24 buttons and LEDs too: they share the stops")
         machines = machines + BTU9_16  # on the screen, servable once btu9_16_calls is on
-    for label, row, _ in NOT_YET_SERVED:
+    for label, row, _ in SOUTH_ROWS:
         pressed = [name for name in seen if name.split(".")[0] in row]
         if pressed and len(pressed) != len(row) * len(TYPES):
             raise ConfigError(f"{label} buttons: found {len(pressed)}, expected all {len(row) * len(TYPES)} or none")
@@ -207,13 +233,14 @@ def _io_maps(config):
         if lit and (lit != set(row) or not pressed):
             raise ConfigError(f"{label} LEDs: found {sorted(lit)}, expected all {len(row)} or none, and their buttons")
         if lit:
-            machines = machines + row  # on the screen. A press is logged and shown, never a call (no order names them)
+            machines = machines + row  # on the screen; a call with its group's calls switched on
     return buttons, leds, machines
 
 
 def _owners(agvs, machines):
     """{machine: serial}. One AGV with no `machines` serves every machine. Otherwise each AGV lists its own, no
-    machine is listed twice, and every machine in the config has an AGV (contract section 18, owner 2026-11-14)."""
+    machine is listed twice, and every machine that can make a call has an AGV (contract section 18, owner
+    2026-11-14). `machines`: the machines whose presses make calls with this config's switches."""
     if len(agvs) == 1 and "machines" not in agvs[0]:
         return {machine: agvs[0]["serial"] for machine in SERVABLE}
     owner = {}
@@ -227,11 +254,11 @@ def _owners(agvs, machines):
         for machine in listed:
             if machine not in SERVABLE:
                 raise ConfigError(f"calling.agvs: {serial} machines: {machine!r} is not a machine the station can "
-                                  "serve (MRU1 to MRU4, BTU9 to BTU24)")
+                                  "serve (MRU1 to MRU4, BTU1 to BTU24, STU1 to STU10)")
             if machine in owner:
                 raise ConfigError(f"calling.agvs: {machine} is listed for both {owner[machine]} and {serial}")
             owner[machine] = serial
-    missing = [machine for machine in machines if machine in SERVABLE and machine not in owner]  # not BTU1-8 yet
+    missing = [machine for machine in machines if machine not in owner]
     if missing:
         raise ConfigError(f"calling.agvs: no AGV serves {', '.join(missing)}")
     return owner
@@ -282,6 +309,8 @@ def parse(config, app_dir):
         for key in ("manufacturer", "home_node", "attach_node"):
             if not isinstance(agv[key], str) or not agv[key] or "/" in agv[key]:
                 raise ConfigError(f"calling.agvs: {key} {agv[key]!r} is not valid")
+        if not isinstance(agv.get("one_machine_per_order", False), bool):
+            raise ConfigError(f"calling.agvs: {agv['serial']} one_machine_per_order: expected true or false")
     for key in ("serial", "home_node"):  # two AGVs never share a serial, nor park in one bay
         values = [agv[key] for agv in agvs]
         if len(set(values)) != len(values):
@@ -296,6 +325,8 @@ def parse(config, app_dir):
     btu_calls = _flag(dispatch["btu"], "calls", "calling.dispatch.btu")
     btu_pair_wait = _number(dispatch["btu"], "pair_wait_s", "calling.dispatch.btu", 0)
     btu9_16_calls = _flag(dispatch["btu"], "btu9_16_calls", "calling.dispatch.btu")
+    row3_calls = _flag(dispatch["row3"], "calls", "calling.dispatch.row3") if "row3" in dispatch else False
+    stu_calls = _flag(dispatch["stu"], "calls", "calling.dispatch.stu") if "stu" in dispatch else False
     if send_orders and not mqtt_enabled:
         raise ConfigError("calling.dispatch.send_orders needs calling.mqtt.enabled")
     username, password = _credentials(mqtt, app_dir) if mqtt_enabled else ("", "")
@@ -307,7 +338,14 @@ def parse(config, app_dir):
         raise ConfigError("calling.dispatch.btu.btu9_16_calls needs calling.dispatch.btu.calls on")
     if btu9_16_calls and BTU9_16[0] not in machines:
         raise ConfigError("calling.dispatch.btu.btu9_16_calls needs the BTU9-16 buttons and LEDs in modules")
-    owner = _owners(agvs, machines)
+    if row3_calls and not set(ROW3) & set(machines):
+        raise ConfigError("calling.dispatch.row3.calls needs the BTU1-8 or STU1-6 buttons and LEDs in modules")
+    if stu_calls and STU7_10[0] not in machines:
+        raise ConfigError("calling.dispatch.stu.calls needs the STU7-10 buttons and LEDs in modules")
+    switched_on = {"MRU": mru_calls, "BTU17-24": btu_calls, "BTU9-16": btu9_16_calls, "ROW3": row3_calls,
+                   "STU": stu_calls}
+    callable_machines = [machine for machine in machines if switched_on[_switch_of(machine)]]
+    owner = _owners(agvs, callable_machines)
 
     def folder(value):
         path = Path(value)
@@ -323,4 +361,24 @@ def parse(config, app_dir):
         write_enabled=_flag(leds_block, "write_enabled", "calling.leds"),
         blink_on_s=blink_on, blink_off_s=blink_off, cycle_warn=cycle_warn,
         buttons=buttons, leds=leds, machines=machines, owner=owner, username=username, password=password,
+        row3_calls=row3_calls, stu_calls=stu_calls,
     )
+
+
+def _switch_of(machine):
+    """The calling.dispatch switch that decides whether this machine's presses make calls."""
+    if machine in MRU_MACHINES:
+        return "MRU"
+    if machine in BTU_MACHINES:
+        return "BTU17-24"
+    if machine in BTU9_16:
+        return "BTU9-16"
+    return "STU" if machine in STU7_10 else "ROW3"
+
+
+def calls_switched_on(cc, machine):
+    """True when a press of this machine makes a call: its group's switch is on and the machine is on the screen."""
+    if machine not in cc.machines:
+        return False
+    return {"MRU": cc.mru_calls, "BTU17-24": cc.btu_calls, "BTU9-16": cc.btu_calls and cc.btu9_16_calls,
+            "ROW3": cc.row3_calls, "STU": cc.stu_calls}[_switch_of(machine)]

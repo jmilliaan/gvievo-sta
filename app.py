@@ -14,7 +14,9 @@ MAX_BODY = 1024
 DRAIN_LIMIT = 65536
 # Every route there is. None switches an output. Only go makes an order leave sooner: it ends the pair wait of a
 # call that is already queued. add (owner, 2026-11-18) queues a call exactly as a button press would, with the same
-# checks; it is taken only from this PC (loopback), whatever the host setting.
+# checks; it is taken only from this PC (loopback), whatever the host setting. The three traffic routes are the
+# operator actions of contract v1.6 section 13.8; each needs {"floor_checked": true} in its body, which the screen
+# sends only after the operator confirms "checked on the floor".
 ROUTES = (
     ("GET", "/"),
     ("GET", "/api/state"),
@@ -22,6 +24,14 @@ ROUTES = (
     ("POST", "/api/calls/<seq>/cancel"),
     ("POST", "/api/calls/<seq>/go"),
     ("POST", "/api/banners/<id>/ack"),
+    ("POST", "/api/traffic/z1/<serial>/clear"),
+    ("POST", "/api/traffic/cluster/clear"),
+    ("POST", "/api/traffic/cluster/revoke"),
+)
+_TRAFFIC_PATHS = (
+    (re.compile(r"^/api/traffic/z1/(agv[0-9]+)/clear$"), "z1_clear"),
+    (re.compile(r"^/api/traffic/cluster/clear$"), "cluster_clear"),
+    (re.compile(r"^/api/traffic/cluster/revoke$"), "cluster_revoke"),
 )
 _POST_PATHS = (
     (re.compile(r"^/api/calls/(\d+)/cancel$"), "cancel"),
@@ -79,6 +89,10 @@ def make_handler(engine, station=None, host=None, port=None):
                 return 415, {"ok": False, "error": "needs application/json"}
             if self.path == ADD_PATH:
                 return self._add()
+            for pattern, kind in _TRAFFIC_PATHS:
+                match = pattern.match(self.path)
+                if match:
+                    return self._traffic(kind, match.group(1) if match.groups() else None)
             for pattern, kind in _POST_PATHS:
                 match = pattern.match(self.path)
                 if match:
@@ -103,6 +117,24 @@ def make_handler(engine, station=None, host=None, port=None):
                 return 400, {"ok": False, "error": "type must be a letter"}
             try:
                 return station.command("add", (doc["machine"].strip().upper(), kind and kind.strip().upper()))
+            except queue.Empty:
+                return 503, {"ok": False, "error": "the station did not answer"}
+
+        def _traffic(self, kind, serial):
+            """13.8: Clear Z1, Clear CLUSTER, Revoke CLUSTER (optionally {"serial": "agv2"} for an AGV that lists
+            GRANTED without holding the zone)."""
+            try:
+                doc = json.loads(self.body or b"{}")
+            except ValueError:
+                return 400, {"ok": False, "error": "body is not JSON"}
+            if not isinstance(doc, dict) or doc.get("floor_checked") is not True:
+                return 400, {"ok": False, "error": 'needs {"floor_checked": true}: check on the floor first'}
+            if kind == "cluster_revoke" and doc.get("serial") is not None:
+                if not isinstance(doc["serial"], str):
+                    return 400, {"ok": False, "error": "serial must be text"}
+                serial = doc["serial"]
+            try:
+                return station.command(kind, serial)
             except queue.Empty:
                 return 503, {"ok": False, "error": "the station did not answer"}
 

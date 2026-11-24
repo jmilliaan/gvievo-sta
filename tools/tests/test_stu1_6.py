@@ -164,14 +164,15 @@ def test_the_btu9_16_leds_are_back():
 
 
 # -- the station config ----------------------------------------------------------------------------------------------
-def test_the_committed_config_wires_stu1_6_on_the_screen_and_serves_none(tmp_path):
+def test_the_committed_config_wires_stu1_6_to_agv2_with_calls_off(tmp_path):
     cc = sc.parse(load(tmp_path, real_doc()), ROOT)
     assert cc.machines[-6:] == sc.STU1_6
     on21, on22 = cc.buttons["192.168.2.21"], cc.buttons["192.168.2.22"]
     assert on21[0x00] == ("STU1", "A") and on21[0x1D] == ("STU4", "G") and len(on21) == 24
     assert on22[0x00] == ("STU5", "A") and on22[0x0D] == ("STU6", "G") and len(on22) == 12
     assert cc.leds["192.168.2.22"] == {channel: machine for machine, channel in SHEET_LEDS.items()}
-    assert cc.leds["192.168.2.21"] == {} and not set(sc.STU1_6) & set(cc.owner)
+    assert cc.leds["192.168.2.21"] == {} and {cc.owner[machine] for machine in sc.STU1_6} == {"agv2"}
+    assert cc.row3_calls is False
 
 
 def test_stu1_6_need_no_other_row(tmp_path):
@@ -212,7 +213,7 @@ def test_some_stu_leds_or_leds_without_buttons_are_refused(tmp_path):
         sc.parse(load(tmp_path, bare), ROOT)
 
 
-@pytest.mark.parametrize("name", ["STU7.A", "STU0.A", "STU1.D"])
+@pytest.mark.parametrize("name", ["STU11.A", "STU0.A", "STU1.D"])
 def test_stus_outside_the_sheet_are_refused(tmp_path, name):
     doc = sim_doc(tmp_path, 6)
     doc["modules"].append({"ip": "127.34.6.21", "di_count": 32, "do_count": 0, "di": {"0": name}})
@@ -225,12 +226,12 @@ def wired(doc):
     doc["modules"] += stu_modules(9)
 
 
-def test_a_stu_press_is_logged_and_shown_and_makes_no_call(tmp_path):
+def test_with_row3_calls_off_a_stu_press_is_logged_and_shown_and_makes_no_call(tmp_path):
     rig = Rig(tmp_path, mqtt=True, send_orders=True, edit=wired)
     try:
         rig.feed(press_event("STU5", "B"))
         assert rig.station.calls.calls == []
-        assert "STU1-6 belum punya rute AGV" in rig.station.notes["STU5"][1]
+        assert "calling.dispatch.row3.calls" in rig.station.notes["STU5"][1]
         events = [e for e in rig.log_events() if e.get("machine") == "STU5"]
         assert [e["event"] for e in events][:2] == ["press", "press_not_served"]
         tile = rig.snapshot()["machines"]["STU5"]

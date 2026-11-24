@@ -1,0 +1,532 @@
+"""Traffic at HOME between two AGVs: contract v1.6 sections 12 and 13 (docs/agv/agv-reply-contract-v1.6.md).
+
+Z1 DEPART is a station rule only: an order goes to AGV A only when Z1 is clear of every other AGV B, read from B's
+newest state and from what the station has sent B. CLUSTER is a VDA5050 RELEASE zone: an AGV asks in
+`state.zoneRequests`, the station answers on `responses`, and one AGV at a time holds it.
+
+Pure: no clock, no threads, no I/O. station-core passes every time in, publishes what comes back, and saves `to_dict()`
+whenever `dirty` is set. Each case that the station cannot settle by itself is held until an operator clears it on
+the screen, and every such hold is saved, so a station restart never forgets one (13.9).
+"""
+import re
+from dataclasses import dataclass
+
+from . import contract, orders
+
+SCHEMA = 1
+REQUEST_RE = re.compile(r"^(?P<order>[^:]+):CLUSTER:(?P<n>[1-9][0-9]*)$")
+GRANTED, QUEUED, REJECTED, REVOKED = "GRANTED", "QUEUED", "REJECTED", "REVOKED"
+
+# Reasons an order is held, as the screen shows them (like the AGV-free reasons in dispatch.py).
+Z1_HELD = "Z1_HELD"
+OTHER_NOT_ZONE_CAPABLE = "OTHER_AGV_NOT_ZONE_CAPABLE"
+ZONE_CONFLICT = "ZONE_CONFLICT"
+
+
+@dataclass
+class _Request:
+    serial: str
+    first_t: float
+    home_bound: bool
+
+
+def _action_status(doc, action_id):
+    for action in doc.get("actionStates") or []:
+        if action.get("actionId") == action_id:
+            return action.get("actionStatus")
+    return None
+
+
+def _has_error(doc, kind, order_id):
+    for error in doc.get("errors") or []:
+        if error.get("errorType") != kind:
+            continue
+        for reference in error.get("errorReferences") or []:
+            if reference.get("referenceKey") == "orderId" and reference.get("referenceValue") == order_id:
+                return True
+    return False
+
+
+def _never_moved(doc, order_id):
+    """The order ended in its warning at home: DEPARTURE_CANCELLED for it (section 12), or a station cancelOrder for it
+    FINISHED, which the AGV accepts only in the warning, before it moves (v1.5 section 9)."""
+    if _has_error(doc, "DEPARTURE_CANCELLED", order_id):
+        return True
+    return any(action.get("actionId") == f"cancel-{order_id}" and action.get("actionStatus") == "FINISHED"
+               for action in doc.get("instantActionStates") or [])
+
+
+def _entries(doc):
+    """The CLUSTER-shaped entries of state.zoneRequests. A v1.5 state has none."""
+    entries = doc.get("zoneRequests")
+    return [entry for entry in entries if isinstance(entry, dict)] if isinstance(entries, list) else []
+
+
+def request_problem(entry):
+    """Why the station cannot place a request (13.7: then REJECTED), or None."""
+    request_id = entry.get("requestId")
+    if not isinstance(request_id, str) or not REQUEST_RE.match(request_id):
+        return "malformed requestId"
+    if entry.get("zoneId") != contract.ZONE_ID or entry.get("zoneSetId") != contract.ZONE_SET_ID:
+        return "unknown zone"
+    if entry.get("requestType") != "ACCESS":
+        return "not an ACCESS request"
+    return None
+
+
+def build_responses(agv, items, now_utc):
+    """A `responses` message (13.3), without headerId: the link numbers it. `items`: [(requestId, grantType)]."""
+    from .orders import utc_stamp
+
+    return {
+        "timestamp": utc_stamp(now_utc),
+        "version": contract.VERSION,
+        "manufacturer": agv["manufacturer"],
+        "serialNumber": agv["serial"],
+        "responses": [{"requestId": request_id, "grantType": grant} for request_id, grant in items],
+    }
+
+
+class Traffic:
+    def __init__(self, agvs, start_t, saved=None, log=None):
+        """`agvs`: the configured AGV entries. `saved`: a to_dict() from an earlier run, or None."""
+        self.homes = {agv["serial"]: agv["home_node"] for agv in agvs}
+        self.serials = list(self.homes)
+        self.log = log or (lambda name, **fields: None)
+        self.dirty = False
+        # Saved (13.9).
+        self.holder = None
+        self.request_id = None
+        self.unconfirmed = False
+        self.revoked = set()  # (serial, requestId): REVOKED sent, entry not dropped yet
+        self.z1_holds = {}    # serial: {"order_id", "reason", "since"}: Z1 held until an operator clears it
+        self.z1_cleared = {}  # serial: the orderId an operator last cleared, so that its state does not re-raise it
+        # Not saved.
+        self.link_broken = False
+        self.requests = {}     # requestId: _Request, for entries listed REQUESTED
+        self.last_sent = {}    # (serial, requestId): (grantType, t)
+        self.docs = {}         # serial: newest valid state
+        self.state_t = {}      # serial: when it came
+        self.header = {}       # serial: its headerId
+        self.connection = {}   # serial: newest connectionState
+        self.offline_since = {}  # serial: when it stopped being ONLINE
+        self.finished_at = {}  # (serial, orderId): first state showing <orderId>:ATT FINISHED
+        self.tracked = {}      # serial: (orderId, ATT status, active) from its last state with an orderId
+        self.start_t = start_t
+        self.seen = set()
+        self.conflict = None
+        if saved:
+            self._load(saved)
+            self.link_broken = True  # this is a new MQTT session: a release now cannot be confirmed (13.9)
+
+    # -- saving --------------------------------------------------------------
+    def to_dict(self):
+        return {
+            "schema": SCHEMA,
+            "holder": self.holder,
+            "request_id": self.request_id,
+            "unconfirmed": self.unconfirmed,
+            "revoked": sorted([serial, request_id] for serial, request_id in self.revoked),
+            "z1_holds": {serial: dict(hold) for serial, hold in self.z1_holds.items()},
+            "z1_cleared": dict(self.z1_cleared),
+        }
+
+    def _load(self, doc):
+        if doc.get("schema") != SCHEMA:
+            raise ValueError(f"unexpected schema {doc.get('schema')!r}")
+        holder = doc["holder"]
+        if holder is not None and holder not in self.homes:
+            raise ValueError(f"holder {holder!r} is not a configured AGV")
+        self.holder = holder
+        self.request_id = doc["request_id"] if holder else None
+        self.unconfirmed = bool(doc["unconfirmed"]) and holder is not None
+        self.revoked = {(serial, request_id) for serial, request_id in doc["revoked"]}
+        self.z1_holds = {serial: dict(hold) for serial, hold in doc["z1_holds"].items() if serial in self.homes}
+        self.z1_cleared = {serial: order_id for serial, order_id in doc["z1_cleared"].items() if serial in self.homes}
+
+    @classmethod
+    def parse_saved(cls, doc):
+        """For persist.load_json: checks the shape without needing the config."""
+        if not isinstance(doc, dict) or doc.get("schema") != SCHEMA:
+            raise ValueError(f"unexpected schema {doc.get('schema') if isinstance(doc, dict) else doc!r}")
+        for key in ("holder", "request_id", "unconfirmed", "revoked", "z1_holds", "z1_cleared"):
+            if key not in doc:
+                raise KeyError(key)
+        return doc
+
+    def _changed(self):
+        self.dirty = True
+
+    # -- what comes in -------------------------------------------------------
+    def on_mqtt_connected(self):
+        """Rule 1 of 13.5: the station's own MQTT client reconnected."""
+        if self.holder and not self.link_broken:
+            self.link_broken = True
+            self.log("cluster_link_broken", holder=self.holder, why="station reconnected")
+
+    def on_connection(self, serial, value, t):
+        before = self.connection.get(serial)
+        self.connection[serial] = value
+        if value == "ONLINE":
+            self.offline_since.pop(serial, None)
+        elif before == "ONLINE" or serial not in self.offline_since:
+            self.offline_since[serial] = t
+
+    def on_state(self, serial, doc, t, can_send):
+        """[(requestId, grantType)] to publish to this AGV now. `can_send`: orders may be sent and the link is up.
+        Without it nothing is granted, so a grant is never decided that is not sent."""
+        self._link_check(serial, doc, t)
+        self.docs[serial] = doc
+        self.state_t[serial] = t
+        self.seen.add(serial)
+        self._track_z1(serial, doc, t)
+        out = []
+        listed = {}
+        for entry in _entries(doc):
+            request_id = entry.get("requestId")
+            status = entry.get("requestStatus")
+            if isinstance(request_id, str):
+                listed[request_id] = status
+            problem = request_problem(entry)
+            if status == "REQUESTED":
+                if problem:
+                    self.log("zone_request_rejected", serial=serial, request_id=request_id, why=problem)
+                    out.append((request_id, REJECTED))
+                    continue
+                self._register(serial, request_id, doc, t)
+                out.append((request_id, self._decide(serial, request_id, t, can_send)))
+            elif status == "GRANTED" and not problem:
+                if (serial, request_id) in self.revoked:
+                    out.append((request_id, REVOKED))
+                elif self.holder is None and not self._other_lists_granted(serial):
+                    self._take_holder(serial, request_id, "listed GRANTED with no holder")
+                elif self.holder == serial and self.request_id != request_id:
+                    self.log("cluster_request_changed", holder=serial, before=self.request_id, after=request_id)
+                    self.request_id = request_id
+                    self._changed()
+            elif status == "REVOKED" and (serial, request_id) in self.revoked and self.holder == serial \
+                    and self.request_id == request_id:
+                self._free("holder reports REVOKED")  # VDA5050 6.4.3: the revoke is through
+        self._forget_requests(serial, listed)
+        self._release_check(serial, listed)
+        self._update_conflict()
+        if self.conflict or not can_send:
+            return []
+        return self._rate_limited(serial, out, t)
+
+    def _link_check(self, serial, doc, t):
+        """Rules 2 and 3 of 13.5, for the holder. Connection messages alone never break the link."""
+        before_header, before_t = self.header.get(serial), self.state_t.get(serial)
+        self.header[serial] = doc["headerId"]
+        if serial != self.holder or self.link_broken:
+            return
+        why = None
+        if before_header is not None and doc["headerId"] <= before_header:
+            why = "headerId went back: the AGV restarted"
+        elif before_t is not None and t - before_t > contract.LINK_GAP_S:
+            why = f"no state for {round(t - before_t)} s"
+        if why:
+            self.link_broken = True
+            self.log("cluster_link_broken", holder=serial, why=why)
+
+    def _register(self, serial, request_id, doc, t):
+        n = int(REQUEST_RE.match(request_id).group("n"))
+        order_id = REQUEST_RE.match(request_id).group("order")
+        home_bound = n >= 2 or _action_status(doc, f"{order_id}:ATT") == "FINISHED"
+        known = self.requests.get(request_id)
+        if known is None or known.serial != serial:
+            self.requests[request_id] = _Request(serial, t, home_bound)
+            self.log("zone_requested", serial=serial, request_id=request_id, home_bound=home_bound)
+        else:
+            known.home_bound = home_bound
+
+    def _forget_requests(self, serial, listed):
+        for request_id in [r for r, req in self.requests.items() if req.serial == serial]:
+            if listed.get(request_id) != "REQUESTED":
+                del self.requests[request_id]
+        for key in [k for k in self.last_sent if k[0] == serial and k[1] not in listed]:
+            del self.last_sent[key]
+        gone = {(s, r) for s, r in self.revoked if s == serial and r not in listed}
+        if gone:
+            self.revoked -= gone
+            self._changed()
+
+    def _release_check(self, serial, listed):
+        """13.5: the holder releases by dropping its entry."""
+        if serial != self.holder or self.request_id in listed or self.unconfirmed:
+            return
+        if (serial, self.request_id) in self.revoked:
+            self._free("holder dropped the revoked entry")
+        elif self.link_broken:
+            self.unconfirmed = True
+            self._changed()
+            self.log("cluster_release_unconfirmed", holder=serial, request_id=self.request_id)
+        else:
+            self._free("released")
+
+    # -- deciding ------------------------------------------------------------
+    def starting(self, now):
+        """13.9: before granting anything, a state from each AGV, or STARTUP_WAIT_S."""
+        return now - self.start_t < contract.STARTUP_WAIT_S and not set(self.serials) <= self.seen
+
+    def cluster_free(self):
+        return self.holder is None and not self.conflict
+
+    def _decide(self, serial, request_id, t, can_send):
+        if self.holder == serial and self.request_id == request_id:
+            return GRANTED
+        if not can_send or not self.cluster_free() or self.starting(t) or self.mixed_hold(serial):
+            return QUEUED
+        if self._next_in_line(t) != request_id:
+            return QUEUED
+        self._take_holder(serial, request_id, "granted")
+        return GRANTED
+
+    def _next_in_line(self, now):
+        """The request to grant now, or None. Oldest first by when the station first saw it; a home-bound request
+        is ahead of a leaving one seen up to TIE_S earlier, so a leaving one waits TIE_S before it can be granted.
+        Requests from an AGV with no fresh state, or held by 13.10, are passed over."""
+        waiting = []
+        for request_id, request in self.requests.items():
+            if not self.fresh(request.serial, now) or self.mixed_hold(request.serial):
+                continue
+            key = request.first_t if request.home_bound else request.first_t + contract.TIE_S
+            waiting.append((key, request_id))
+        if not waiting:
+            return None
+        key, request_id = min(waiting)
+        return request_id if key <= now else None
+
+    def _take_holder(self, serial, request_id, why):
+        self.holder, self.request_id = serial, request_id
+        self.unconfirmed = False
+        self.link_broken = False
+        self.requests.pop(request_id, None)
+        self._changed()
+        self.log("cluster_granted", holder=serial, request_id=request_id, why=why)
+
+    def _free(self, why):
+        self.log("cluster_freed", holder=self.holder, request_id=self.request_id, why=why)
+        self.holder = self.request_id = None
+        self.unconfirmed = False
+        self.link_broken = False
+        self._changed()
+
+    def _rate_limited(self, serial, out, t):
+        """13.3: a response is repeated at most once a second per requestId. A changed answer goes at once."""
+        send = []
+        for request_id, grant in out:
+            last = self.last_sent.get((serial, request_id))
+            if last is None or last[0] != grant or t - last[1] >= contract.RESPONSE_EVERY_S:
+                if last is None or last[0] != grant:
+                    self.log("zone_response", serial=serial, request_id=request_id, grant=grant)
+                self.last_sent[(serial, request_id)] = (grant, t)
+                send.append((request_id, grant))
+        return send
+
+    def _granted_listers(self):
+        found = []
+        for serial, doc in self.docs.items():
+            for entry in _entries(doc):
+                if (entry.get("requestStatus") == "GRANTED" and not request_problem(entry)
+                        and (serial, entry["requestId"]) not in self.revoked):
+                    found.append(serial)
+                    break
+        return found
+
+    def _other_lists_granted(self, serial):
+        return any(other != serial for other in self._granted_listers())
+
+    def _update_conflict(self):
+        """13.9: two AGVs listing GRANTED, or one listing it while another holds the zone. Clears by itself once
+        that is no longer so."""
+        listers = self._granted_listers()
+        conflict = None
+        if len(listers) >= 2:
+            conflict = f"{' and '.join(listers)} both list CLUSTER as GRANTED"
+        elif listers and self.holder and listers[0] != self.holder:
+            conflict = f"{listers[0]} lists CLUSTER as GRANTED while {self.holder} holds it"
+        if conflict != self.conflict:
+            self.log("cluster_conflict" if conflict else "cluster_conflict_cleared", why=conflict or self.conflict)
+            self.conflict = conflict
+
+    # -- 13.10: mixed contract versions ---------------------------------------
+    def zone_capable(self, serial):
+        """True or False from its newest state, None before any state."""
+        doc = self.docs.get(serial)
+        return None if doc is None else "zoneRequests" in doc
+
+    def idle_at_home(self, serial):
+        doc = self.docs.get(serial)
+        return bool(doc) and not doc["nodeStates"] and doc["lastNodeId"] == self.homes[serial]
+
+    def mixed_hold(self, serial):
+        """The other AGV that keeps this one off the floor under 13.10, or None. With mixed versions the station
+        keeps one AGV out at a time: it holds a zone-capable AGV while a v1.5 AGV is ONLINE and away from home, as
+        13.10 says, and likewise a v1.5 AGV while the other is ONLINE and away (the same one-at-a-time effect)."""
+        if len(self.serials) < 2:
+            return None
+        for other in self.serials:
+            if other == serial:
+                continue
+            mixed = self.zone_capable(serial) is False or self.zone_capable(other) is False
+            if mixed and self.connection.get(other) == "ONLINE" and not self.idle_at_home(other):
+                return other
+        return None
+
+    # -- Z1 ------------------------------------------------------------------
+    def _track_z1(self, serial, doc, t):
+        """Notes ATT FINISHED times and raises the Z1 holds that need an operator (section 12). Only for the
+        station's own orders: they are the ones with an ATT wait."""
+        order_id = doc["orderId"]
+        if order_id:
+            att = _action_status(doc, f"{order_id}:ATT")
+            if att == "FINISHED":
+                self.finished_at.setdefault((serial, order_id), t)
+            active = bool(doc["nodeStates"])
+            machines = orders.machines_of(order_id)
+            closed = machines and not active and doc["lastNodeSequenceId"] == orders.final_seq(machines)
+            if machines and not active and not closed and att != "FINISHED" and not _never_moved(doc, order_id):
+                self._hold_z1(serial, order_id, "ended_early", f"{serial}'s trip ended early before it left ATT: it "
+                                                               "may stand anywhere between its bay and ATT")
+            self.tracked[serial] = (order_id, att, active and bool(machines))
+            return
+        before = self.tracked.pop(serial, None)
+        if before and before[2] and before[1] != "FINISHED":
+            self._hold_z1(serial, before[0], "restarted", f"{serial} restarted mid-order before it left ATT")
+
+    def _hold_z1(self, serial, order_id, kind, reason):
+        if self.z1_cleared.get(serial) == order_id or serial in self.z1_holds:
+            return
+        self.z1_holds[serial] = {"order_id": order_id, "kind": kind, "reason": reason}
+        self._changed()
+        self.log("z1_operator_hold", serial=serial, order_id=order_id, reason=reason)
+
+    def z1(self, serial, now, order_out):
+        """(held, reason, needs operator, kind) for Z1 of AGV `serial`, as the other AGVs see it. `order_out`: the
+        orderId the station has sent this AGV that its states have not shown yet, or None. `kind` is for the screen:
+        order_out, leaving, settling, ended_early or restarted."""
+        hold = self.z1_holds.get(serial)
+        if hold:
+            return True, hold["reason"], True, hold.get("kind", "ended_early")
+        doc = self.docs.get(serial)
+        if order_out and (doc is None or doc["orderId"] != order_out):
+            return True, f"order {order_out} sent, not yet shown by {serial}", False, "order_out"
+        if doc is None or not doc["orderId"]:
+            return False, "", False, ""
+        order_id = doc["orderId"]
+        att = _action_status(doc, f"{order_id}:ATT")
+        if not doc["nodeStates"]:
+            return False, "", False, ""  # ended: Closed, past ATT, or never moved. Early ends are operator holds
+        if att == "FINISHED":
+            left = contract.Z1_SETTLE_S - (now - self.finished_at.get((serial, order_id), now))
+            if left > 0:
+                return True, f"{serial} left ATT {round(contract.Z1_SETTLE_S - left, 1)} s ago", False, "settling"
+            return False, "", False, ""
+        return True, f"{serial} is leaving home (ATT {att or 'not started'})", False, "leaving"
+
+    def fresh(self, serial, now):
+        t = self.state_t.get(serial)
+        return t is not None and now - t <= contract.FRESH_S
+
+    def dispatch_holds(self, serial, now, orders_out):
+        """Extra reasons this AGV is not free (section 8 plus v1.6). `orders_out`: {serial: orderId or None}."""
+        reasons = []
+        if self.conflict:
+            reasons.append(ZONE_CONFLICT)
+        for other in self.serials:
+            if other != serial and self.z1(other, now, orders_out.get(other))[0]:
+                reasons.append(Z1_HELD)
+                break
+        if self.mixed_hold(serial):
+            reasons.append(OTHER_NOT_ZONE_CAPABLE)
+        return reasons
+
+    # -- operator actions (13.8) -----------------------------------------------
+    def clear_z1(self, serial):
+        hold = self.z1_holds.pop(serial, None)
+        if hold is None:
+            return False, f"Z1 of {serial} has no hold to clear"
+        self.z1_cleared[serial] = hold["order_id"]
+        self._changed()
+        self.log("z1_cleared", serial=serial, order_id=hold["order_id"], reason=hold["reason"])
+        return True, ""
+
+    def clear_cluster(self):
+        if not self.unconfirmed:
+            return False, "CLUSTER is not waiting for a release to be confirmed"
+        self._free("operator cleared an unconfirmed release")
+        return True, ""
+
+    def offline_for(self, serial, now):
+        """Seconds this AGV has been out of contact: not ONLINE, or no state. 0 when in contact."""
+        since = self.offline_since.get(serial)
+        gone = now - since if since is not None and self.connection.get(serial) != "ONLINE" else 0.0
+        t = self.state_t.get(serial)
+        silent = now - t if t is not None else now - self.start_t
+        return max(gone, silent if silent > contract.FRESH_S else 0.0)
+
+    def revoke(self, now, serial=None):
+        """Revoke CLUSTER from the holder, or from `serial` when it lists GRANTED without holding the zone."""
+        target = serial or self.holder
+        if target is None:
+            return False, "nobody holds CLUSTER"
+        listed = next((e["requestId"] for e in _entries(self.docs.get(target) or {})
+                       if e.get("requestStatus") == "GRANTED" and not request_problem(e)), None)
+        if target == self.holder:
+            offline = self.offline_for(target, now)
+            if listed is None and offline <= contract.OFFLINE_REVOKE_S:
+                if offline:
+                    return False, (f"{target} has been out of contact {round(offline)} s; an out-of-contact holder "
+                                   f"can be revoked after {round(contract.OFFLINE_REVOKE_S)} s")
+                return False, f"{target} does not list the grant: clear an unconfirmed release instead"
+            request_id = listed or self.request_id
+            self.revoked.add((target, request_id))
+            self._changed()
+            self.log("cluster_revoked", serial=target, request_id=request_id, offline_s=round(offline, 1))
+            if offline > contract.OFFLINE_REVOKE_S:
+                self._free("operator revoked an offline holder")
+            return True, ""
+        if listed is None:
+            return False, f"{target} does not list CLUSTER as GRANTED"
+        self.revoked.add((target, listed))
+        self._changed()
+        self.log("cluster_revoked", serial=target, request_id=listed, offline_s=0)
+        return True, ""
+
+    # -- screen --------------------------------------------------------------
+    def snapshot(self, now, orders_out):
+        if self.conflict:
+            state = "conflict"
+        elif self.holder is None:
+            state = "free"
+        elif self.unconfirmed:
+            state = "unconfirmed"
+        elif (self.holder, self.request_id) in self.revoked:
+            state = "revoking"
+        else:
+            state = "held"
+        holder_doc = self.docs.get(self.holder) or {}
+        request = REQUEST_RE.match(self.request_id or "")
+        home_bound = bool(request) and (int(request.group("n")) >= 2 or _action_status(
+            holder_doc, f"{request.group('order')}:ATT") == "FINISHED")
+        trolleys = bool(self.holder) and home_bound and bool(holder_doc) and not holder_doc["nodeStates"] \
+            and holder_doc["lastNodeId"] == self.homes[self.holder]
+        offline = self.offline_for(self.holder, now) if self.holder else 0.0
+        return {
+            "state": state,
+            "holder": self.holder,
+            "request_id": self.request_id,
+            "home_bound": home_bound,
+            "waiting_for_trolleys_off": trolleys,
+            "holder_offline_s": round(offline, 1),
+            "conflict": self.conflict,
+            "starting": self.starting(now),
+            "queue": [{"serial": r.serial, "request_id": request_id, "waiting_s": round(now - r.first_t, 1),
+                       "home_bound": r.home_bound}
+                      for request_id, r in sorted(self.requests.items(), key=lambda item: item[1].first_t)],
+            "z1": [dict(zip(("held", "reason", "operator", "kind"), self.z1(serial, now, orders_out.get(serial))),
+                        serial=serial) for serial in self.serials],
+            "agvs": [{"serial": serial, "zone_capable": self.zone_capable(serial), "mixed_hold": self.mixed_hold(serial)}
+                     for serial in self.serials],
+        }

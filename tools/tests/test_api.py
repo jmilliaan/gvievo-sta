@@ -67,7 +67,10 @@ def server(tmp_path):
 def test_only_add_can_create_a_call_and_no_route_sends_an_order(server):
     assert app.ROUTES == (
         ("GET", "/"), ("GET", "/api/state"), ("POST", "/api/calls/add"), ("POST", "/api/calls/<seq>/cancel"),
-        ("POST", "/api/calls/<seq>/go"), ("POST", "/api/banners/<id>/ack"))
+        ("POST", "/api/calls/<seq>/go"), ("POST", "/api/banners/<id>/ack"),
+        # contract v1.6 section 13.8: operator actions on the traffic holds. None sends an order or makes a call.
+        ("POST", "/api/traffic/z1/<serial>/clear"), ("POST", "/api/traffic/cluster/clear"),
+        ("POST", "/api/traffic/cluster/revoke"))
     for path in ("/api/calls", "/api/calls/1", "/api/orders", "/api/calls/new", "/api/leds", "/api/calls/1/start"):
         assert server.request("POST", path)[0] == 404, path
     assert server.station.calls.open_calls() == []
@@ -248,3 +251,24 @@ def test_add_call_tool(server, capsys):
     assert add_call.main(["MRU2", "F", "--station", url]) == 1
     assert "already has an open call" in capsys.readouterr().out
     assert add_call.main(["MRU1", "--station", "http://127.0.0.1:1"]) == 2
+
+
+# -- contract v1.6 section 13.8: the traffic routes ---------------------------------------------------------------------
+@pytest.mark.parametrize("path", ["/api/traffic/z1/agv1/clear", "/api/traffic/cluster/clear",
+                                  "/api/traffic/cluster/revoke"])
+def test_a_traffic_action_needs_the_floor_check(server, path):
+    status, data = server.request("POST", path, "{}")
+    assert status == 400 and b"floor_checked" in data
+    status, data = server.request("POST", path, json.dumps({"floor_checked": "yes"}))
+    assert status == 400
+
+
+def test_a_traffic_action_with_the_floor_check_reaches_the_core(server):
+    status, data = server.request("POST", "/api/traffic/cluster/clear", json.dumps({"floor_checked": True}))
+    assert status == 409 and b"not waiting" in data  # nothing to clear: the core answered
+    status, data = server.request("POST", "/api/traffic/z1/agv1/clear", json.dumps({"floor_checked": True}))
+    assert status == 409 and b"no hold" in data
+    status, data = server.request("POST", "/api/traffic/cluster/revoke",
+                                  json.dumps({"floor_checked": True, "serial": "agv7"}))
+    assert status == 404
+    assert server.request("POST", "/api/traffic/z1/robot/clear", json.dumps({"floor_checked": True}))[0] == 404

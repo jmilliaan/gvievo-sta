@@ -120,9 +120,9 @@ def btu9_16_modules(n):
     return modules
 
 
-def test_the_committed_config_wires_btu9_16_without_serving_them(tmp_path):
+def test_the_committed_config_wires_and_serves_btu9_16(tmp_path):
     cc = sc.parse(load(tmp_path, real_doc()), ROOT)
-    assert cc.machines == sc.MACHINES + sc.BTU9_16 + sc.BTU1_8 + sc.STU1_6 and cc.btu9_16_calls is False
+    assert cc.machines == sc.MACHINES + sc.BTU9_16 + sc.BTU1_8 + sc.STU1_6 and cc.btu9_16_calls is True
     on41, on42 = cc.buttons["192.168.2.41"], cc.buttons["192.168.2.42"]
     assert on41[0x00] == ("BTU9", "A") and on41[0x0D] == ("BTU10", "G") and on41[0x1D] == ("BTU12", "G")
     assert on42[0x10] == ("BTU15", "A") and on42[0x1D] == ("BTU16", "G") and len(on41) == len(on42) == 24

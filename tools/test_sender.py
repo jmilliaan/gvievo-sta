@@ -31,10 +31,12 @@ def check_host(host, real):
 
 
 def machines_arg(text):
-    """MRUn, BTUn, or two of one group joined by +, as a list in circuit order."""
+    """MRUn, BTUn or STUn, or two of one group joined by +, as a list in circuit order. ROW3 (BTU1-8, STU1-6) and
+    STU7-10 never pair (contract v1.6)."""
     names = text.split("+")
     groups = {orders.group_of(n) for n in names}
-    if not 1 <= len(names) <= 2 or len(set(names)) != len(names) or None in groups or len(groups) != 1:
+    if (not 1 <= len(names) <= 2 or len(set(names)) != len(names) or None in groups or len(groups) != 1
+            or (len(names) == 2 and groups & set(orders.SINGLE_GROUPS))):
         raise argparse.ArgumentTypeError(f"{text!r}: give one of {', '.join(orders.CIRCUIT)}, or two of one group "
                                          "joined by +")
     return orders.circuit_order(names)

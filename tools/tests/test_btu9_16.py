@@ -93,7 +93,7 @@ def test_btu_n_stops_at_r2_16_minus_n_facing_btu_n_plus_9():
     assert stops_used.count("R2-0") == 1 and stops_used.count("R2-8") == 1
     assert orders.circuit_order(LOW + HIGH)[:5] == ["BTU16", "BTU24", "BTU15", "BTU23", "BTU14"]
     assert orders.circuit_order(LOW + HIGH)[-1] == "BTU17"
-    assert orders.group_of("BTU9") == "BTU" and orders.group_of("BTU8") is None
+    assert orders.group_of("BTU9") == "BTU" and orders.group_of("BTU8") == "ROW3"  # AGV 2's row since v1.6
 
 
 @pytest.mark.parametrize("machine", FACING)
@@ -145,7 +145,7 @@ def test_two_btu9_16_at_two_stops():
     assert stops(build(["BTU9", "BTU15"]))[2:4] == [("R2-1", 4, "R2-1", ["BTU15"]), ("R2-7", 6, "R2-7", ["BTU9"])]
 
 
-@pytest.mark.parametrize("bad", [["BTU15", "BTU23", "BTU10"], ["BTU15", "BTU15"], ["BTU15", "MRU1"], ["BTU8"]])
+@pytest.mark.parametrize("bad", [["BTU15", "BTU23", "BTU10"], ["BTU15", "BTU15"], ["BTU15", "MRU1"], ["BTU8", "BTU9"]])
 def test_shapes_still_refused(bad):
     with pytest.raises(ValueError):
         build(bad)
@@ -219,12 +219,14 @@ def test_the_switch_needs_btu_calls_and_the_btu9_16_leds(tmp_path):
     needs(no_leds, "needs the BTU9-16 buttons and LEDs")
 
 
-def test_the_committed_config_keeps_btu9_16_calls_off():
+def test_the_committed_config_serves_btu9_16():
+    """On since the owner's floor runs with the AGV's v1.5 support (2026-11-17)."""
     import json
     from helpers import ROOT
 
     doc = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
-    assert doc["calling"]["dispatch"]["btu"]["btu9_16_calls"] is False
+    btu = doc["calling"]["dispatch"]["btu"]
+    assert btu["btu9_16_calls"] is True and btu["calls"] is True  # BTU9-16 calls need btu.calls on too
 
 
 # -- dispatch ---------------------------------------------------------------------------------------------------------

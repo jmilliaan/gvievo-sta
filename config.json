@@ -127,17 +127,26 @@
     "press": { "min_on_s": 0.08, "release_s": 0.08, "held_warn_s": 10 },
     "mqtt": {
       "enabled": true,
-      "host": "192.168.2.5",
+      "host": "192.168.2.250",
       "port": 1883,
       "credentials_file": "/etc/gvi-station/station-mqtt.json"
     },
     "dispatch": {
       "send_orders": true,
       "mru": { "calls": true, "pair_wait_s": 300 },
-      "btu": { "calls": true, "pair_wait_s": 240, "btu9_16_calls": true }
+      "btu": { "calls": true, "pair_wait_s": 240, "btu9_16_calls": true },
+      "row3": { "calls": false },
+      "stu": { "calls": false }
     },
     "agvs": [
-      { "serial": "agv1", "manufacturer": "gvi", "home_node": "HOME-N2", "attach_node": "ATT" }
+      { "serial": "agv1", "manufacturer": "gvi", "home_node": "HOME-N2", "attach_node": "ATT",
+        "machines": ["MRU1", "MRU2", "MRU3", "MRU4",
+                     "BTU9", "BTU10", "BTU11", "BTU12", "BTU13", "BTU14", "BTU15", "BTU16",
+                     "BTU17", "BTU18", "BTU19", "BTU20", "BTU21", "BTU22", "BTU23", "BTU24"] },
+      { "serial": "agv2", "manufacturer": "gvi", "home_node": "HOME-N", "attach_node": "ATT",
+        "one_machine_per_order": true,
+        "machines": ["BTU1", "BTU2", "BTU3", "BTU4", "BTU5", "BTU6", "BTU7", "BTU8",
+                     "STU1", "STU2", "STU3", "STU4", "STU5", "STU6", "STU7", "STU8", "STU9", "STU10"] }
     ],
     "leds": {
       "write_enabled": true,

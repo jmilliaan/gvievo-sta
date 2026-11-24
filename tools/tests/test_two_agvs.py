@@ -1,5 +1,6 @@
 """Two AGVs, each serving its own machines (plan section 18, owner 2026-11-14). A made-up split of the MRUs stands in
-for the real one (agv2: BTU1-8 and STU1-10), which no order can name yet: MRU1-2 to agv1, MRU3-4 to agv2."""
+for the real one (agv2: BTU1-8 and STU1-10): MRU1-2 to agv1, MRU3-4 to agv2. Both AGVs here run contract v1.6 (their
+states carry zoneRequests), so only Z1 couples them; the traffic rules themselves are in test_traffic.py."""
 import json
 
 import pytest
@@ -25,7 +26,7 @@ def rig(tmp_path):
 
 
 def state_of(serial, doc):
-    return dict(doc, serialNumber=serial)
+    return dict(doc, serialNumber=serial, zoneRequests=[])
 
 
 def topic(serial):
@@ -90,6 +91,8 @@ def test_a_pair_never_mixes_two_agvs_machines(rig):
     pair = press(rig, "MRU2", rise=3)
     assert a.order_id == pair.order_id and a.order_id.startswith("MRU1+MRU2-")
     assert b.order_id is None
+    # agv1 takes the pair and leaves ATT: Z1 clears 4 s later (contract v1.6 section 12)
+    rig.feed(state_message(rig, state_of("agv1", trip_doc("TO_MACHINE", a.order_id)), topic("agv1")))
     rig.clock.advance(WAIT)
     rig.feed(state_message(rig, state_of("agv2", idle_doc()), topic("agv2")))  # a fresh state after the wait
     assert b.agv == "agv2" and b.order_id.startswith("MRU3-")

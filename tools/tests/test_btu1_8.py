@@ -1,6 +1,7 @@
 """BTU1-8: AGV-02's row, wired as BTU9-16 are (owner's sheet, 2026-11-14). Buttons on 192.168.2.31 (BTU1-4) and .32
-(BTU5-8), LEDs on .33. No order can name them yet (contract v1.5), so the station logs and shows a press and never makes
-a call. The walk and LED tools are the BTU9-16 ones with this row. Every module here is loopback."""
+(BTU5-8), LEDs on .33. Contract v1.6 serves them as AGV 2's ROW3, with calling.dispatch.row3.calls on; with it off the
+station logs and shows a press and makes no call. The walk and LED tools are the BTU9-16 ones with this row. Every module
+here is loopback."""
 import sys
 from pathlib import Path
 
@@ -167,14 +168,15 @@ def test_the_led_tools_refuse_while_the_station_runs():
 
 
 # -- the station config ----------------------------------------------------------------------------------------------
-def test_the_committed_config_wires_btu1_8_on_the_screen_and_serves_none(tmp_path):
+def test_the_committed_config_wires_btu1_8_to_agv2_with_calls_off(tmp_path):
     cc = sc.parse(load(tmp_path, real_doc()), ROOT)
     assert cc.machines[cc.machines.index("BTU1"):][:8] == sc.BTU1_8
     on31, on32 = cc.buttons["192.168.2.31"], cc.buttons["192.168.2.32"]
     assert on31[0x00] == ("BTU1", "A") and on31[0x1D] == ("BTU4", "G") and len(on31) == len(on32) == 24
     assert on32[0x08] == ("BTU6", "A") and on32[0x1D] == ("BTU8", "G")
     assert cc.leds["192.168.2.33"] == {channel: machine for machine, channel in SHEET_LEDS.items()}
-    assert cc.buttons["192.168.2.33"] == {} and not set(sc.BTU1_8) & set(cc.owner)
+    assert cc.buttons["192.168.2.33"] == {} and {cc.owner[machine] for machine in sc.BTU1_8} == {"agv2"}
+    assert cc.row3_calls is False  # switched on once AGV 2 and the station have been tested together
 
 
 def test_btu1_8_need_neither_btu17_24_nor_btu9_16(tmp_path):
@@ -221,18 +223,21 @@ def test_some_btu1_8_leds_or_leds_without_buttons_are_refused(tmp_path):
         sc.parse(load(tmp_path, bare), ROOT)
 
 
-def test_two_agvs_need_not_list_btu1_8_and_may_not_yet(tmp_path):
-    def two(doc, listed):
+def test_two_agvs_must_list_btu1_8_only_with_row3_calls_on(tmp_path):
+    def two(doc, listed, calls):
         doc["modules"] += [*btu1_8_modules(7), btu1_8_led_module(7)]
+        doc["calling"]["dispatch"]["row3"] = {"calls": calls}
         agv1 = doc["calling"]["agvs"][0]
         agv1["machines"] = list(sc.MRU_MACHINES)
         doc["calling"]["agvs"].append(dict(agv1, serial="agv2", home_node="HOME-T2", machines=listed))
         return doc
 
-    cc = sc.parse(load(tmp_path, two(raw_config(tmp_path), [])), ROOT)
+    cc = sc.parse(load(tmp_path, two(raw_config(tmp_path), [], False)), ROOT)
     assert "BTU1" in cc.machines and "BTU1" not in cc.owner
-    with pytest.raises(sc.ConfigError, match="'BTU1' is not a machine the station can serve"):
-        sc.parse(load(tmp_path, two(raw_config(tmp_path), ["BTU1"])), ROOT)
+    cc = sc.parse(load(tmp_path, two(raw_config(tmp_path), list(sc.BTU1_8), True)), ROOT)
+    assert cc.owner["BTU1"] == "agv2" and cc.row3_calls
+    with pytest.raises(sc.ConfigError, match="no AGV serves BTU1"):
+        sc.parse(load(tmp_path, two(raw_config(tmp_path), [], True)), ROOT)
 
 
 # -- the station ----------------------------------------------------------------------------------------------------
@@ -240,12 +245,12 @@ def wired(doc):
     doc["modules"] += [*btu1_8_modules(9), btu1_8_led_module(9)]
 
 
-def test_a_btu1_8_press_is_logged_and_shown_and_makes_no_call(tmp_path):
+def test_with_row3_calls_off_a_btu1_8_press_is_logged_and_shown_and_makes_no_call(tmp_path):
     rig = Rig(tmp_path, mqtt=True, send_orders=True, edit=wired)
     try:
         rig.feed(press_event("BTU3", "C"))
         assert rig.station.calls.open_for("BTU3") is None and rig.station.calls.calls == []
-        assert "BTU1-8 belum punya rute AGV" in rig.station.notes["BTU3"][1]
+        assert "calling.dispatch.row3.calls" in rig.station.notes["BTU3"][1]
         events = [e for e in rig.log_events() if e.get("machine") == "BTU3"]
         assert [e["event"] for e in events][:2] == ["press", "press_not_served"]
         tile = rig.snapshot()["machines"]["BTU3"]
@@ -254,7 +259,21 @@ def test_a_btu1_8_press_is_logged_and_shown_and_makes_no_call(tmp_path):
         rig.close()
 
 
-def test_the_station_never_lights_a_btu1_8_led(tmp_path):
+def test_with_row3_calls_on_a_btu1_8_press_is_a_call_and_its_led_blinks(tmp_path):
+    def on(doc):
+        wired(doc)
+        doc["calling"]["dispatch"]["row3"] = {"calls": True}
+
+    rig = Rig(tmp_path, mqtt=True, send_orders=True, edit=on)
+    try:
+        rig.feed(press_event("BTU3", "C"))
+        call = rig.station.calls.open_for("BTU3")
+        assert call is not None and call.type == "C" and rig.station._led_intent("BTU3") == "blink"
+    finally:
+        rig.close()
+
+
+def test_with_row3_calls_off_the_station_never_lights_a_btu1_8_led(tmp_path):
     rig = Rig(tmp_path, mqtt=True, send_orders=True, edit=wired)
     try:
         for number, machine in enumerate(sc.BTU1_8, start=1):

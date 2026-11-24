@@ -3,7 +3,7 @@
 Written 2026-11-24, after pulling `d92a861`. Every finding below was checked on this PC that day, unless it says
 otherwise.
 
-**Status, 2026-11-24 (checked on this PC):** C1 to C7 are made on branch `ubuntu-handover`, not committed yet. P1
+**Status, 2026-11-24 (checked on this PC):** C1 to C7 are made on branch `ubuntu-handover`. P1
 steps 1 to 4 and 6 are done: `python3-pip`, `mosquitto` and `mosquitto-clients` 2.0.11 (disabled, inactive),
 `paho-mqtt` 2.1.0 and `pytest` 9.2.0 in `~/.local`, `jsonschema` 3.2.0 from apt, the port sysctl at 502, and the time
 zone `Asia/Jakarta`. P1 step 5 (the browser) is open: the Chromium snap is installed, but its content snaps
@@ -20,11 +20,11 @@ bridge was set up, systemd-resolved lost the Wi-Fi's DNS server (fixed by re-app
 | Item | Found | Needed |
 |---|---|---|
 | OS | Ubuntu 22.04.5 LTS, x86_64, 4 cores, 7.5 GB, 84 GB free. Standard support ends 2027-04 | OK |
-| Ethernet | Since 2026-11-24: bridge `br0` = `enp2s0` + `enp3s0`, `192.168.2.250/24` static (systemd-networkd). `enp2s0` goes to the Windows PC (SSH access to this PC), `enp3s0` to the switch | `192.168.2.5/24` on `br0` at cut-over (P3) |
+| Ethernet | Since 2026-11-24: bridge `br0` = `enp2s0` + `enp3s0`, `192.168.2.250/24` static (systemd-networkd). `enp2s0` goes to the Windows PC (SSH access to this PC), `enp3s0` to the switch | Stays `192.168.2.250` (D10) |
 | Wi-Fi `wlp1s0` | `10.206.83.67/24`, the default route, NetworkManager profile `jmi-wifi`. There is also a profile `usb-tether` | OK. The broker must never listen here |
 | On the LAN now | The Windows PC is `192.168.2.5` (MAC `bc:ec:a0:0d:db:11`), reaching the switch through this PC's bridge. DIO 1 and DIO 2 accept TCP on 502 from here | The Windows PC moves off `.5` at cut-over |
 | Python | 3.10.12 only. No `pip`, no `venv` (`python3.10-venv` missing), no `pytest`, no `paho` | See section 3, D2 |
-| Mosquitto | Not installed (server or clients) | Broker on `192.168.2.5:1883` |
+| Mosquitto | Not installed (server or clients) | Broker on `192.168.2.250:1883` (D10) |
 | Firewall | `ufw` active (rules not read: they need sudo) | Inbound 1883 from the AGVs only |
 | Time zone | `Etc/UTC`, NTP synced | Probably `Asia/Jakarta`: see D4 |
 | Desktop | `graphical.target`, but no desktop or display server installed. HDMI present. Login is over a terminal only | See D3: the operator screen needs a browser on this PC |
@@ -84,11 +84,12 @@ Each has a default, so the coding can go on.
 | D2 | **Python version.** Ubuntu's `python3.11` package on 22.04 is `3.11.0~rc1`, a release candidate | **Decided by the owner, 2026-11-24: no venv.** Use Ubuntu's own Python 3.10.12, `/usr/bin/python3` (security-patched by Canonical). Packages that apt lacks or has too old go into the station user's `~/.local` with `python3 -m pip install --user`, never `sudo pip`. Every command becomes `python3` instead of `python3.11` |
 | D3 | **Where the operator screen is shown.** CODING-PLAN Q6: the page binds to `127.0.0.1` and the screen is on the station PC. This PC has no desktop, and `POST /api/calls/add` works only from loopback | Install a minimal desktop and a browser in kiosk mode on the HDMI screen, auto-login, opening `http://127.0.0.1:8080`. Showing the page on another device instead needs the login decision first (Q6) |
 | D4 | **Time zone.** The clock is UTC. `orderId`s, `pressed_at`, the log and report file names all use the station's local clock | Set `Asia/Jakarta`, if that is what the Windows PC used (check it before the cut-over). Message `timestamp`s are UTC either way |
-| D5 | **How the station starts** (replaces Q8: "Task Scheduler entry at logon") | A systemd service, `gvi-station.service`, after `mosquitto.service`, stopped with `SIGINT` so the LEDs go off first. Enabled only after the hand start has worked on the floor. A second copy is still refused by the lock |
+| D5 | **How the station starts** (replaces Q8: "Task Scheduler entry at logon") | **Decided by the owner, 2026-11-24: a systemd service, now.** The PC's only purpose is the station. `deploy/gvi-station.service`: after `mosquitto.service`, stopped with `SIGINT` so the LEDs go off first, restarted 5 s after a crash (at most 5 times in 5 minutes), never after a clean stop. A second copy is still refused by the lock. `scripts/start-station.sh` stays for a start by hand while the service is stopped |
 | D6 | **Mosquitto version.** Ubuntu ships 2.0.11. The Windows PC had 2.1.2 | Ubuntu's 2.0.11: the station uses only plain listeners, passwords and ACLs. The Mosquitto PPA if a newer one turns out to be needed |
 | D7 | **Low ports for the simulator** (W7) | `net.ipv4.ip_unprivileged_port_start=502` in `/etc/sysctl.d/`. It lets any user on this PC bind ports 502 to 1023, which is acceptable on a dedicated station PC. It keeps `engine.MODBUS_PORT` fixed, as the plan pins the monitor. The alternative is a code change to the engine and the simulator |
-| D8 | **Ethernet down at boot** (replaces Q9) | `192.168.2.5` sits on `br0`. A bridge stays up while it has a port, and with `ignore-carrier: true` it keeps its address even when both cables are out. Add `Restart=on-failure` on Mosquitto, and re-run B8 to B10 to prove it |
-| D10 | **The Windows PC after cut-over.** It stays on `enp2s0` for SSH, but must give up `192.168.2.5` | Give it a free address such as `192.168.2.6` (check that nothing answers first), with no gateway. It must not run the station or Mosquitto again. The ACL and the firewall only allow the AGVs, so it cannot reach the broker, which is correct |
+| D8 | **Ethernet down at boot** (replaces Q9) | `192.168.2.250` sits on `br0`. A bridge stays up while it has a port. Add `ignore-carrier: true` on `br0` so it keeps its address even with both cables out, and `stp: false`. The Mosquitto override restarts every 5 s on failure. Re-run B8 to B10 to prove it |
+| D10 | **Station PC address. Decided by the owner, 2026-11-24: this PC stays `192.168.2.250`**, and the Windows PC keeps `192.168.2.5` | The Windows PC stays on `enp2s0` for SSH and the vendor tool. It must never run the station or Mosquitto again: stop and disable its `mosquitto` service at the cut-over, so an AGV still pointed at `.5` finds no broker rather than the wrong one. `ufw` allows 1883 only from the AGVs, to `.250` |
+| D11 | **The AGV side of D10.** `gvievo-01/profiles/agv-01.json:235` and `agv-02.json:235` have `broker_host` `192.168.2.5`, and both units' Wi-Fi gateway is `.5` (`alpha-setup.md:467`, CODING-PLAN section 18) | Change `broker_host` to `192.168.2.250` on both profiles, in the AGV repo, on the AGV, and restart its bridge. The gateway: no route through this PC is set up (the station PC does not share its Wi-Fi), so it is harmless either way; set it to `.250` or leave it, the owner's choice. Not this repo's change |
 | D9 | **The vendor's module tool** `ckConfTool2022 V3.51.exe` is Windows-only. It is how module IPs and settings were changed | Keep one Windows laptop for it. Wine is untested. The reconstructed UDP protocol in PROTOCOL.md is a later option |
 
 ## 4. Files to bring over from the Windows PC
@@ -100,11 +101,14 @@ None of these are in git. Copy them before the Windows PC is wiped or removed.
 | `state\` in the repo, above all `state\dio_write_approved.json` | `state/` | With `leds.write_enabled` true, as committed, the station refuses to start without the named approval file (`station/dio_write.py:20`). Also `calls.json` and the saved LED cycles |
 | `logs\` in the repo | `logs/` | History of presses, calls and orders |
 | `C:\ProgramData\gvi-station\station-mqtt.json` | `/etc/gvi-station/station-mqtt.json`, owner `root:gvipc-evo-sta`, mode 0640 | The station's MQTT login |
-| `C:\ProgramData\gvi-station\mosquitto\passwd` | `/etc/mosquitto/gvi/passwd`, owner `root:mosquitto`, mode 0640 | The `agv1` password must stay the same, or the AGV's `station-mqtt.json` must be changed too. If 2.0.11 cannot read a hash written by 2.1.2, re-create the file with the same passwords |
+| `C:\ProgramData\gvi-station\mosquitto\passwd` | `/etc/mosquitto/gvi/passwd`, owner `root:mosquitto`, mode 0640 | The `agv1` password must stay the same, or the AGV's `station-mqtt.json` must be changed too. **It cannot (2026-11-24): 2.0.11 rejects 2.1.2's salt.** Re-created with the same `station` and `agv1` passwords, and a new `watch` one (CODING-PLAN 11.2) |
 | `gvievo-01\`, `VDA5050\` clones | `gvievo-01/`, `VDA5050/` (or clone again from GitHub) | Reference. `VDA5050/json_schemas` feeds `test_schema_valid` |
 | The time zone and the Mosquitto log | Notes only | D4, and a record of B1 to B12 |
 
-Do not put any of these in the repo or in a chat. Copy them with a USB stick or `scp` on the LAN.
+Do not put any of these in the repo or in a chat. `scripts/copy-to-ubuntu.ps1` copies them all over SSH: run it on the
+Windows PC in an administrator PowerShell. It lands in `~/handover-from-windows/gvi-handover-<time>/` here (mode 0700),
+with `repo.tgz` (`state`, `logs`, the clones), `secrets/`, `info.txt` (the Windows time zone and Mosquitto version)
+and checked `SHA256SUMS`. Run it again at the cut-over, after the station is stopped, so `state/` is final.
 
 ## 5. Coding plan
 
@@ -140,7 +144,7 @@ Add a `sighup` case. On Windows the old case stays.
 
 - `scripts/start-station.sh`, doing what `start-station.ps1` does, in the same order with the same messages:
   1. The app port answers already: stop ("the station is probably running already").
-  2. With MQTT on: `192.168.2.5` is on `br0` (`ip -4 -o addr show`), or stop.
+  2. With MQTT on: `192.168.2.250` is on `br0` (`ip -4 -o addr show`), or stop.
   3. The broker port answers, or `sudo systemctl start mosquitto` and wait 10 s, or stop and name the log
      (`/var/log/mosquitto/mosquitto.log`, `journalctl -u mosquitto`).
   4. `-c` / `--check-only` reports and starts nothing.
@@ -154,7 +158,7 @@ Add a `sighup` case. On Windows the old case stays.
 
 - `broker/mosquitto.conf.example` becomes the Linux file, `/etc/mosquitto/conf.d/gvi.conf`: the same lines, with
   `password_file /etc/mosquitto/gvi/passwd`, `acl_file /etc/mosquitto/gvi/acl`, and `log_dest file
-  /var/log/mosquitto/mosquitto.log`. `listener 1883 192.168.2.5` stays the only listener (`test_tools.py:127` checks it).
+  /var/log/mosquitto/mosquitto.log`. `listener 1883 192.168.2.250` stays the only listener (`test_tools.py:127` checks it).
 - Ubuntu's own `/etc/mosquitto/mosquitto.conf` sets `persistence true` and its own `log_dest`. Settings in both files
   conflict, so the plan replaces the main file with one that holds only `pid_file`, `include_dir /etc/mosquitto/conf.d`,
   and nothing else. Record that in the comment at the top of the example.
@@ -187,10 +191,25 @@ Add a `sighup` case. On Windows the old case stays.
   since B1 to B4, B11 and B12 were run there. Q6, Q8, Q9 updated to point at D3, D5, D8.
 - PROTOCOL.md: the "On Windows" notes stay true for Windows. Add the Linux line where one is missing (the UDP socket
   note at line 473 already says "Linux: pass `""`").
-- MODULE-IDENTITY-PLAN.md line 90: on Linux a socket bound to `192.168.2.5` does not receive broadcast replies. Bind to
+- MODULE-IDENTITY-PLAN.md line 90: on Linux a socket bound to `192.168.2.250` does not receive broadcast replies. Bind to
   `""` with `SO_BROADCAST`, send out of `br0`, and check that `ufw` lets the replies in. The ICS address
   `192.168.137.1` does not exist on this PC, so its DHCP is no longer a suspect for the `.12` clash (T4).
 - `docs/network-diagram.html`: "Windows station PC" in the label and drawing.
+
+### 5.1 Test run on this PC, 2026-11-24
+
+`python3 -m pytest -q` on Ubuntu 22.04, Python 3.10.12, with C1 to C7, the port sysctl at 502, Mosquitto 2.0.11 and
+the Chromium snap: **952 passed, 4 failed, 2 skipped**, in about 4 minutes. Before the changes, on the same PC: 41
+failed, 12 errors.
+
+- The 4 failures were the `test_committed_config_*` tests, which expected calling and BTU9-16 off in `config.json`.
+  The owner switched them on before the handover. Fixed afterwards on the owner's word: the tests now pin the floor
+  setting (calling, MQTT, orders, LED writes and BTU9-16 all on, credentials at `/etc/gvi-station/`). Those four
+  files then gave 229 passed.
+- Real Mosquitto ran: the ACL tests in `test_link_broker.py` passed, not skipped.
+- Skipped: `test_schema_valid` (no `VDA5050/` clone on this PC) and `test_contract_copy` (no `gvievo-01/` clone). Both run once the clones from section 4 are here.
+- C6 also had to make `dump_dom` serve `file://` pages over loopback HTTP: the Chromium snap has its own `/tmp` and
+  cannot open pytest's files.
 
 ## 6. Steps on this PC (sudo, by a person)
 
@@ -220,23 +239,24 @@ Run in this order. Steps P1 work with the Ethernet cable out. Commands assume th
 4. `sudo chown root:gvipc-evo-sta /etc/gvi-station/station-mqtt.json && sudo chmod 640 /etc/gvi-station/station-mqtt.json`
 5. `sudo systemctl edit mosquitto` with `broker/mosquitto.override.conf`.
 6. Firewall:
-   `sudo ufw allow in on br0 proto tcp from 192.168.2.110 to 192.168.2.5 port 1883 comment 'GVI MQTT agv1'`,
+   `sudo ufw allow in on br0 proto tcp from 192.168.2.110 to 192.168.2.250 port 1883 comment 'GVI MQTT agv1'`,
    the same for `192.168.2.120` (agv2), then `sudo ufw status verbose`. Default incoming must be deny.
    Modbus to the modules is outbound and needs no rule.
 
 ### P3. Cut-over (the floor stops for this)
 
-1. On the Windows PC: stop the station with Ctrl+C (LEDs off), stop the Mosquitto service, copy section 4's files,
-   unplug its Ethernet cable.
-2. Change the Windows PC's address to the one chosen in D10 first (over its console, not SSH), so `.5` is free.
-3. On this PC, in the netplan file: `br0` gets `addresses: [192.168.2.5/24]` in place of `.250`, no gateway, no DNS,
-   `ignore-carrier: true` (D8), `stp: false`. Leave Wi-Fi as the default route. `sudo netplan try` (it reverts by
-   itself if the SSH session dies: run it from this PC's console, since the Windows PC's SSH runs over this bridge).
-4. `ip -4 addr show br0` shows only `192.168.2.5/24`. `ip neigh` shows no other MAC for `192.168.2.5`. The AGV
-   (`192.168.2.110`) and every module answer from here.
-5. `sudo systemctl enable --now mosquitto`, then `ss -ltnp | grep 1883` shows `192.168.2.5:1883` and nothing else.
-6. Broker checks B1 to B12 from CODING-PLAN section 11.5, in full, on this PC. B5 to B10 were never done on Windows.
-   B6 now tests the `ufw` rule.
+This PC keeps `192.168.2.250` (D10), so no address moves.
+
+1. On the Windows PC: stop the station with Ctrl+C (LEDs off). Then, in an administrator PowerShell,
+   `Stop-Service mosquitto; Set-Service mosquitto -StartupType Disabled`. Copy `state\` again only if a call was
+   made after the copy of 2026-11-24.
+2. On the AGV (D11): `broker_host` `192.168.2.250`, then restart its station bridge.
+3. On this PC: in the netplan file, `br0` gets `ignore-carrier: true` and `stp: false` (D8). `sudo netplan try` from
+   this PC's own console, since the Windows PC's SSH runs over this bridge.
+4. `sudo systemctl enable --now mosquitto`, then `ss -ltnp | grep 1883` shows `192.168.2.250:1883` and nothing else.
+5. Broker checks B1 to B12 from CODING-PLAN section 11.5, in full, on this PC. B5 to B10 were never done on Windows.
+   B6 now tests the `ufw` rule: the Windows PC at `.5` is a good "other LAN address".
+6. The AGV connects: the station's screen shows AGV1 online, and `mosquitto_sub -u watch` shows its `state`.
 7. Monitor only: with `calling.enabled` false in a copy of the config, `python3 app.py that-copy.json`. All 13
    modules online.
 8. Then `scripts/start-station.sh` with the committed config. Watch one MRU and one BTU call end to end, with the AGV

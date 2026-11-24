@@ -117,7 +117,7 @@ def test_the_builder_equals_the_contracts_btu_pair_example():
     assert built == example
 
 
-@pytest.mark.parametrize("bad",[["MRU1", "BTU17"], ["BTU8"], ["BTU17", "BTU17"], ["BTU17", "BTU18", "BTU19"]])
+@pytest.mark.parametrize("bad",[["MRU1", "BTU17"], ["BTU8", "BTU17"], ["BTU17", "BTU17"], ["BTU17", "BTU18", "BTU19"]])
 def test_shapes_the_station_never_builds(bad):
     from datetime import datetime, timezone
 
@@ -128,7 +128,8 @@ def test_shapes_the_station_never_builds(bad):
 
 def test_mixed_and_inactive_ids_name_no_machine():
     assert orders.machines_of("MRU1+BTU17-20261113T101500") == []
-    assert orders.machines_of("BTU8-20261113T101500") == []
+    assert orders.machines_of("BTU8+BTU17-20261113T101500") == []  # BTU8 is AGV 2's ROW3 since v1.6, never paired
+    assert orders.machines_of("BTU8+BTU7-20261113T101500") == []
     assert orders.machines_of("BTU25-20261113T101500") == []
     assert orders.machines_of("BTU17+BTU24-20261113T101500") == ["BTU24", "BTU17"]
 
@@ -190,12 +191,12 @@ def test_mru_calls_off_makes_an_mru_press_not_served(tmp_path):
         rig.close()
 
 
-def test_the_committed_config_keeps_btu_calls_off_at_four_minutes():
+def test_the_committed_config_serves_btu_calls_at_four_minutes():
     import engine
     from helpers import ROOT
 
     btu = engine.load_config(ROOT / "config.json")["calling"]["dispatch"]["btu"]
-    assert btu["calls"] is False and btu["pair_wait_s"] == 240
+    assert btu["calls"] is True and btu["pair_wait_s"] == 240
 
 
 # -- dispatch -----------------------------------------------------------------------------------------------------

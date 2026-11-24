@@ -156,8 +156,8 @@ def test_two_agvs_never_share_a_serial_or_a_bay(tmp_path, changes, match):
 @pytest.mark.parametrize("first, second, match", [
     (("MRU1", "MRU2", "MRU3"), ("MRU3", "MRU4"), "MRU3 is listed for both agv1 and agv2"),
     (("MRU1", "MRU2"), ("MRU3",), "no AGV serves MRU4"),
-    (("MRU1", "MRU2"), ("MRU3", "MRU4", "BTU1"), "'BTU1' is not a machine the station can serve"),
-    (("MRU1", "MRU2"), ("MRU3", "MRU4", "STU7"), "'STU7' is not a machine the station can serve"),
+    (("MRU1", "MRU2"), ("MRU3", "MRU4", "BTU25"), "'BTU25' is not a machine the station can serve"),
+    (("MRU1", "MRU2"), ("MRU3", "MRU4", "STU11"), "'STU11' is not a machine the station can serve"),
 ])
 def test_machine_split_mistakes_are_refused(tmp_path, first, second, match):
     with pytest.raises(sc.ConfigError, match=match):
@@ -204,17 +204,24 @@ def test_password_never_in_repr(tmp_path):
     assert "s3cret" not in repr(cc) and "s3cret" not in json.dumps(cc.public_dict())
 
 
-def test_committed_config_has_everything_off():
+def test_committed_config_is_the_floor_setting(tmp_path):
+    """The owner switched everything on for the floor runs (2026-11-17). This pins it, so a change is deliberate."""
     config = engine.load_config(ROOT / "config.json")
     block = config["calling"]
-    assert block["enabled"] is False
-    assert block["mqtt"]["enabled"] is False
-    assert block["dispatch"]["send_orders"] is False
-    assert block["leds"]["write_enabled"] is False
-    # and the block is valid the moment someone turns it on
-    on = clone(config)
-    on["calling"]["enabled"] = True
-    assert sc.parse(on, ROOT) is not None
+    assert block["enabled"] is True
+    assert block["mqtt"]["enabled"] is True
+    assert (block["mqtt"]["host"], block["mqtt"]["port"]) == ("192.168.2.250", 1883)
+    assert block["mqtt"]["credentials_file"] == "/etc/gvi-station/station-mqtt.json"  # Ubuntu, outside the repo
+    assert block["dispatch"]["send_orders"] is True
+    assert block["leds"]["write_enabled"] is True
+    assert config["host"] == "127.0.0.1"  # the page stays on this PC (CODING-PLAN Q6)
+    # and the block is valid, with a stand-in password file: the real one exists on the station PC alone.
+    check = clone(config)
+    creds = tmp_path / "station-mqtt.json"
+    creds.write_text(json.dumps({"username": "station", "password": "x"}), encoding="utf-8")
+    check["calling"]["mqtt"]["credentials_file"] = str(creds)
+    cc = sc.parse(check, ROOT)
+    assert cc.mqtt_enabled and cc.send_orders and cc.write_enabled and cc.btu9_16_calls
 
 
 def test_relative_state_dir_resolves_against_the_app_folder(tmp_path):
