@@ -520,6 +520,13 @@
       }
       else if (error.type === "AGV_FAULT") lines.push(`AGV fault: ${(error.refs.code || []).join(", ")}`);
       else if (error.type === "TRIP_ABORTED") lines.push("AGV melaporkan trip terhenti");
+      // contract v1.6 6.3
+      else if (error.type === "ZONE_REQUEST_REJECTED") {
+        lines.push("Stasiun menolak permintaan cluster: AGV menunggu di tepi cluster. Reset di AGV untuk mengakhiri trip");
+      }
+      else if (error.type === "ZONE_RELEASE_LOST") {
+        lines.push("Izin cluster dicabut saat AGV di dalam cluster: AGV berhenti. Cek lantai, lalu Reset di AGV");
+      }
     }
     return lines;
   }
@@ -863,6 +870,8 @@
     return button;
   }
 
+  const OFFLINE_REVOKE_S = 60;  // contract v1.6 13.8, station/contract.py
+
   function clusterRow(t) {
     const row = element("div", "traffic-row");
     const holder = upper(t.holder);
@@ -886,17 +895,22 @@
           "/api/traffic/cluster/clear"));
       return row;
     }
+    const revoke = () => floorAction("Cabut izin",
+      `Cabut izin cluster ${holder}? Pastikan ${holder} dan trolleynya tidak di dalam cluster.`,
+      "/api/traffic/cluster/revoke");
+    const offline = () => tag(`${holder} tidak terhubung ${duration(t.holder_offline_s)}`, "bad");
     if (t.state === "revoking") {
+      // Contract v1.6 13.8: the station frees CLUSTER once the AGV drops the entry; an offline holder can be freed by a
+      // second revoke once it has been offline for more than OFFLINE_REVOKE_S (60 s, station/contract.py).
       row.append(tag(`Cluster: izin ${holder} dicabut, menunggu AGV melepasnya`, "warn"));
+      if (t.holder_offline_s > 0) row.append(offline());
+      if (t.holder_offline_s > OFFLINE_REVOKE_S) row.append(revoke());
       return row;
     }
     row.append(tag(`Cluster: dipakai ${holder} (${way})`, "warn"));
     if (t.waiting_for_trolleys_off) row.append(element("span", "", `${holder} di home: menunggu trolley dilepas`));
-    if (t.holder_offline_s > 0) {
-      row.append(tag(`${holder} tidak terhubung ${duration(t.holder_offline_s)}`, "bad"),
-        floorAction("Cabut izin", `Cabut izin cluster ${holder}? Pastikan ${holder} dan trolleynya tidak di dalam cluster.`,
-          "/api/traffic/cluster/revoke"));
-    }
+    if (t.holder_offline_s > 0) row.append(offline());
+    row.append(revoke());  // 13.8: a holder that lists GRANTED, or one offline (freed at once after 60 s)
     return row;
   }
 

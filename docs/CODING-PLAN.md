@@ -1527,8 +1527,37 @@ where they differ: every AGV 2 order serves one machine (no STU pairs, no shared
   `{"floor_checked": true}`.
 - **Tests:** `test_traffic.py`, plus updated `test_two_agvs.py`, `test_btu1_8.py`, `test_stu1_6.py`, `test_stu7_10.py`,
   `test_screen.py`, `test_api.py`.
-- **Not yet done:** the `agv2` broker user and the v1.6 ACL on this PC (owner's sudo; `broker/acl.example` has the
-  lines), the joint no-motion test with AGV 2, then `row3.calls` on.
+- **Done 2026-11-24:**
+  - the `agv2` broker user and the v1.6 ACL (`scripts/add-agv2-to-broker.sh`);
+  - the station running this branch;
+  - both AGVs on v1.6 AGV code (`gvievo-main` 0cc8aa1 and later), AGV 2 with its live station link on.
+- **Joint no-motion test, 2026-11-24 09:13-09:30Z: T1-T6 passed.** It ran with AGV 2's `zone_probe` and a test bridge
+  (an isolated ROS domain, agv2's login), not with AGV 2's live code. Covered:
+  - grant and release;
+  - AGV restart while holding (link broken, so release unconfirmed, then Bebaskan cluster);
+  - station restart while held (holder restored from `traffic.json`);
+  - broker restart while held (`cluster_link_broken` "station reconnected");
+  - revoke of a holder outside the zone (the AGV asks again with the next n);
+  - revoke of a holder inside the zone (`ZONE_RELEASE_LOST`, freed on the REVOKED entry);
+  - revoke of a holder offline for more than 60 s (freed at once; REVOKED answers its leftover GRANTED on return);
+  - REJECTED for a wrong zoneSetId, zoneId or requestId.
+
+  A revoke within 60 s of going offline was not seen live; `test_traffic.py` covers it.
+- **Screen fixes found by the test:**
+  - **Cabut izin** shows for any held cluster (13.8 allows revoking a holder that lists GRANTED), and again for a
+    revoke stuck on a holder offline for more than 60 s;
+  - `ZONE_RELEASE_LOST` and `ZONE_REQUEST_REJECTED` have their own words.
+- **Open, found by the test:**
+  - `on_state` decides on new entries before it handles a dropped one in the same state, so a re-request waits one
+    state (about 1 s) in QUEUED;
+  - loading a saved holder marks the link broken but does not log `cluster_link_broken`;
+  - `zone_request_rejected` is logged on every state while the entry is listed;
+  - the Cabut izin confirmation should say that an AGV outside the cluster asks again at once;
+  - for the contract (owner's sign-off): home-bound from `<orderId>:ATT` FINISHED only. `n >= 2` also promotes an
+    outbound re-request after REVOKED or REJECTED.
+- **Not yet done:**
+  - a test of both AGVs' real code, including simultaneous requests;
+  - then `row3.calls` on.
 
 AGV 2 is planned at 192.168.2.120 (owner, 2026-11-14; the AGV docs say the same since that day). The rest of this section
 is the plan as written on 2026-11-14, before v1.6.

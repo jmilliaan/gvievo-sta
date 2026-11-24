@@ -92,6 +92,10 @@ CASES = {
         {"type": "AGV_HOLD", "level": "WARNING", "refs": {"holdCause": ["estop"]}, "text": ""}]}),
     "chain_hold": case(current={"state": "TO_MACHINE"}, agv={"errors": [
         {"type": "AGV_HOLD", "level": "WARNING", "refs": {"holdCause": ["chain"]}, "text": ""}]}),
+    "zone_release_lost": case(agv={"errors": [
+        {"type": "ZONE_RELEASE_LOST", "level": "CRITICAL", "refs": {"requestId": ["O:CLUSTER:1"]}, "text": ""}]}),
+    "zone_rejected": case(agv={"errors": [
+        {"type": "ZONE_REQUEST_REJECTED", "level": "WARNING", "refs": {"requestId": ["O:CLUSTER:1"]}, "text": ""}]}),
     "torque": reasons_case("NOT_READY", "TORQUE_TIMEOUT"),
     "prerequisite": reasons_case("NOT_READY", "PREREQUISITE"),
     "localization": reasons_case("NOT_READY", "LOCALIZATION_NOT_READY"),
@@ -162,6 +166,11 @@ CASES.update({
                                          "home_bound": False}]),
     "traffic_offline": traffic_case(state="held", holder="agv2", request_id="BTU5-1:CLUSTER:1",
                                     holder_offline_s=75.0),
+    "traffic_revoking": traffic_case(state="revoking", holder="agv2", request_id="BTU5-1:CLUSTER:1"),
+    "traffic_revoking_offline_early": traffic_case(state="revoking", holder="agv2", request_id="BTU5-1:CLUSTER:1",
+                                                   holder_offline_s=30.0),
+    "traffic_revoking_offline": traffic_case(state="revoking", holder="agv2", request_id="BTU5-1:CLUSTER:1",
+                                             holder_offline_s=75.0),
     "traffic_unconfirmed": traffic_case(state="unconfirmed", holder="agv2", request_id="BTU5-1:CLUSTER:2"),
     "traffic_conflict": traffic_case(state="conflict", conflict="agv1 and agv2 both list CLUSTER as GRANTED"),
     "traffic_z1": traffic_case(z1=[{"held": True, "reason": "x", "operator": True, "kind": "ended_early",
@@ -581,13 +590,19 @@ def test_the_traffic_panel_shows_the_cluster_and_who_waits(rendered):
     assert "LALU LINTAS HOME" in text.upper() and "Cluster: dipakai AGV2 (pulang)" in text
     assert "menunggu trolley dilepas" in text and "Menunggu cluster: AGV1 (berangkat, 12 s)" in text
     assert "Cluster: kosong" in rendered["traffic_free"]["text"]
-    assert not any("izin" in b or "Bebaskan" in b for b in rendered["traffic_held"]["buttons"])
+    assert "Cabut izin" in rendered["traffic_held"]["buttons"]  # 13.8: an online holder that lists GRANTED
+    assert not any("Bebaskan" in b for b in rendered["traffic_held"]["buttons"])
 
 
 def test_operator_buttons_appear_only_where_an_operator_must_act(rendered):
     assert "Cabut izin" in rendered["traffic_offline"]["buttons"]
     assert "AGV2 tidak terhubung 1 mnt 15 s" in rendered["traffic_offline"]["text"]
     assert "Bebaskan cluster" in rendered["traffic_unconfirmed"]["buttons"]
+    assert not any("izin" in b for b in rendered["traffic_revoking"]["buttons"])
+    assert "menunggu AGV melepasnya" in rendered["traffic_revoking"]["text"]
+    early = rendered["traffic_revoking_offline_early"]
+    assert not any("izin" in b for b in early["buttons"]) and "AGV2 tidak terhubung 30 s" in early["text"]
+    assert "Cabut izin" in rendered["traffic_revoking_offline"]["buttons"]  # stalled revoke: free it after 60 s
     assert "belum terkonfirmasi" in rendered["traffic_unconfirmed"]["text"]
     assert {"Cabut izin AGV1", "Cabut izin AGV2"} <= set(rendered["traffic_conflict"]["buttons"])
     assert "KONFLIK CLUSTER" in rendered["traffic_conflict"]["text"]
@@ -608,3 +623,8 @@ def test_an_agv_the_station_never_heard_from_says_so(rendered):
 
 def test_one_agv_with_nothing_happening_has_no_traffic_panel(rendered):
     assert "LALU LINTAS HOME" not in rendered["one_agv_no_traffic_panel"]["text"].upper()
+
+
+def test_zone_errors_have_their_own_words(rendered):
+    assert "Izin cluster dicabut saat AGV di dalam cluster: AGV berhenti" in rendered["zone_release_lost"]["text"]
+    assert "Stasiun menolak permintaan cluster" in rendered["zone_rejected"]["text"]
