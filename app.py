@@ -27,11 +27,15 @@ ROUTES = (
     ("POST", "/api/traffic/z1/<serial>/clear"),
     ("POST", "/api/traffic/cluster/clear"),
     ("POST", "/api/traffic/cluster/revoke"),
+    ("POST", "/api/traffic/z1/<serial>/force"),
+    ("POST", "/api/traffic/cluster/force"),
 )
 _TRAFFIC_PATHS = (
     (re.compile(r"^/api/traffic/z1/(agv[0-9]+)/clear$"), "z1_clear"),
     (re.compile(r"^/api/traffic/cluster/clear$"), "cluster_clear"),
     (re.compile(r"^/api/traffic/cluster/revoke$"), "cluster_revoke"),
+    (re.compile(r"^/api/traffic/z1/(agv[0-9]+)/force$"), "z1_force"),
+    (re.compile(r"^/api/traffic/cluster/force$"), "cluster_force"),
 )
 _POST_PATHS = (
     (re.compile(r"^/api/calls/(\d+)/cancel$"), "cancel"),

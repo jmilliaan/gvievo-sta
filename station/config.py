@@ -58,9 +58,9 @@ SHAPE = {
     "dispatch": {"send_orders": None,
                  "mru": {"calls": None, "pair_wait_s": None},
                  "btu": {"calls": None, "pair_wait_s": None, "btu9_16_calls": None},
-                 # contract v1.6: BTU1-8 and STU1-6 (ROW3) and STU7-10 (STU). Left out: off. Never paired.
-                 "row3": _Optional({"calls": None}),
-                 "stu": _Optional({"calls": None})},
+                 # contract v1.6: BTU1-8 and STU1-6 (ROW3) and STU7-10 (STU). Left out: off. pair_wait_s left out: 0
+                 "row3": _Optional({"calls": None, "pair_wait_s": _OPTIONAL}),
+                 "stu": _Optional({"calls": None, "pair_wait_s": _OPTIONAL})},
     # machines: the machines this AGV serves. Needed with two or more AGVs. With one, leaving it out means all.
     # one_machine_per_order: never a pair for this AGV (contract v1.6 section 2a, agv2). Left out: false.
     "agvs": [{"serial": None, "manufacturer": None, "home_node": None, "attach_node": None, "machines": _OPTIONAL,
@@ -105,6 +105,8 @@ class CallingConfig:
     owner: dict = field(default_factory=dict)  # {machine: serial}: the AGV that serves each machine
     row3_calls: bool = False  # calling.dispatch.row3.calls: a BTU1-8 or STU1-6 press makes a call (contract v1.6)
     stu_calls: bool = False  # calling.dispatch.stu.calls: an STU7-10 press makes a call (contract v1.6)
+    row3_pair_wait_s: float = 0  # calling.dispatch.row3.pair_wait_s. 0: every ROW3 call goes alone, at once
+    stu_pair_wait_s: float = 0  # calling.dispatch.stu.pair_wait_s. 0: every STU7-10 call goes alone, at once
     username: str = field(default="", repr=False)
     password: str = field(default="", repr=False)
 
@@ -116,7 +118,8 @@ class CallingConfig:
             "mqtt_host": self.mqtt_host, "mqtt_port": self.mqtt_port, "send_orders": self.send_orders,
             "mru": {"calls": self.mru_calls, "pair_wait_s": self.pair_wait_s},
             "btu": {"calls": self.btu_calls, "pair_wait_s": self.btu_pair_wait_s, "btu9_16_calls": self.btu9_16_calls},
-            "row3": {"calls": self.row3_calls}, "stu": {"calls": self.stu_calls},
+            "row3": {"calls": self.row3_calls, "pair_wait_s": self.row3_pair_wait_s},
+            "stu": {"calls": self.stu_calls, "pair_wait_s": self.stu_pair_wait_s},
             "agvs": self.agvs, "write_enabled": self.write_enabled, "blink_on_s": self.blink_on_s,
             "blink_off_s": self.blink_off_s, "cycle_warn": self.cycle_warn,
         }
@@ -327,6 +330,9 @@ def parse(config, app_dir):
     btu9_16_calls = _flag(dispatch["btu"], "btu9_16_calls", "calling.dispatch.btu")
     row3_calls = _flag(dispatch["row3"], "calls", "calling.dispatch.row3") if "row3" in dispatch else False
     stu_calls = _flag(dispatch["stu"], "calls", "calling.dispatch.stu") if "stu" in dispatch else False
+    row3_pair_wait, stu_pair_wait = (
+        _number(dispatch[name], "pair_wait_s", f"calling.dispatch.{name}", 0)
+        if name in dispatch and "pair_wait_s" in dispatch[name] else 0 for name in ("row3", "stu"))
     if send_orders and not mqtt_enabled:
         raise ConfigError("calling.dispatch.send_orders needs calling.mqtt.enabled")
     username, password = _credentials(mqtt, app_dir) if mqtt_enabled else ("", "")
@@ -361,7 +367,7 @@ def parse(config, app_dir):
         write_enabled=_flag(leds_block, "write_enabled", "calling.leds"),
         blink_on_s=blink_on, blink_off_s=blink_off, cycle_warn=cycle_warn,
         buttons=buttons, leds=leds, machines=machines, owner=owner, username=username, password=password,
-        row3_calls=row3_calls, stu_calls=stu_calls,
+        row3_calls=row3_calls, stu_calls=stu_calls, row3_pair_wait_s=row3_pair_wait, stu_pair_wait_s=stu_pair_wait,
     )
 
 

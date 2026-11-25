@@ -63,6 +63,8 @@ The `calling` block is all off as shipped:
 | `calling.dispatch.btu.calls` | A BTU17-24 press is shown and logged and makes no call. On: it makes a call, served by a BTU lap (contract v1.3, `docs/plans/BTU-LAP-PLAN.md`). Needs the AGV's BTU support |
 | `calling.dispatch.btu.btu9_16_calls` | A BTU9-16 press is shown and logged and makes no call. On (with `btu.calls` on, and the BTU9-16 buttons and LEDs in `modules`): it makes a call too. BTU9-15 face BTU18-24 and share their stops, BTU16 has its own stop R2-0, and two facing machines are one stop with one START (contract v1.5, `docs/plans/BTU9-16-PLAN.md`). Needs the AGV's v1.5 support |
 | `calling.dispatch.btu.pair_wait_s` (a number) | 240: the first two BTU callers share one lap, closer first (BTU24 end first), and a lone BTU call waits this many seconds from its press, then goes alone. 0: one BTU per lap. When MRU and BTU calls wait at once, the group able to leave goes first |
+| `calling.dispatch.row3.calls`, `calling.dispatch.stu.calls` | AGV 2's groups (contract v1.6): ROW3 is BTU1-8 and STU1-6, STU is STU7-10. Off: a press is shown and logged and makes no call |
+| `calling.dispatch.row3.pair_wait_s`, `calling.dispatch.stu.pair_wait_s` (numbers, left out: 0) | As for BTU and MRU: the first two callers of the group share one trip, closer first. A ROW3 pair stops at both R3 stops in travel order; an STU pair releases at both SW stops, U-turns after the far one, and takes at both SE stops on the way back (contract v1.6 section 2a, amended 2026-11-25) |
 | `calling.leds.write_enabled` | No write code loaded. The screen says what each LED would do |
 
 ## Machine calls
@@ -129,8 +131,9 @@ A B C E F G:
 | `192.168.2.22` (16 DI, 12 DO) | `STU5` | `STU6` | | |
 
 `192.168.2.22` also drives their LEDs: DO 0 `STU1`, 1 `STU2`, 2 `STU3`, 6 `STU4`, 7 `STU5`, 8 `STU6`. Row 3 with
-BTU1-8 (contract v1.6), under the same `row3.calls` switch. STU7-10 (release and take at SW-n and SE-n) are not in
-`config.json` until `.12` and `.13` are connected, and have their own switch, `calling.dispatch.stu.calls`. Tools: `tools/stu1_6_button_log.py`, `tools/stu1_6_button_check.py`,
+BTU1-8 (contract v1.6), under the same `row3.calls` switch. STU7-10 (release and take at SW-n and SE-n) are on
+`192.168.2.12` (STU7 DI 0-5, STU8 DI 8-D, LEDs DO0 and DO6) and `.13` (STU9, STU10, the same layout), in `config.json`
+since 2026-11-25, under `calling.dispatch.stu.calls`. Tools: `tools/stu1_6_button_log.py`, `tools/stu1_6_button_check.py`,
 `tools/stu1_6_leds_on.py`, `tools/stu1_6_leds_walk.py`.
 
 A BTU press makes a call only with `calling.dispatch.btu.calls` on (off in the committed config until the AGV's BTU

@@ -1506,10 +1506,16 @@ Neither repo imports the other.
 
 **Contract v1.6, built on branch `contract-v1.6` (2026-11-24).** The owner signed off v1.6 on 2026-11-24
 ([docs/agv/agv-reply-contract-v1.6.md](agv/agv-reply-contract-v1.6.md)), and it supersedes the 2026-11-14 notes below
-where they differ: every AGV 2 order serves one machine (no STU pairs, no shared facing stop on row 3).
+where they differ: no shared facing stop on row 3.
 - **AGV 2's orders** (`station/orders.py`): ROW3 is BTU1-8 and STU1-6, one swap stop each at R3-1 to R3-14, in the
   one-BTU-stop shape; STU7-10 release at SW-n and take at SE-n in the one-MRU shape. `mapping.py` reads them as BTU and
   MRU rows.
+- **AGV 2 pairs (amended 2026-11-25, owner; contract 2a).** v1.6 first said one machine per order. AGV 2's code takes
+  pairs by shape, as AGV 1's does (`trip_calls` only governs screen calls).
+  - ROW3 pairs are the two-stop BTU shape, R3-a then R3-b in travel order.
+  - STU7-10 pairs are the MRU pair shape: SW-near, SW-far, SE-far, SE-near, node-named, STU7 met first.
+  - Pair waits: `calling.dispatch.row3.pair_wait_s` (240 s) and `calling.dispatch.stu.pair_wait_s` (300 s).
+  - `agvs[i].one_machine_per_order` stays as a setting, but agv2 no longer sets it.
 - **Config** (`station/config.py`): STU7-10 are valid names (all 24 buttons and 4 LEDs or none, `.12` and `.13`);
   `calling.dispatch.row3.calls` and `calling.dispatch.stu.calls` switch the new groups (both off in the committed
   config until the joint test); `agvs[i].one_machine_per_order` (agv2: true). With two AGVs, every machine whose group
@@ -1547,14 +1553,39 @@ where they differ: every AGV 2 order serves one machine (no STU pairs, no shared
   - **Cabut izin** shows for any held cluster (13.8 allows revoking a holder that lists GRANTED), and again for a
     revoke stuck on a holder offline for more than 60 s;
   - `ZONE_RELEASE_LOST` and `ZONE_REQUEST_REJECTED` have their own words.
-- **Open, found by the test:**
-  - `on_state` decides on new entries before it handles a dropped one in the same state, so a re-request waits one
-    state (about 1 s) in QUEUED;
-  - loading a saved holder marks the link broken but does not log `cluster_link_broken`;
-  - `zone_request_rejected` is logged on every state while the entry is listed;
-  - the Cabut izin confirmation should say that an AGV outside the cluster asks again at once;
-  - for the contract (owner's sign-off): home-bound from `<orderId>:ATT` FINISHED only. `n >= 2` also promotes an
-    outbound re-request after REVOKED or REJECTED.
+- **Fixed 2026-11-25, found by the test** (each with a test in `test_traffic.py` or `test_screen.py`):
+  - `on_state` handles the holder's dropped entry before it decides new requests, so a re-request in the same state as
+    the release is answered at once instead of waiting one state in QUEUED;
+  - loading a saved holder logs `cluster_link_broken` ("station restarted");
+  - `zone_request_rejected` is logged once while the entry stays listed REQUESTED (the REJECTED answer still repeats
+    once a second);
+  - the Cabut izin confirmation says that an AGV outside the cluster asks again at once and gets it back if nobody
+    waits;
+  - found while fixing these: a revoked holder that drops its entry on a broken link was left "unconfirmed" (one more
+    Bebaskan cluster), because the revoked entry was forgotten before the release check. It now frees CLUSTER, as 13.7
+    says.
+- **Force free (owner, 2026-11-25; a station rule, not the contract's).** For when the departing AGV never reports the
+  area clear. Both buttons show only once the hold has lasted `FORCE_AFTER_S` (60 s, `station/traffic.py`), each
+  confirmation asks for the floor check, and each use is logged and saved:
+  - **Paksa bebaskan cluster** (`POST /api/traffic/cluster/force`): for a holder revoked 60 s ago that still lists
+    GRANTED. CLUSTER is freed, but the entry stays revoked: the station keeps answering REVOKED to it, and its listing
+    is no conflict, until the AGV drops it. A station restart counts the 60 s again;
+  - **Paksa bebaskan Z1** (`POST /api/traffic/z1/<serial>/force`): for Z1 held "leaving" for 60 s, when the AGV has
+    left but its ATT never reports FINISHED, or it went quiet on its way out. That order raises no Z1 hold again;
+  - the risk: a forced-free AGV that is still driving believes it holds CLUSTER. The confirmation asks that it is
+    stopped and out of the area.
+- **Open:** for the contract (owner's sign-off): home-bound from `<orderId>:ATT` FINISHED only. `n >= 2` also
+  promotes an outbound re-request after REVOKED or REJECTED.
+- **Readiness check, 2026-11-25** (each AGV's Claude session, read-only):
+  - Both run v1.6 and are zone-capable. Their traffic unit tests pass: AGV 1 211, AGV 2 103.
+  - Neither AGV has a rear scanner, so `station.no_trolley_run` is now on for both. On both, the green START at HOME confirms trolleys off and releases a home-bound CLUSTER.
+  - AGV 2's Wi-Fi watchdog pinged the old station `.5` and reconnected every 10 min. Both AGVs now run the fixed watchdog, which probes `.250:1883` and never restarts a connected link.
+  - Neither AGV's live code can ask for CLUSTER without motion.
+  - `stop_distance_m` 0.5 is configured, not measured.
+- **Map difference accepted (user, 2026-11-25):**
+  - Both AGVs draw CLUSTER as the same box, (-13.6,-3.3) to (-5.0,2.2), but AGV 1 is on map rev4/g13 and AGV 2 on rev8/g3.
+  - Their shared junctions differ by 0.11-0.23 m, outside the contract's 0.10 m: J-N 0.16, J-S 0.15, X2 0.23, J-SMERGE 0.11, J-SPLIT 0.14.
+  - Every junction is at least 0.41 m inside the box on both maps, so the difference is accepted as it is.
 - **Not yet done:**
   - a test of both AGVs' real code, including simultaneous requests;
   - then `row3.calls` on.

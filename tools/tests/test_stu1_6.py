@@ -164,15 +164,15 @@ def test_the_btu9_16_leds_are_back():
 
 
 # -- the station config ----------------------------------------------------------------------------------------------
-def test_the_committed_config_wires_stu1_6_to_agv2_with_calls_off(tmp_path):
+def test_the_committed_config_wires_stu1_6_to_agv2_with_calls_on(tmp_path):
     cc = sc.parse(load(tmp_path, real_doc()), ROOT)
-    assert cc.machines[-6:] == sc.STU1_6
+    assert cc.machines[-10:-4] == sc.STU1_6 and cc.machines[-4:] == sc.STU7_10
     on21, on22 = cc.buttons["192.168.2.21"], cc.buttons["192.168.2.22"]
     assert on21[0x00] == ("STU1", "A") and on21[0x1D] == ("STU4", "G") and len(on21) == 24
     assert on22[0x00] == ("STU5", "A") and on22[0x0D] == ("STU6", "G") and len(on22) == 12
     assert cc.leds["192.168.2.22"] == {channel: machine for machine, channel in SHEET_LEDS.items()}
     assert cc.leds["192.168.2.21"] == {} and {cc.owner[machine] for machine in sc.STU1_6} == {"agv2"}
-    assert cc.row3_calls is False
+    assert cc.row3_calls is True and cc.row3_pair_wait_s == 240  # user, 2026-11-25
 
 
 def test_stu1_6_need_no_other_row(tmp_path):

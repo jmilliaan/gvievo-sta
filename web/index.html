@@ -871,6 +871,10 @@
   }
 
   const OFFLINE_REVOKE_S = 60;  // contract v1.6 13.8, station/contract.py
+  // 13.7: an AGV outside CLUSTER asks again with the next n as soon as it is revoked, and gets it back if nobody waits.
+  const revokeQuestion = (agv) => `Cabut izin cluster ${agv}? Pastikan ${agv} dan trolleynya tidak di dalam cluster. ` +
+    `${agv} yang di luar cluster langsung meminta izin lagi, dan mendapatkannya kembali bila tidak ada AGV lain ` +
+    `yang menunggu.`;
 
   function clusterRow(t) {
     const row = element("div", "traffic-row");
@@ -879,8 +883,7 @@
     if (t.state === "conflict") {
       row.append(tag(`KONFLIK CLUSTER: ${t.conflict}. Tidak ada order atau izin yang dikirim`, "bad"));
       for (const agv of t.agvs) {
-        row.append(floorAction(`Cabut izin ${upper(agv.serial)}`,
-          `Cabut izin cluster ${upper(agv.serial)}? Pastikan ${upper(agv.serial)} dan trolleynya tidak di dalam cluster.`,
+        row.append(floorAction(`Cabut izin ${upper(agv.serial)}`, revokeQuestion(upper(agv.serial)),
           "/api/traffic/cluster/revoke", { serial: agv.serial }));
       }
       return row;
@@ -895,9 +898,7 @@
           "/api/traffic/cluster/clear"));
       return row;
     }
-    const revoke = () => floorAction("Cabut izin",
-      `Cabut izin cluster ${holder}? Pastikan ${holder} dan trolleynya tidak di dalam cluster.`,
-      "/api/traffic/cluster/revoke");
+    const revoke = () => floorAction("Cabut izin", revokeQuestion(holder), "/api/traffic/cluster/revoke");
     const offline = () => tag(`${holder} tidak terhubung ${duration(t.holder_offline_s)}`, "bad");
     if (t.state === "revoking") {
       // Contract v1.6 13.8: the station frees CLUSTER once the AGV drops the entry; an offline holder can be freed by a
@@ -905,6 +906,13 @@
       row.append(tag(`Cluster: izin ${holder} dicabut, menunggu AGV melepasnya`, "warn"));
       if (t.holder_offline_s > 0) row.append(offline());
       if (t.holder_offline_s > OFFLINE_REVOKE_S) row.append(revoke());
+      // Owner, 2026-11-25: a holder that keeps the revoked grant past force_after_s can be forced free.
+      if (t.revoking_s !== null && t.revoking_s >= t.force_after_s) {
+        row.append(floorAction("Paksa bebaskan cluster",
+          `Paksa bebaskan cluster? ${holder} belum melepas izinnya ${duration(t.revoking_s)} setelah dicabut. ` +
+          `Pastikan ${holder} dan trolleynya sudah keluar dari cluster, dan ${holder} berhenti (bukan jalan). ` +
+          `AGV lain akan diberi izin masuk cluster.`, "/api/traffic/cluster/force"));
+      }
       return row;
     }
     row.append(tag(`Cluster: dipakai ${holder} (${way})`, "warn"));
@@ -932,6 +940,12 @@
         row.append(floorAction("Bebaskan Z1",
           `Bebaskan Z1 untuk ${upper(z.serial)}? Pastikan ${upper(z.serial)} tidak di jalur antara home dan ATT.`,
           `/api/traffic/z1/${z.serial}/clear`));
+      } else if (z.kind === "leaving" && z.leaving_s !== null && z.leaving_s >= t.force_after_s) {
+        // Owner, 2026-11-25: the AGV has left but its ATT never reports FINISHED, or it went silent on its way out.
+        row.append(floorAction("Paksa bebaskan Z1",
+          `Paksa bebaskan Z1 untuk ${upper(z.serial)}? Status "berangkat" sudah ${duration(z.leaving_s)}. ` +
+          `Pastikan ${upper(z.serial)} dan trolleynya sudah lewat ATT dan tidak di jalur antara home dan ATT. ` +
+          `AGV lain akan bisa berangkat.`, `/api/traffic/z1/${z.serial}/force`));
       }
       items.push(row);
     }

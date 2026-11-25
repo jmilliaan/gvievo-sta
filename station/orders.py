@@ -12,7 +12,9 @@ Contract v1.5 (owner's drawing, 2026-11-17): the facing side shifted by one. R2-
 7, R2-8 is BTU17 alone, and BTU16 alone has its own stop R2-0, the first met on the lap. BTU17-24 orders are unchanged.
 Contract v1.6 section 2a (AGV 2): ROW3 is BTU1-8 and STU1-6, one swap stop each, R3-1 to R3-14, in the v1.5
 one-BTU-stop shape. STU7-10 are released at SW-n and taken at SE-n with the U-turn on the AGV, in the one-MRU shape with
-the generic :MW and :ME ids. Both are one machine per order: there is no ROW3 or STU pair.
+the generic :MW and :ME ids. Pairs as AGV 1's (user, 2026-11-25; AGV 2's code already takes them, closer first): a ROW3
+pair is the two-stop BTU shape, R3-a then R3-b in travel order, no stop naming machines; an STU pair is the MRU pair
+shape, SW-near, SW-far, SE-far, SE-near, node-named ids, STU7 the first met.
 """
 import re
 from datetime import timedelta
@@ -42,7 +44,6 @@ ROW3_STOPS = {"BTU8": "R3-1", "BTU7": "R3-2", "STU6": "R3-3", "BTU6": "R3-4", "S
 STU_STOPS = {f"STU{n}": (f"SW-{n}", f"SE-{n}") for n in range(7, 11)}
 GROUPS = {"MRU": tuple(MACHINES), "BTU": tuple(SWAPS), "ROW3": tuple(ROW3_STOPS), "STU": tuple(STU_STOPS)}
 GROUP_OF = {machine: group for group, members in GROUPS.items() for machine in members}
-SINGLE_GROUPS = ("ROW3", "STU")  # one machine per order, always
 SWAP_GROUPS = ("BTU", "ROW3")  # a swap stop per machine, no U-turn
 CIRCUIT = list(MACHINES) + list(SWAPS) + list(ROW3_STOPS) + list(STU_STOPS)  # sorting within a group is circuit order
 FINAL_SEQ = {1: 8, 2: 12}  # MRU and STU: lastNodeSequenceId once home. Any shape: final_seq()
@@ -68,8 +69,6 @@ def machines_of(order_id):
         return []
     names = match.group(1).split("+")
     if len(set(names)) != len(names) or len({group_of(n) for n in names}) != 1:
-        return []
-    if len(names) > 1 and group_of(names[0]) in SINGLE_GROUPS:
         return []
     return circuit_order(names)
 
@@ -100,10 +99,10 @@ def swap_action_id(order_id, machine):
 
 
 def action_ids(order_id, machine, paired):
-    """(release, take) action ids of one machine in an order."""
+    """(release, take) action ids of one MRU or STU7-10 machine in an order."""
     if not paired:
         return f"{order_id}:MW", f"{order_id}:ME"
-    release, take = MACHINES[machine]
+    release, take = STU_STOPS[machine] if machine in STU_STOPS else MACHINES[machine]
     return f"{order_id}:{release}", f"{order_id}:{take}"
 
 
@@ -113,7 +112,8 @@ def utc_stamp(now_utc):
 
 
 def new_order_id(machines, now_local, recent):
-    """MRUn-YYYYMMDDTHHMMSS, BTUn-... or STUn-..., or MRUa+MRUb-... / BTUa+BTUb-... for a pair, closer first. A
+    """MRUn-YYYYMMDDTHHMMSS, BTUn-... or STUn-..., or MRUa+MRUb-... / BTUa+BTUb-... / STUa+STUb-... for a pair,
+    closer first. A
     repeat, or a clock stepped back onto a used id, moves on by a second."""
     prefix = "+".join(circuit_order(machines))
     when = now_local
@@ -147,14 +147,18 @@ def _edge(start, end, sequence):
 def _stops(machines, order_id, home, attach):
     """[(node id, action id or None, machines to name or None)] in driving order."""
     group = group_of(machines[0])
-    if group == "ROW3":  # v1.6: ATT, the one swap stop, home. No U-turn, and a stop never names its machine
-        node = ROW3_STOPS[machines[0]]
-        return [(home, None, None), (attach, f"{order_id}:ATT", None), (node, f"{order_id}:{node}", None),
-                (home, None, None)]
-    if group == "STU":  # v1.6: the one-MRU shape at SW-n and SE-n, with the generic :MW and :ME
-        release, take = STU_STOPS[machines[0]]
-        return [(home, None, None), (attach, f"{order_id}:ATT", None), (release, f"{order_id}:MW", None),
-                (take, f"{order_id}:ME", None), (home, None, None)]
+    if group == "ROW3":  # v1.6: ATT, each swap stop in travel order, home. No U-turn, a stop never names its machine
+        swaps = [(node, f"{order_id}:{node}", None) for node, _ in swap_stops(machines)]
+        return [(home, None, None), (attach, f"{order_id}:ATT", None), *swaps, (home, None, None)]
+    if group == "STU":  # v1.6: the MRU shapes at SW-n and SE-n: one with the generic :MW and :ME, a pair node-named
+        if len(machines) == 1:
+            release, take = STU_STOPS[machines[0]]
+            return [(home, None, None), (attach, f"{order_id}:ATT", None), (release, f"{order_id}:MW", None),
+                    (take, f"{order_id}:ME", None), (home, None, None)]
+        near, far = (STU_STOPS[m] for m in machines)
+        middle = [near[0], far[0], far[1], near[1]]  # release both, U-turn after the far one, take back on the way
+        return [(home, None, None), (attach, f"{order_id}:ATT", None),
+                *[(n, f"{order_id}:{n}", None) for n in middle], (home, None, None)]
     if group == "BTU":  # v1.3: ATT, each swap stop in circuit order, home. No U-turn
         swaps = [(node, f"{order_id}:{node}", None if served == [OWN[node]] else served)
                  for node, served in swap_stops(machines)]
@@ -177,8 +181,6 @@ def build_order(machines, order_id, agv, header_id, seen_state_header_id, now_ut
         raise ValueError(f"an order serves one or two different machines, not {machines}")
     if len({group_of(m) for m in machines}) != 1:
         raise ValueError(f"an order never mixes groups: {machines}")
-    if len(machines) > 1 and group_of(machines[0]) in SINGLE_GROUPS:
-        raise ValueError(f"a {group_of(machines[0])} order serves one machine, not {machines}")
     stops = _stops(machines, order_id, agv["home_node"], agv["attach_node"])
     return {
         "headerId": header_id,

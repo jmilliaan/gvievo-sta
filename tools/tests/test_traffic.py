@@ -102,11 +102,63 @@ def test_an_stu7_10_order_is_the_one_mru_shape_at_sw_and_se():
     assert orders.final_seq(["STU8"]) == 8
 
 
-@pytest.mark.parametrize("pair", [["BTU5", "BTU6"], ["STU7", "STU8"], ["STU1", "BTU1"]])
-def test_row3_and_stu_never_pair(pair):
+def test_a_row3_pair_is_the_two_stop_btu_shape_in_travel_order():
+    # User, 2026-11-25; AGV 2's code takes it (compiled on g3: BTU5+BTU2 is R3-6 then R3-12).
+    order_id = orders.new_order_id(["BTU2", "BTU5"], datetime(2026, 11, 25, 8, 15), set())
+    assert order_id == "BTU5+BTU2-20261125T081500"  # closer first: R3-6 is met before R3-12
+    order = orders.build_order(["BTU2", "BTU5"], order_id, AGV, 0, 7, NOW)
+    assert nodes(order) == [("HOME-N", 0, [], []), ("ATT", 2, ["ATT"], []), ("R3-6", 4, ["R3-6"], []),
+                            ("R3-12", 6, ["R3-12"], []), ("HOME-N", 8, [], [])]
+    assert orders.final_seq(orders.machines_of(order_id)) == 8
+    assert orders.machines_of("BTU8+STU3-20261125T081500") == ["BTU8", "STU3"]  # BTU and STU1-6 share row 3
+
+
+def test_an_stu_pair_is_the_mru_pair_shape_with_node_named_ids():
+    # STU7 is met first; release both, U-turn after the far release, take both on the way back.
+    order_id = "STU7+STU10-20261125T081500"
+    order = orders.build_order(["STU10", "STU7"], order_id, AGV, 0, 7, NOW)
+    assert nodes(order) == [("HOME-N", 0, [], []), ("ATT", 2, ["ATT"], []), ("SW-7", 4, ["SW-7"], []),
+                            ("SW-10", 6, ["SW-10"], []), ("SE-10", 8, ["SE-10"], []), ("SE-7", 10, ["SE-7"], []),
+                            ("HOME-N", 12, [], [])]
+    assert orders.final_seq(orders.machines_of(order_id)) == 12
+    assert orders.action_ids(order_id, "STU7", True) == (f"{order_id}:SW-7", f"{order_id}:SE-7")
+
+
+@pytest.mark.parametrize("pair", [["STU1", "STU7"], ["BTU1", "BTU9"], ["MRU1", "STU7"]])
+def test_a_pair_never_mixes_groups(pair):
     with pytest.raises(ValueError):
         orders.build_order(pair, "X-20261125T081500", AGV, 0, 0, NOW)
-    assert orders.machines_of("+".join(pair) + "-20261125T081500") == []
+    assert orders.machines_of("+".join(orders.circuit_order(pair)) + "-20261125T081500") == []
+
+
+def test_stu_pair_states_map_like_an_mru_pair():
+    order_id = "STU7+STU10-20261125T081500"
+    doc = trip_doc("AT_RELEASE", order_id)
+    doc["actionStates"] = [{"actionId": f"{order_id}:ATT", "actionStatus": "FINISHED"},
+                           {"actionId": f"{order_id}:SW-7", "actionStatus": "FINISHED"},
+                           {"actionId": f"{order_id}:SW-10", "actionStatus": "RUNNING"}]
+    assert map_state(order_id, True, doc, "STU7") == ROWS[13]  # released here, AGV serving the other one
+    assert map_state(order_id, True, doc, "STU10") == ROWS[9]
+
+
+def test_row3_and_stu_calls_pair_within_their_own_wait(tmp_path):
+    def wired(doc):
+        doc["modules"] += [*btu1_8_modules(41), btu1_8_led_module(41)]
+        doc["calling"]["dispatch"]["row3"] = {"calls": True, "pair_wait_s": 240}
+
+    rig = Rig(tmp_path, mqtt=True, send_orders=True, edit=wired)
+    try:
+        assert rig.cc.row3_pair_wait_s == 240 and rig.cc.stu_pair_wait_s == 0
+        rig.feed(connect(rig))
+        feed(rig, "agv1")
+        rig.feed(press_event("BTU3", "A"))
+        assert rig.link.orders() == []  # alone: waits for a second ROW3 call
+        rig.feed(press_event("BTU6", "B", rise=2))
+        sent = rig.link.orders()
+        assert len(sent) == 1 and sent[0]["orderId"].startswith("BTU6+BTU3-")
+        assert [n["nodeId"] for n in sent[0]["nodes"]] == ["HOME-N", "ATT", "R3-4", "R3-10", "HOME-N"]
+    finally:
+        rig.close()
 
 
 def test_row3_and_stu_states_map_like_btu_and_mru():
@@ -122,7 +174,7 @@ def test_row3_and_stu_states_map_like_btu_and_mru():
 def test_one_machine_per_order_sends_each_row3_call_alone_at_once(tmp_path):
     def wired(doc):
         doc["modules"] += [*btu1_8_modules(41), btu1_8_led_module(41)]
-        doc["calling"]["dispatch"]["row3"] = {"calls": True}
+        doc["calling"]["dispatch"]["row3"] = {"calls": True, "pair_wait_s": 600}
         doc["calling"]["agvs"][0]["one_machine_per_order"] = True
 
     rig = Rig(tmp_path, mqtt=True, send_orders=True, edit=wired)
@@ -296,6 +348,88 @@ def test_revoke_an_online_holder_resends_revoked_until_it_drops_the_entry(rig):
     assert cluster(rig)["state"] == "free"
 
 
+def test_a_re_request_in_the_same_state_as_the_release_is_decided_against_a_free_cluster(rig):
+    # Found in the 2026-11-24 joint test: the holder drops the revoked entry and lists its next n in one state.
+    # The release is handled first, so the new request is answered at once, not QUEUED until the next state.
+    granted_to_agv2(rig)
+    command(rig, "cluster_revoke")
+    again = "MRU3-20261124T100000:CLUSTER:3"
+    feed(rig, "agv2", entry(again))
+    assert answers(rig, "agv2")[-1] == ("agv2", again, "GRANTED")
+    assert cluster(rig)["holder"] == "agv2" and cluster(rig)["request_id"] == again
+    assert ("agv2", again, "QUEUED") not in answers(rig)
+
+
+def test_a_rejected_request_is_logged_once_while_it_stays_listed(rig):
+    bad = entry("MRU3-1:CLUSTER:1", zone="OTHER")
+    for _ in range(3):
+        feed(rig, "agv2", bad)
+        rig.clock.advance(1)
+    assert answers(rig) == [("agv2", bad["requestId"], "REJECTED")] * 3  # still answered, once a second
+    logged = [e for e in rig.log_events() if e["event"] == "zone_request_rejected"]
+    assert len(logged) == 1 and logged[0]["request_id"] == bad["requestId"]
+    feed(rig, "agv2")  # dropped, then asked again: a new rejection, logged again
+    feed(rig, "agv2", bad)
+    assert len([e for e in rig.log_events() if e["event"] == "zone_request_rejected"]) == 2
+
+
+def test_a_revoked_holder_dropping_the_entry_frees_the_cluster_even_on_a_broken_link(rig):
+    # 13.7: a revoked zone is held until H reports REVOKED or drops the entry; the revoke already had a floor check.
+    granted_to_agv2(rig)
+    feed(rig, "agv2", entry(HOME_BOUND, "GRANTED"), header=3)  # restarted: link broken
+    assert command(rig, "cluster_revoke") == (200, {"ok": True})
+    feed(rig, "agv2", header=4)
+    assert cluster(rig)["state"] == "free"
+    assert any(e["event"] == "cluster_freed" and e["why"] == "holder dropped the revoked entry" for e in rig.log_events())
+
+
+def test_a_revoked_holder_that_never_lets_go_can_be_forced_free_after_60_s(rig):
+    # Owner, 2026-11-25: the AGV stays online and keeps listing the revoked grant.
+    granted_to_agv2(rig)
+    assert command(rig, "cluster_force")[0] == 409  # not revoked yet
+    command(rig, "cluster_revoke")
+    rig.clock.advance(tr.FORCE_AFTER_S - 1)
+    feed(rig, "agv2", entry(HOME_BOUND, "GRANTED"))
+    assert cluster(rig)["revoking_s"] == tr.FORCE_AFTER_S - 1
+    assert command(rig, "cluster_force")[0] == 409  # too soon
+    rig.clock.advance(1)
+    feed(rig, "agv2", entry(HOME_BOUND, "GRANTED"))
+    assert command(rig, "cluster_force") == (200, {"ok": True})
+    assert cluster(rig)["state"] == "free" and cluster(rig)["revoking_s"] is None
+    assert any(e["event"] == "cluster_forced_free" for e in rig.log_events())
+    # Its stale GRANTED is still answered REVOKED and is no conflict, so agv1 gets the zone.
+    rig.clock.advance(1)
+    feed(rig, "agv2", entry(HOME_BOUND, "GRANTED"))
+    assert answers(rig, "agv2")[-1] == ("agv2", HOME_BOUND, "REVOKED")
+    feed(rig, "agv1", entry(OTHER))
+    rig.clock.advance(contract.TIE_S)  # a leaving request waits the tie window
+    feed(rig, "agv1", entry(OTHER))
+    assert cluster(rig)["state"] == "held" and cluster(rig)["holder"] == "agv1"
+    feed(rig, "agv2")  # it drops the entry at last
+    assert ("agv2", HOME_BOUND) not in rig.station.traffic.revoked
+
+
+def test_a_forced_free_needs_the_revoke_time_again_after_a_station_restart(tmp_path):
+    first = Rig(tmp_path, mqtt=True, send_orders=True, edit=split)
+    first.feed(connect(first))
+    feed(first, "agv1")
+    granted_to_agv2(first)
+    command(first, "cluster_revoke")
+    first.clock.advance(300)
+    first.close()
+    second = Rig(tmp_path, keep_state=True, mqtt=True, send_orders=True, edit=split)
+    try:
+        second.feed(connect(second))
+        feed(second, "agv2", entry(HOME_BOUND, "GRANTED"))
+        assert cluster(second)["state"] == "revoking"
+        assert command(second, "cluster_force")[0] == 409
+        second.clock.advance(tr.FORCE_AFTER_S)
+        feed(second, "agv2", entry(HOME_BOUND, "GRANTED"))
+        assert command(second, "cluster_force") == (200, {"ok": True})
+    finally:
+        second.close()
+
+
 def test_revoke_frees_when_the_holder_reports_revoked(rig):
     granted_to_agv2(rig)
     command(rig, "cluster_revoke")
@@ -356,6 +490,8 @@ def test_the_holder_survives_a_station_restart_and_an_empty_entry_is_unconfirmed
     try:
         second.feed(connect(second))
         assert cluster(second)["holder"] == "agv2" and cluster(second)["starting"]
+        broken = [e for e in second.log_events() if e["event"] == "cluster_link_broken"]
+        assert [(e["holder"], e["why"]) for e in broken] == [("agv2", "station restarted")]
         feed(second, "agv2")
         assert cluster(second)["state"] == "unconfirmed"
     finally:
@@ -502,6 +638,55 @@ def test_z1_stays_held_for_an_agv_that_went_quiet_while_leaving(rig):
     rig.clock.advance(120)
     feed(rig, "agv2")
     assert "Z1_HELD" in reasons(rig, "agv2")
+
+
+def test_z1_leaving_can_be_forced_free_after_60_s_and_stays_free_for_that_order(rig):
+    # Owner, 2026-11-25: the AGV has left but its ATT never reports FINISHED, or it went quiet on its way out.
+    o = press(rig, "MRU1").order_id
+    feed(rig, "agv1", doc=trip_doc("AT_PICKUP", o))
+    z1 = {row["serial"]: row for row in cluster(rig)["z1"]}["agv1"]
+    assert z1["kind"] == "leaving" and z1["leaving_s"] == 0
+    assert command(rig, "z1_force", "agv1")[0] == 409  # too soon
+    rig.feed(connection_message("CONNECTION_BROKEN", serial="agv1"))
+    rig.clock.advance(tr.FORCE_AFTER_S)
+    feed(rig, "agv2")
+    assert command(rig, "z1_force", "agv1") == (200, {"ok": True})
+    assert "Z1_HELD" not in reasons(rig, "agv2")
+    assert any(e["event"] == "z1_forced_free" and e["order_id"] == o for e in rig.log_events())
+    feed(rig, "agv1", doc=trip_doc("AT_PICKUP", o))  # back, still showing that order
+    feed(rig, "agv1", doc=aborted_before_att(o))  # and it raises no ended-early hold for it
+    assert "Z1_HELD" not in reasons(rig, "agv2")
+    assert command(rig, "z1_force", "agv1")[0] == 409
+
+
+def test_z1_force_is_only_for_leaving(rig):
+    assert command(rig, "z1_force", "agv1")[0] == 409  # nothing held
+    o = press(rig, "MRU1").order_id
+    feed(rig, "agv1", doc=trip_doc("TO_PICKUP", o))
+    feed(rig, "agv1", doc=aborted_before_att(o))  # an operator hold: Bebaskan Z1, not force
+    rig.clock.advance(tr.FORCE_AFTER_S)
+    assert command(rig, "z1_force", "agv1")[0] == 409
+
+
+def test_a_forced_z1_survives_a_station_restart(tmp_path):
+    first = Rig(tmp_path, mqtt=True, send_orders=True, edit=split)
+    first.feed(connect(first))
+    feed(first, "agv1")
+    feed(first, "agv2")
+    o = press(first, "MRU1").order_id
+    feed(first, "agv1", doc=trip_doc("AT_PICKUP", o))
+    first.clock.advance(tr.FORCE_AFTER_S)
+    feed(first, "agv1", doc=trip_doc("AT_PICKUP", o))
+    assert command(first, "z1_force", "agv1")[0] == 200
+    first.close()
+    second = Rig(tmp_path, keep_state=True, mqtt=True, send_orders=True, edit=split)
+    try:
+        second.feed(connect(second))
+        feed(second, "agv1", doc=trip_doc("AT_PICKUP", o))
+        feed(second, "agv2")
+        assert "Z1_HELD" not in reasons(second, "agv2")
+    finally:
+        second.close()
 
 
 # -- 13.10: one AGV still on v1.5 -------------------------------------------------------------------------------------

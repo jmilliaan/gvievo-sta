@@ -42,9 +42,10 @@ def test_the_sheet_of_2026_11_14(row):
     assert names[("192.168.2.13", 0x00)] == "STU9.A" and names[("192.168.2.13", 0x0D)] == "STU10.G"
 
 
-def test_the_committed_config_has_no_stu7_10_so_it_walks_the_sheet(row):
+def test_the_committed_config_names_stu7_10_as_the_sheet_so_it_walks_the_config(row):
+    # Added to config.json from the sheet on 2026-11-25 (user): the walk checks the config, which is the sheet.
     mode, counts, names = log.plan_modules(load_config(ROOT / "config.json"))
-    assert mode == "SHEET" and counts == {"192.168.2.12": 16, "192.168.2.13": 16} and names == log.sheet()
+    assert mode == "CONFIG" and counts == {"192.168.2.12": 16, "192.168.2.13": 16} and names == log.sheet()
 
 
 def test_a_walk_on_the_sheet_passes_and_prints_the_config(tmp_path, row):

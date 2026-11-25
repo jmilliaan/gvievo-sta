@@ -22,6 +22,11 @@ Z1_HELD = "Z1_HELD"
 OTHER_NOT_ZONE_CAPABLE = "OTHER_AGV_NOT_ZONE_CAPABLE"
 ZONE_CONFLICT = "ZONE_CONFLICT"
 
+# Owner, 2026-11-25: a hold the departing AGV never ends by itself (a revoked holder that keeps listing GRANTED, or Z1
+# "leaving" that never reaches ATT FINISHED) can be forced free by an operator once it has lasted this long. A station
+# rule, not the contract's: the operator takes over from the AGV's report.
+FORCE_AFTER_S = 60.0
+
 
 @dataclass
 class _Request:
@@ -101,10 +106,12 @@ class Traffic:
         self.revoked = set()  # (serial, requestId): REVOKED sent, entry not dropped yet
         self.z1_holds = {}    # serial: {"order_id", "reason", "since"}: Z1 held until an operator clears it
         self.z1_cleared = {}  # serial: the orderId an operator last cleared, so that its state does not re-raise it
+        self.z1_forced = {}   # serial: the orderId whose Z1 "leaving" an operator forced free
         # Not saved.
         self.link_broken = False
         self.requests = {}     # requestId: _Request, for entries listed REQUESTED
         self.last_sent = {}    # (serial, requestId): (grantType, t)
+        self.rejected = {}     # (serial, requestId): why, logged once while the entry stays listed REQUESTED
         self.docs = {}         # serial: newest valid state
         self.state_t = {}      # serial: when it came
         self.header = {}       # serial: its headerId
@@ -112,12 +119,17 @@ class Traffic:
         self.offline_since = {}  # serial: when it stopped being ONLINE
         self.finished_at = {}  # (serial, orderId): first state showing <orderId>:ATT FINISHED
         self.tracked = {}      # serial: (orderId, ATT status, active) from its last state with an orderId
+        self.leaving_since = {}  # (serial, orderId): first state showing it on its way out, ATT not FINISHED
+        self.revoked_at = {}   # (serial, requestId): when REVOKED was decided; a restart counts from start_t
         self.start_t = start_t
         self.seen = set()
         self.conflict = None
         if saved:
             self._load(saved)
             self.link_broken = True  # this is a new MQTT session: a release now cannot be confirmed (13.9)
+            if self.holder:
+                self.log("cluster_link_broken", holder=self.holder, why="station restarted")
+            self.revoked_at = {key: start_t for key in self.revoked}
 
     # -- saving --------------------------------------------------------------
     def to_dict(self):
@@ -129,6 +141,7 @@ class Traffic:
             "revoked": sorted([serial, request_id] for serial, request_id in self.revoked),
             "z1_holds": {serial: dict(hold) for serial, hold in self.z1_holds.items()},
             "z1_cleared": dict(self.z1_cleared),
+            "z1_forced": dict(self.z1_forced),
         }
 
     def _load(self, doc):
@@ -143,6 +156,8 @@ class Traffic:
         self.revoked = {(serial, request_id) for serial, request_id in doc["revoked"]}
         self.z1_holds = {serial: dict(hold) for serial, hold in doc["z1_holds"].items() if serial in self.homes}
         self.z1_cleared = {serial: order_id for serial, order_id in doc["z1_cleared"].items() if serial in self.homes}
+        self.z1_forced = {serial: order_id for serial, order_id in doc.get("z1_forced", {}).items()
+                          if serial in self.homes}
 
     @classmethod
     def parse_saved(cls, doc):
@@ -182,6 +197,7 @@ class Traffic:
         self._track_z1(serial, doc, t)
         out = []
         listed = {}
+        requested = []
         for entry in _entries(doc):
             request_id = entry.get("requestId")
             status = entry.get("requestStatus")
@@ -189,12 +205,7 @@ class Traffic:
                 listed[request_id] = status
             problem = request_problem(entry)
             if status == "REQUESTED":
-                if problem:
-                    self.log("zone_request_rejected", serial=serial, request_id=request_id, why=problem)
-                    out.append((request_id, REJECTED))
-                    continue
-                self._register(serial, request_id, doc, t)
-                out.append((request_id, self._decide(serial, request_id, t, can_send)))
+                requested.append((request_id, problem))
             elif status == "GRANTED" and not problem:
                 if (serial, request_id) in self.revoked:
                     out.append((request_id, REVOKED))
@@ -207,8 +218,21 @@ class Traffic:
             elif status == "REVOKED" and (serial, request_id) in self.revoked and self.holder == serial \
                     and self.request_id == request_id:
                 self._free("holder reports REVOKED")  # VDA5050 6.4.3: the revoke is through
-        self._forget_requests(serial, listed)
+        # The holder's dropped entry is dealt with before any new request is decided, so that a request in the same
+        # state as a release (an AGV re-asking after REVOKED or REJECTED) is decided against a free CLUSTER at once.
+        # The release check runs before _forget_requests clears the revoked entry, so that a revoked holder dropping
+        # it frees CLUSTER even on a broken link (13.7: held until H reports REVOKED or drops the entry).
         self._release_check(serial, listed)
+        self._forget_requests(serial, listed)
+        for request_id, problem in requested:
+            if problem:
+                if self.rejected.get((serial, request_id)) != problem:
+                    self.rejected[(serial, request_id)] = problem
+                    self.log("zone_request_rejected", serial=serial, request_id=request_id, why=problem)
+                out.append((request_id, REJECTED))
+                continue
+            self._register(serial, request_id, doc, t)
+            out.append((request_id, self._decide(serial, request_id, t, can_send)))
         self._update_conflict()
         if self.conflict or not can_send:
             return []
@@ -246,9 +270,13 @@ class Traffic:
                 del self.requests[request_id]
         for key in [k for k in self.last_sent if k[0] == serial and k[1] not in listed]:
             del self.last_sent[key]
+        for key in [k for k in self.rejected if k[0] == serial and listed.get(k[1]) != "REQUESTED"]:
+            del self.rejected[key]
         gone = {(s, r) for s, r in self.revoked if s == serial and r not in listed}
         if gone:
             self.revoked -= gone
+            for key in gone:
+                self.revoked_at.pop(key, None)
             self._changed()
 
     def _release_check(self, serial, listed):
@@ -389,6 +417,8 @@ class Traffic:
             if machines and not active and not closed and att != "FINISHED" and not _never_moved(doc, order_id):
                 self._hold_z1(serial, order_id, "ended_early", f"{serial}'s trip ended early before it left ATT: it "
                                                                "may stand anywhere between its bay and ATT")
+            if machines and active and att != "FINISHED":
+                self.leaving_since.setdefault((serial, order_id), t)
             self.tracked[serial] = (order_id, att, active and bool(machines))
             return
         before = self.tracked.pop(serial, None)
@@ -416,6 +446,8 @@ class Traffic:
             return False, "", False, ""
         order_id = doc["orderId"]
         att = _action_status(doc, f"{order_id}:ATT")
+        if self.z1_forced.get(serial) == order_id:
+            return False, "", False, ""  # an operator forced it free (FORCE_AFTER_S)
         if not doc["nodeStates"]:
             return False, "", False, ""  # ended: Closed, past ATT, or never moved. Early ends are operator holds
         if att == "FINISHED":
@@ -482,6 +514,7 @@ class Traffic:
                 return False, f"{target} does not list the grant: clear an unconfirmed release instead"
             request_id = listed or self.request_id
             self.revoked.add((target, request_id))
+            self.revoked_at.setdefault((target, request_id), now)
             self._changed()
             self.log("cluster_revoked", serial=target, request_id=request_id, offline_s=round(offline, 1))
             if offline > contract.OFFLINE_REVOKE_S:
@@ -490,11 +523,62 @@ class Traffic:
         if listed is None:
             return False, f"{target} does not list CLUSTER as GRANTED"
         self.revoked.add((target, listed))
+        self.revoked_at.setdefault((target, listed), now)
         self._changed()
         self.log("cluster_revoked", serial=target, request_id=listed, offline_s=0)
         return True, ""
 
+    def revoking_for(self, now):
+        """Seconds since the holder's grant was revoked, or None when it is not being revoked."""
+        key = (self.holder, self.request_id)
+        if self.holder is None or self.unconfirmed or key not in self.revoked:
+            return None
+        return now - self.revoked_at.get(key, now)
+
+    def force_free_cluster(self, now):
+        """Owner, 2026-11-25: frees CLUSTER from a revoked holder that has not let go within FORCE_AFTER_S. The
+        entry stays in `revoked`, so the station keeps answering REVOKED to it and its GRANTED listing is no
+        conflict; it leaves `revoked` once the AGV drops the entry."""
+        since = self.revoking_for(now)
+        if since is None:
+            return False, "CLUSTER is not being revoked: revoke it first"
+        if since < FORCE_AFTER_S:
+            return False, f"revoked {round(since)} s ago; it can be forced free after {round(FORCE_AFTER_S)} s"
+        holder, request_id = self.holder, self.request_id
+        self._free("operator forced free a revoked holder")
+        self.log("cluster_forced_free", holder=holder, request_id=request_id, revoked_s=round(since, 1))
+        return True, ""
+
+    def leaving_for(self, serial, now):
+        """Seconds Z1 of `serial` has been held as "leaving", or None when it is not."""
+        doc = self.docs.get(serial)
+        if serial in self.z1_holds or not doc or not doc["orderId"]:
+            return None
+        held, _reason, _operator, kind = self.z1(serial, now, None)
+        if not held or kind != "leaving":
+            return None
+        return now - self.leaving_since.get((serial, doc["orderId"]), now)
+
+    def force_clear_z1(self, serial, now):
+        """Owner, 2026-11-25: frees Z1 of an AGV held "leaving" for FORCE_AFTER_S, for when it has left but its ATT
+        never reports FINISHED, or it went silent on its way out. That order then raises no Z1 hold again."""
+        since = self.leaving_for(serial, now)
+        if since is None:
+            return False, f"Z1 of {serial} is not held as leaving home"
+        if since < FORCE_AFTER_S:
+            return False, f"{serial} has been leaving {round(since)} s; it can be forced free after {round(FORCE_AFTER_S)} s"
+        order_id = self.docs[serial]["orderId"]
+        self.z1_forced[serial] = order_id
+        self.z1_cleared[serial] = order_id
+        self._changed()
+        self.log("z1_forced_free", serial=serial, order_id=order_id, leaving_s=round(since, 1))
+        return True, ""
+
     # -- screen --------------------------------------------------------------
+    @staticmethod
+    def _rounded(value):
+        return None if value is None else round(value, 1)
+
     def snapshot(self, now, orders_out):
         if self.conflict:
             state = "conflict"
@@ -520,13 +604,16 @@ class Traffic:
             "home_bound": home_bound,
             "waiting_for_trolleys_off": trolleys,
             "holder_offline_s": round(offline, 1),
+            "revoking_s": None if self.revoking_for(now) is None else round(self.revoking_for(now), 1),
+            "force_after_s": FORCE_AFTER_S,
             "conflict": self.conflict,
             "starting": self.starting(now),
             "queue": [{"serial": r.serial, "request_id": request_id, "waiting_s": round(now - r.first_t, 1),
                        "home_bound": r.home_bound}
                       for request_id, r in sorted(self.requests.items(), key=lambda item: item[1].first_t)],
             "z1": [dict(zip(("held", "reason", "operator", "kind"), self.z1(serial, now, orders_out.get(serial))),
-                        serial=serial) for serial in self.serials],
+                        serial=serial, leaving_s=self._rounded(self.leaving_for(serial, now)))
+                   for serial in self.serials],
             "agvs": [{"serial": serial, "zone_capable": self.zone_capable(serial), "mixed_hold": self.mixed_hold(serial)}
                      for serial in self.serials],
         }

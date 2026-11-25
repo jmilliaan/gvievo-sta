@@ -410,7 +410,7 @@ class Station:
             return self._go_command(number)
         if kind == "add":
             return self._add_command(*number)
-        if kind in ("z1_clear", "cluster_clear", "cluster_revoke"):
+        if kind in ("z1_clear", "z1_force", "cluster_clear", "cluster_revoke", "cluster_force"):
             return self._traffic_command(kind, number)
         return 404, {"ok": False, "error": "unknown command"}
 
@@ -420,8 +420,12 @@ class Station:
             return 404, {"ok": False, "error": f"unknown AGV {serial}"}
         if kind == "z1_clear":
             ok, error = self.traffic.clear_z1(serial)
+        elif kind == "z1_force":
+            ok, error = self.traffic.force_clear_z1(serial, self.clock())
         elif kind == "cluster_clear":
             ok, error = self.traffic.clear_cluster()
+        elif kind == "cluster_force":
+            ok, error = self.traffic.force_free_cluster(self.clock())
         else:
             ok, error = self.traffic.revoke(self.clock(), serial)
         self.log.event("traffic_command", kind=kind, serial=serial, ok=ok, error=error)
@@ -839,14 +843,15 @@ class Station:
         return groups
 
     def _group_wait(self, group, serial=None):
-        """The pair wait of a group, for this AGV. 0: every call goes alone, at once. ROW3 and STU7-10 never pair, and
-        neither does an AGV set to one machine per order (contract v1.6 section 2a)."""
-        if group in orders.SINGLE_GROUPS or (serial and self.agvs[serial].get("one_machine_per_order")):
+        """The pair wait of a group, for this AGV. 0: every call goes alone, at once. An AGV set to one machine per
+        order never pairs."""
+        if serial and self.agvs[serial].get("one_machine_per_order"):
             return 0
-        return self.cc.btu_pair_wait_s if group == "BTU" else self.cc.pair_wait_s
+        return {"BTU": self.cc.btu_pair_wait_s, "ROW3": self.cc.row3_pair_wait_s,
+                "STU": self.cc.stu_pair_wait_s}.get(group, self.cc.pair_wait_s)
 
     def _trip_calls(self, serial, now):
-        """The calls of the next order, or None to wait. Per group (MRU, BTU, never mixed): the first two waiting
+        """The calls of the next order, or None to wait. Per group (MRU, BTU, ROW3, STU, never mixed): the first two waiting
         calls make a pair at once, and a call alone waits its group's window from its press, then goes alone (owner,
         2026-11-11 and 2026-11-12). The ready group goes first, and among ready groups the oldest first call (B2,
         owner, 2026-11-13)."""

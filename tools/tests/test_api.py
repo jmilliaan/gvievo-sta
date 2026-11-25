@@ -70,7 +70,9 @@ def test_only_add_can_create_a_call_and_no_route_sends_an_order(server):
         ("POST", "/api/calls/<seq>/go"), ("POST", "/api/banners/<id>/ack"),
         # contract v1.6 section 13.8: operator actions on the traffic holds. None sends an order or makes a call.
         ("POST", "/api/traffic/z1/<serial>/clear"), ("POST", "/api/traffic/cluster/clear"),
-        ("POST", "/api/traffic/cluster/revoke"))
+        ("POST", "/api/traffic/cluster/revoke"),
+        # Owner, 2026-11-25: force free a hold stuck 60 s.
+        ("POST", "/api/traffic/z1/<serial>/force"), ("POST", "/api/traffic/cluster/force"))
     for path in ("/api/calls", "/api/calls/1", "/api/orders", "/api/calls/new", "/api/leds", "/api/calls/1/start"):
         assert server.request("POST", path)[0] == 404, path
     assert server.station.calls.open_calls() == []
@@ -255,7 +257,8 @@ def test_add_call_tool(server, capsys):
 
 # -- contract v1.6 section 13.8: the traffic routes ---------------------------------------------------------------------
 @pytest.mark.parametrize("path", ["/api/traffic/z1/agv1/clear", "/api/traffic/cluster/clear",
-                                  "/api/traffic/cluster/revoke"])
+                                  "/api/traffic/cluster/revoke", "/api/traffic/z1/agv1/force",
+                                  "/api/traffic/cluster/force"])
 def test_a_traffic_action_needs_the_floor_check(server, path):
     status, data = server.request("POST", path, "{}")
     assert status == 400 and b"floor_checked" in data

@@ -58,9 +58,11 @@ def test_test_sender_builds_a_pair_closer_machine_first():
     doc = json.loads(body)
     assert topic == "order" and doc["orderId"] == "MRU1+MRU3-20261111T081530"
     assert [n["nodeId"] for n in doc["nodes"]] == ["HOME-N", "ATT", "MW-1", "MW-3", "ME-3", "ME-1", "HOME-N"]
+    assert test_sender.machines_arg("STU10+STU7") == ["STU7", "STU10"]  # AGV 2 pairs too (2026-11-25)
+    assert test_sender.machines_arg("BTU2+BTU5") == ["BTU5", "BTU2"]
 
 
-@pytest.mark.parametrize("text", ["MRU1+MRU1", "MRU1+MRU2+MRU3", "MRU1+BTU17", "BTU8+BTU7", "STU7+STU8", "MRU5"])
+@pytest.mark.parametrize("text", ["MRU1+MRU1", "MRU1+MRU2+MRU3", "MRU1+BTU17", "BTU8+BTU17", "STU6+STU7", "MRU5"])
 def test_test_sender_refuses_a_bad_machine(text):
     import argparse
 

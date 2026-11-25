@@ -168,7 +168,7 @@ def test_the_led_tools_refuse_while_the_station_runs():
 
 
 # -- the station config ----------------------------------------------------------------------------------------------
-def test_the_committed_config_wires_btu1_8_to_agv2_with_calls_off(tmp_path):
+def test_the_committed_config_wires_btu1_8_to_agv2_with_calls_on(tmp_path):
     cc = sc.parse(load(tmp_path, real_doc()), ROOT)
     assert cc.machines[cc.machines.index("BTU1"):][:8] == sc.BTU1_8
     on31, on32 = cc.buttons["192.168.2.31"], cc.buttons["192.168.2.32"]
@@ -176,7 +176,7 @@ def test_the_committed_config_wires_btu1_8_to_agv2_with_calls_off(tmp_path):
     assert on32[0x08] == ("BTU6", "A") and on32[0x1D] == ("BTU8", "G")
     assert cc.leds["192.168.2.33"] == {channel: machine for machine, channel in SHEET_LEDS.items()}
     assert cc.buttons["192.168.2.33"] == {} and {cc.owner[machine] for machine in sc.BTU1_8} == {"agv2"}
-    assert cc.row3_calls is False  # switched on once AGV 2 and the station have been tested together
+    assert cc.row3_calls is True and cc.row3_pair_wait_s == 240  # switched on by the user, 2026-11-25
 
 
 def test_btu1_8_need_neither_btu17_24_nor_btu9_16(tmp_path):

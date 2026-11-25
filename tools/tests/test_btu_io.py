@@ -61,7 +61,7 @@ def site_inputs(start, machine):
 
 def test_the_committed_config_has_the_owners_map(tmp_path):
     cc = sc.parse(load(tmp_path, real_doc()), ROOT)
-    assert cc.machines == sc.MACHINES + sc.BTU9_16 + sc.BTU1_8 + sc.STU1_6 and len(cc.machines) == 34
+    assert cc.machines == sc.MACHINES + sc.BTU9_16 + sc.BTU1_8 + sc.STU1_6 + sc.STU7_10 and len(cc.machines) == 38
     for module, column in ((REAL[0], 1), (REAL[1], 2)):
         expected = {}
         for bank in SITE_BANKS:
@@ -122,7 +122,7 @@ def btu9_16_modules(n):
 
 def test_the_committed_config_wires_and_serves_btu9_16(tmp_path):
     cc = sc.parse(load(tmp_path, real_doc()), ROOT)
-    assert cc.machines == sc.MACHINES + sc.BTU9_16 + sc.BTU1_8 + sc.STU1_6 and cc.btu9_16_calls is True
+    assert cc.machines == sc.MACHINES + sc.BTU9_16 + sc.BTU1_8 + sc.STU1_6 + sc.STU7_10 and cc.btu9_16_calls is True
     on41, on42 = cc.buttons["192.168.2.41"], cc.buttons["192.168.2.42"]
     assert on41[0x00] == ("BTU9", "A") and on41[0x0D] == ("BTU10", "G") and on41[0x1D] == ("BTU12", "G")
     assert on42[0x10] == ("BTU15", "A") and on42[0x1D] == ("BTU16", "G") and len(on41) == len(on42) == 24

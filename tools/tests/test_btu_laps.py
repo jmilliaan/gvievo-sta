@@ -128,8 +128,8 @@ def test_shapes_the_station_never_builds(bad):
 
 def test_mixed_and_inactive_ids_name_no_machine():
     assert orders.machines_of("MRU1+BTU17-20261113T101500") == []
-    assert orders.machines_of("BTU8+BTU17-20261113T101500") == []  # BTU8 is AGV 2's ROW3 since v1.6, never paired
-    assert orders.machines_of("BTU8+BTU7-20261113T101500") == []
+    assert orders.machines_of("BTU8+BTU17-20261113T101500") == []  # BTU8 is AGV 2's ROW3 since v1.6: another group
+    assert orders.machines_of("BTU8+BTU7-20261113T101500") == ["BTU8", "BTU7"]  # a ROW3 pair, R3-1 then R3-2
     assert orders.machines_of("BTU25-20261113T101500") == []
     assert orders.machines_of("BTU17+BTU24-20261113T101500") == ["BTU24", "BTU17"]
 

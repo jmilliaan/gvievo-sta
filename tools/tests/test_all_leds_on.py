@@ -10,14 +10,15 @@ import all_leds_on as tool  # noqa: E402
 from engine import load_config  # noqa: E402
 
 
-def test_the_committed_config_lights_mru_btu_and_stu1_6_only():
+def test_the_committed_config_lights_every_machine():
     leds = tool.led_map(load_config(ROOT / "config.json"))
     machines = sorted(m for channels in leds.values() for m in channels.values())
     expected = ([f"MRU{n}" for n in range(1, 5)] + [f"BTU{n}" for n in range(1, 25)]
-                + [f"STU{n}" for n in range(1, 7)])
-    assert machines == sorted(expected) and len(machines) == 34
+                + [f"STU{n}" for n in range(1, 11)])
+    assert machines == sorted(expected) and len(machines) == 38
     assert set(leds) == {"192.168.2.10", "192.168.2.11", "192.168.2.53", "192.168.2.43", "192.168.2.33",
-                         "192.168.2.22"}
+                         "192.168.2.22", "192.168.2.12", "192.168.2.13"}
+    assert leds["192.168.2.12"] == {0: "STU7", 6: "STU8"} and leds["192.168.2.13"] == {0: "STU9", 6: "STU10"}
     assert leds["192.168.2.22"] == {0: "STU1", 1: "STU2", 2: "STU3", 6: "STU4", 7: "STU5", 8: "STU6"}
 
 

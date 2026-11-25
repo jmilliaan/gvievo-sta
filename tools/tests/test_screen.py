@@ -147,7 +147,9 @@ def traffic(**changes):
     """The traffic block of contract v1.6 (station/traffic.py snapshot)."""
     block = {"state": "free", "holder": None, "request_id": None, "home_bound": False,
              "waiting_for_trolleys_off": False, "holder_offline_s": 0.0, "conflict": None, "starting": False,
-             "queue": [], "z1": [{"held": False, "reason": "", "operator": False, "kind": "", "serial": s}
+             "revoking_s": None, "force_after_s": 60.0,
+             "queue": [], "z1": [{"held": False, "reason": "", "operator": False, "kind": "", "serial": s,
+                                  "leaving_s": None}
                                  for s in ("agv1", "agv2")],
              "agvs": [{"serial": s, "zone_capable": True, "mixed_hold": None} for s in ("agv1", "agv2")]}
     block.update(changes)
@@ -166,7 +168,10 @@ CASES.update({
                                          "home_bound": False}]),
     "traffic_offline": traffic_case(state="held", holder="agv2", request_id="BTU5-1:CLUSTER:1",
                                     holder_offline_s=75.0),
-    "traffic_revoking": traffic_case(state="revoking", holder="agv2", request_id="BTU5-1:CLUSTER:1"),
+    "traffic_revoking": traffic_case(state="revoking", holder="agv2", request_id="BTU5-1:CLUSTER:1",
+                                     revoking_s=30.0),
+    "traffic_revoking_stuck": traffic_case(state="revoking", holder="agv2", request_id="BTU5-1:CLUSTER:1",
+                                           revoking_s=75.0),
     "traffic_revoking_offline_early": traffic_case(state="revoking", holder="agv2", request_id="BTU5-1:CLUSTER:1",
                                                    holder_offline_s=30.0),
     "traffic_revoking_offline": traffic_case(state="revoking", holder="agv2", request_id="BTU5-1:CLUSTER:1",
@@ -176,7 +181,11 @@ CASES.update({
     "traffic_z1": traffic_case(z1=[{"held": True, "reason": "x", "operator": True, "kind": "ended_early",
                                     "serial": "agv1"},
                                    {"held": True, "reason": "y", "operator": False, "kind": "leaving",
-                                    "serial": "agv2"}]),
+                                    "serial": "agv2", "leaving_s": 30.0}]),
+    "traffic_z1_stuck": traffic_case(z1=[{"held": True, "reason": "y", "operator": False, "kind": "leaving",
+                                          "serial": "agv1", "leaving_s": 75.0},
+                                         {"held": True, "reason": "z", "operator": False, "kind": "settling",
+                                          "serial": "agv2", "leaving_s": None}]),
     "traffic_mixed": traffic_case(agvs=[{"serial": "agv1", "zone_capable": False, "mixed_hold": None},
                                         {"serial": "agv2", "zone_capable": True, "mixed_hold": "agv1"}]),
     "traffic_reasons": dict(two_agvs_case(agv2={"not_free_reasons": ["Z1_HELD", "OTHER_AGV_NOT_ZONE_CAPABLE"],
@@ -188,9 +197,14 @@ CASES.update({
 HARNESS = """
   const scenarios = %s;
   const out = {};
+  const asked = [];
+  window.confirm = (question) => { asked.push(question); return false; };  // answered No: nothing is posted
   for (const [name, data] of Object.entries(scenarios)) {
     renderCalling(data, 2, 2);
+    const before = asked.length;
+    for (const b of document.querySelectorAll("#calling button")) if (/^(Cabut izin|Paksa)/.test(b.textContent)) b.click();
     out[name] = {
+      questions: asked.slice(before),
       text: document.getElementById("calling").innerText,
       strip: document.getElementById("strip").innerHTML,
       current: document.getElementById("current").className,
@@ -594,6 +608,18 @@ def test_the_traffic_panel_shows_the_cluster_and_who_waits(rendered):
     assert not any("Bebaskan" in b for b in rendered["traffic_held"]["buttons"])
 
 
+def test_cabut_izin_warns_that_an_agv_outside_the_cluster_asks_again(rendered):
+    # 13.7: revoked outside CLUSTER, the AGV re-requests with the next n at once and is granted if nobody waits.
+    for name in ("traffic_held", "traffic_revoking_offline", "traffic_conflict"):
+        questions = rendered[name]["questions"]
+        assert questions, name
+        for question in questions:
+            assert "tidak di dalam cluster" in question and "langsung meminta izin lagi" in question
+            assert "Sudah dicek di lantai?" in question
+    assert {q.split("?")[0] for q in rendered["traffic_conflict"]["questions"]} == \
+        {"Cabut izin cluster AGV1", "Cabut izin cluster AGV2"}
+
+
 def test_operator_buttons_appear_only_where_an_operator_must_act(rendered):
     assert "Cabut izin" in rendered["traffic_offline"]["buttons"]
     assert "AGV2 tidak terhubung 1 mnt 15 s" in rendered["traffic_offline"]["text"]
@@ -609,6 +635,20 @@ def test_operator_buttons_appear_only_where_an_operator_must_act(rendered):
     z1 = rendered["traffic_z1"]
     assert z1["buttons"].count("Bebaskan Z1") == 1  # only the hold that needs an operator
     assert "Z1 AGV1: trip berhenti sebelum lewat ATT" in z1["text"] and "Z1 AGV2: sedang berangkat" in z1["text"]
+
+
+def test_force_free_buttons_appear_only_for_a_hold_stuck_60_s(rendered):
+    # Owner, 2026-11-25: the departing AGV never reports the area clear.
+    assert not any("Paksa" in b for name in ("traffic_revoking", "traffic_held", "traffic_z1", "traffic_offline")
+                   for b in rendered[name]["buttons"])
+    stuck = rendered["traffic_revoking_stuck"]
+    assert "Paksa bebaskan cluster" in stuck["buttons"]
+    [question] = stuck["questions"]
+    assert "AGV2 belum melepas izinnya 1 mnt 15 s" in question and "berhenti (bukan jalan)" in question
+    z1 = rendered["traffic_z1_stuck"]
+    assert z1["buttons"].count("Paksa bebaskan Z1") == 1  # leaving only, not settling
+    [question] = z1["questions"]
+    assert question.startswith("Paksa bebaskan Z1 untuk AGV1?") and "sudah lewat ATT" in question
 
 
 def test_a_v1_5_agv_and_the_new_reasons_are_named(rendered):
