@@ -40,6 +40,10 @@ SERVABLE = MACHINES + BTU9_16 + ROW3 + STU7_10  # every machine an order can nam
 LED_CHANNELS = (0, 6)  # MRU. A BTU has one fixed output: BTU17 is DO4, up to BTU24 on DO11 (hex B), the last output. Nothing is on DO0 to DO3
 
 _OPTIONAL = object()  # a key that may be left out
+# The AGV profiles' monitor.bus_v_warn_low and bus_v_trip_low (agv-01 and agv-02, 2026-12-03). 46.0 is still the AGV
+# side's placeholder until the owner sets it from the battery BMS cut-off.
+SUPPLY_WARN_LOW_V = 48.0
+SUPPLY_TRIP_LOW_V = 46.0
 
 
 class _Optional:
@@ -66,6 +70,10 @@ SHAPE = {
     "agvs": [{"serial": None, "manufacturer": None, "home_node": None, "attach_node": None, "machines": _OPTIONAL,
               "one_machine_per_order": _OPTIONAL}],
     "leds": {"write_enabled": None, "blink_on_s": None, "blink_off_s": None, "cycle_warn": None},
+    # Screen colour of each AGV's drive voltage (owner, 2026-12-03). Display only: the station decides nothing from it.
+    # Copies of monitor.bus_v_warn_low and bus_v_trip_low in the AGVs' profiles/agv-0x.json: change them together.
+    # Left out: 48.0 and 46.0.
+    "agv_supply": _Optional({"warn_low_v": None, "trip_low_v": None}),
 }
 
 
@@ -107,6 +115,8 @@ class CallingConfig:
     stu_calls: bool = False  # calling.dispatch.stu.calls: an STU7-10 press makes a call (contract v1.6)
     row3_pair_wait_s: float = 0  # calling.dispatch.row3.pair_wait_s. 0: every ROW3 call goes alone, at once
     stu_pair_wait_s: float = 0  # calling.dispatch.stu.pair_wait_s. 0: every STU7-10 call goes alone, at once
+    supply_warn_low_v: float = SUPPLY_WARN_LOW_V  # calling.agv_supply.warn_low_v: amber below this, AGV stopped
+    supply_trip_low_v: float = SUPPLY_TRIP_LOW_V  # calling.agv_supply.trip_low_v: red below this, AGV stopped
     username: str = field(default="", repr=False)
     password: str = field(default="", repr=False)
 
@@ -122,6 +132,7 @@ class CallingConfig:
             "stu": {"calls": self.stu_calls, "pair_wait_s": self.stu_pair_wait_s},
             "agvs": self.agvs, "write_enabled": self.write_enabled, "blink_on_s": self.blink_on_s,
             "blink_off_s": self.blink_off_s, "cycle_warn": self.cycle_warn,
+            "agv_supply": {"warn_low_v": self.supply_warn_low_v, "trip_low_v": self.supply_trip_low_v},
         }
 
 
@@ -333,6 +344,11 @@ def parse(config, app_dir):
     row3_pair_wait, stu_pair_wait = (
         _number(dispatch[name], "pair_wait_s", f"calling.dispatch.{name}", 0)
         if name in dispatch and "pair_wait_s" in dispatch[name] else 0 for name in ("row3", "stu"))
+    supply = block.get("agv_supply", {"warn_low_v": SUPPLY_WARN_LOW_V, "trip_low_v": SUPPLY_TRIP_LOW_V})
+    warn_low = _number(supply, "warn_low_v", "calling.agv_supply", 1)
+    trip_low = _number(supply, "trip_low_v", "calling.agv_supply", 1)
+    if trip_low >= warn_low:
+        raise ConfigError("calling.agv_supply.trip_low_v: must be below warn_low_v")
     if send_orders and not mqtt_enabled:
         raise ConfigError("calling.dispatch.send_orders needs calling.mqtt.enabled")
     username, password = _credentials(mqtt, app_dir) if mqtt_enabled else ("", "")
@@ -368,6 +384,7 @@ def parse(config, app_dir):
         blink_on_s=blink_on, blink_off_s=blink_off, cycle_warn=cycle_warn,
         buttons=buttons, leds=leds, machines=machines, owner=owner, username=username, password=password,
         row3_calls=row3_calls, stu_calls=stu_calls, row3_pair_wait_s=row3_pair_wait, stu_pair_wait_s=stu_pair_wait,
+        supply_warn_low_v=warn_low, supply_trip_low_v=trip_low,
     )
 
 

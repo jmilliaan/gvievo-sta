@@ -172,6 +172,10 @@
       "blink_on_s": 1.0,
       "blink_off_s": 1.0,
       "cycle_warn": 0
+    },
+    "agv_supply": {
+      "warn_low_v": 48.0,
+      "trip_low_v": 46.0
     }
   }
 }

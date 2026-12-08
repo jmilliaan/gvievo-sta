@@ -107,7 +107,12 @@ class Traffic:
         self.z1_holds = {}    # serial: {"order_id", "reason", "since"}: Z1 held until an operator clears it
         self.z1_cleared = {}  # serial: the orderId an operator last cleared, so that its state does not re-raise it
         self.z1_forced = {}   # serial: the orderId whose Z1 "leaving" an operator forced free
+        # serial: (orderId, ATT status, active) from its last state with an orderId. Saved since the hardening plan
+        # (H1), so that after a station restart an AGV that was leaving home still holds Z1, and one that restarted
+        # meanwhile still raises the "restarted" operator hold.
+        self.tracked = {}
         # Not saved.
+        self.unseen = {}       # serial: why Z1 is held for an AGV with no state since start (H1, see restart_holds)
         self.link_broken = False
         self.requests = {}     # requestId: _Request, for entries listed REQUESTED
         self.last_sent = {}    # (serial, requestId): (grantType, t)
@@ -118,7 +123,6 @@ class Traffic:
         self.connection = {}   # serial: newest connectionState
         self.offline_since = {}  # serial: when it stopped being ONLINE
         self.finished_at = {}  # (serial, orderId): first state showing <orderId>:ATT FINISHED
-        self.tracked = {}      # serial: (orderId, ATT status, active) from its last state with an orderId
         self.leaving_since = {}  # (serial, orderId): first state showing it on its way out, ATT not FINISHED
         self.revoked_at = {}   # (serial, requestId): when REVOKED was decided; a restart counts from start_t
         self.start_t = start_t
@@ -142,6 +146,7 @@ class Traffic:
             "z1_holds": {serial: dict(hold) for serial, hold in self.z1_holds.items()},
             "z1_cleared": dict(self.z1_cleared),
             "z1_forced": dict(self.z1_forced),
+            "z1_tracked": {serial: list(item) for serial, item in self.tracked.items()},
         }
 
     def _load(self, doc):
@@ -158,6 +163,37 @@ class Traffic:
         self.z1_cleared = {serial: order_id for serial, order_id in doc["z1_cleared"].items() if serial in self.homes}
         self.z1_forced = {serial: order_id for serial, order_id in doc.get("z1_forced", {}).items()
                           if serial in self.homes}
+        tracked = doc.get("z1_tracked", {})  # absent in a file saved before H1
+        if not isinstance(tracked, dict):
+            raise ValueError(f"z1_tracked is {tracked!r}")
+        for serial, item in tracked.items():
+            if not (isinstance(item, list) and len(item) == 3 and isinstance(item[0], str) and item[0]
+                    and (item[1] is None or isinstance(item[1], str)) and isinstance(item[2], bool)):
+                raise ValueError(f"z1_tracked {serial}: {item!r}")
+            if serial in self.homes:
+                self.tracked[serial] = tuple(item)
+
+    def restart_holds(self, trips):
+        """H1 of the hardening plan: Z1 after a station restart, before an AGV has sent its first state. Without this,
+        z1() reads an AGV with no state as clear, so an AGV that was leaving home when the station stopped, and is
+        silent now (Wi-Fi), or just slower to report than the other, would not hold Z1.
+
+        `trips`: {serial: orderId} of the calls in calls.json the AGV has accepted (shown) and not finished. Held as
+        the station would hold it with states: while it was leaving home (its saved ATT not FINISHED), or while it
+        has a trip open that it was not seen past ATT on. An AGV saved as clear with no open trip is clear, so an AGV
+        switched off overnight does not hold the other one. The hold ends with its first state, or an operator
+        clears it after the startup wait."""
+        for serial in self.serials:
+            last = self.tracked.get(serial)
+            trip = trips.get(serial)
+            if last and last[2] and last[1] != "FINISHED":
+                why = f"no state from {serial} since the station restarted; it was leaving home ({last[0]})"
+            elif trip and not (last and last[0] == trip and last[1] == "FINISHED"):
+                why = f"no state from {serial} since the station restarted; it has trip {trip} open"
+            else:
+                continue
+            self.unseen[serial] = why
+            self.log("z1_unseen_hold", serial=serial, reason=why)
 
     @classmethod
     def parse_saved(cls, doc):
@@ -194,6 +230,8 @@ class Traffic:
         self.docs[serial] = doc
         self.state_t[serial] = t
         self.seen.add(serial)
+        if self.unseen.pop(serial, None):  # from here its states decide Z1, starting with this one (H1)
+            self.log("z1_unseen_resolved", serial=serial, order_id=doc["orderId"])
         self._track_z1(serial, doc, t)
         out = []
         listed = {}
@@ -419,9 +457,14 @@ class Traffic:
                                                                "may stand anywhere between its bay and ATT")
             if machines and active and att != "FINISHED":
                 self.leaving_since.setdefault((serial, order_id), t)
-            self.tracked[serial] = (order_id, att, active and bool(machines))
+            now_tracked = (order_id, att, active and bool(machines))
+            if self.tracked.get(serial) != now_tracked:  # saved (H1), but only when it changes: not at every state
+                self.tracked[serial] = now_tracked
+                self._changed()
             return
         before = self.tracked.pop(serial, None)
+        if before:
+            self._changed()
         if before and before[2] and before[1] != "FINISHED":
             self._hold_z1(serial, before[0], "restarted", f"{serial} restarted mid-order before it left ATT")
 
@@ -442,6 +485,9 @@ class Traffic:
         doc = self.docs.get(serial)
         if order_out and (doc is None or doc["orderId"] != order_out):
             return True, f"order {order_out} sent, not yet shown by {serial}", False, "order_out"
+        if doc is None and serial in self.unseen:
+            # The operator may clear it once the startup wait is over: until then a state normally ends it first.
+            return True, self.unseen[serial], now - self.start_t >= contract.STARTUP_WAIT_S, "unseen"
         if doc is None or not doc["orderId"]:
             return False, "", False, ""
         order_id = doc["orderId"]
@@ -477,6 +523,12 @@ class Traffic:
     # -- operator actions (13.8) -----------------------------------------------
     def clear_z1(self, serial):
         hold = self.z1_holds.pop(serial, None)
+        if hold is None and serial in self.unseen and serial not in self.docs:
+            # H1: an operator checked that this silent AGV is not between home and ATT. Not saved: after another
+            # restart the station again cannot know, and holds again.
+            why = self.unseen.pop(serial)
+            self.log("z1_cleared", serial=serial, order_id=None, reason=why)
+            return True, ""
         if hold is None:
             return False, f"Z1 of {serial} has no hold to clear"
         self.z1_cleared[serial] = hold["order_id"]

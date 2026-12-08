@@ -178,6 +178,10 @@ class Station:
         except (ValueError, KeyError, TypeError) as error:
             traffic_problem = f"{self.traffic_path.name}: {error}"
             self.traffic = tr.Traffic(cc.agvs, self.clock(), None, log=self.log.event)
+        # Hardening plan H1: until an AGV's first state, Z1 is held for it if it was leaving home or has an accepted
+        # trip open. An order formed but not shown yet is held already, by _orders_out.
+        self.traffic.restart_holds({call.agv: call.order_id for call in self.calls.open_calls()
+                                    if call.agv and call.order_id and call.shown})
         if traffic_problem:
             # Nothing remembered: CLUSTER is rebuilt from the AGVs' GRANTED entries (13.9), but a saved operator
             # hold is lost, so an operator checks the floor.
@@ -1018,6 +1022,7 @@ class Station:
             "not_free_reasons": self._not_free(view, self.calls.open_calls(), now),
             "order_id": "", "last_node_id": "", "driving": False, "trolley": "unknown",
             "field_violation": None, "emergency_stop": None, "errors": [],
+            "supply_v": None, "supply_reason": "link",
         }
         row["free"] = not row["not_free_reasons"]
         current, trip = self._current_and_trip([x for x in self.calls.open_calls() if x.agv == serial])
@@ -1032,7 +1037,21 @@ class Station:
                 field_violation=safety.get("fieldViolation"), emergency_stop=safety.get("activeEmergencyStop"),
                 errors=[self._error_row(error) for error in state["errors"]],
             )
+            if link == "fresh":
+                row["supply_v"], row["supply_reason"] = self._supply(state["powerSupply"])
         return row
+
+    @staticmethod
+    def _supply(power):
+        """(volts, reason) from powerSupply.batteryVoltage: the lower drive bus voltage (owner, 2026-12-03). Display
+        only. stateOfCharge and charging are placeholders and are never read. An AGV that leaves the key out has no
+        reading newer than 10 s, or has not been updated yet."""
+        if not isinstance(power, dict) or "batteryVoltage" not in power:
+            return None, "absent"
+        value = power["batteryVoltage"]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value < 100:
+            return None, "bad"  # NaN fails the range check too
+        return round(float(value), 1), "ok"
 
     @staticmethod
     def _error_row(error):
@@ -1090,4 +1109,5 @@ class Station:
             "banners": [dict(b) for b in self.calls.banners],
             "alerts": self._alerts(),
             "traffic": self.traffic.snapshot(now, self._orders_out()),
+            "supply_limits": {"warn_low_v": self.cc.supply_warn_low_v, "trip_low_v": self.cc.supply_trip_low_v},
         }

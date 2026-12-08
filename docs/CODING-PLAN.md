@@ -630,7 +630,7 @@ wrong:
 | `AGV_HOLD` and `fieldViolation` | Never change the call state. Shown beside it |
 | `START_REFUSED` | Never changes the call state. The reason is shown (section 14.5) |
 | AGV plan R2 | The real abort message also carries `AGV_FAULT` and a `FAULT` reason. Row 5 reads the same with or without them. Test both |
-| `powerSupply` | Ignored and never displayed (contract section 5) |
+| `powerSupply` | `stateOfCharge` and `charging` ignored and never displayed (contract section 5). `batteryVoltage`, when sent, is displayed only, as the AGV's drive voltage (owner, 2026-12-03, section 14 below). The station decides nothing from it |
 | `loads` | Displayed only: three values, "no trolley", "trolley", "unknown". The station takes no decision from it |
 
 The table is pinned twice: `test_mapping_every_contract_example` runs each JSON example of contract 6.2
@@ -1261,9 +1261,22 @@ type is unknown on an adopted call, so the instruction becomes "Type unknown: as
 | Sending stopped on a call (`send_stop`) | Red banner, text in 8.2 or 6.3, naming the call. `[Acknowledge]` | Row marked "not sending". Calls behind it marked "waiting behind MRU3" | Unchanged, so it keeps blinking |
 | `station-core` dead (`{"core":"dead"}`, section 3.4) | `STATION NOT RUNNING`, red | Greyed with dashed border, no current call or queue shown. "Calls are not being handled. Restart the station" | All unknown |
 
-A frozen call never looks live: it has the "AGV link lost" text and a dashed border. `powerSupply` is never shown
-(contract section 5). `activeEmergencyStop` is shown only when `MANUAL`, as "hold: E-stop pressed or not yet restarted", since
-`NONE` does not prove that no E-stop is pressed (contract section 5). Never display "E-stop clear". An `AGV_HOLD`
+A frozen call never looks live: it has the "AGV link lost" text and a dashed border. `stateOfCharge` and `charging`
+are never shown (contract section 5). `activeEmergencyStop` is shown only when `MANUAL`, as "hold: E-stop pressed or not yet restarted", since
+`NONE` does not prove that no E-stop is pressed (contract section 5). Never display "E-stop clear".
+
+**Drive voltage (owner, 2026-12-03; docs/plans/AGV-VOLTAGE-PLAN.md).** `powerSupply.batteryVoltage` is the lower of the
+AGV's two drive bus voltages (40A4h, 0.1 V), up to about 22 s old while driving. It appears as one chip per AGV at the
+right of the "Lalu lintas HOME" title, AGV1 first:
+
+- green: at or above `calling.agv_supply.warn_low_v` (48.0);
+- amber, "rendah": below it;
+- red, "isi baterai, tidak bisa start": below `trip_low_v` (46.0, still the AGVs' placeholder).
+
+While the AGV drives, the chip is neutral with "(jalan)", because the voltage sags under load. A link that is not fresh
+shows a red "-- V": a stale voltage is never shown. An AGV that leaves the key out shows "-- V (tidak dikirim)". The
+limits copy the AGV profiles' `monitor.bus_v_warn_low` and `bus_v_trip_low`; change them together. Display only.
+ An `AGV_HOLD`
 with `holdCause` `estop` reads "AGV hold after E-stop: release it, press Reset, then Start on the AGV", and `chain`
 reads "AGV hold: drives lost power with the E-stop not pressed (safety chain): press Start on the AGV". Any other
 cause is shown raw as "AGV hold: <cause>" (AGV, 2026-11-16).
@@ -1316,6 +1329,12 @@ order held back (contract 11.3). That is correct, and the text says so plainly.
 The page keeps its single poll of `/api/state` at `POLL_MS` 200. Add `calling` to the same reply, so the IO view and the
 calls view can never disagree about server liveness. Rebuild rows only on change, so a cancel button does not move under
 a finger.
+
+**Auto reload (owner, 2026-12-03).** After a station restart, the kiosk kept running its old screen code. With calling
+on, each `/api/state` reply now carries `X-Page-Version`, a 12-character hash of `web/index.html` as it is on disk; it
+is hashed again only when the file's time or size changes. The page remembers the first version it sees and reloads
+itself when a later reply names a different one. A station restart with an unchanged page does not reload it. With
+calling off there is no header, so the monitor's reply stays exactly as it was (`test_monitor_unchanged`).
 
 ## 15. HTTP API
 

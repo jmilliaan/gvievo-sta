@@ -47,6 +47,7 @@ def test_state_reply_is_exactly_todays_shape_when_calling_off(monitor):
     wait_until(lambda: get_state(url)["modules"][0]["di"][3], what="DI 3 on")
     state = get_state(url)
     assert set(state) == {"modules"}
+    assert urllib.request.urlopen(url + "/api/state", timeout=5).headers.get("X-Page-Version") is None
     for module in state["modules"]:
         assert set(module) == TODAY_KEYS
         assert len(module["di"]) == 16 and len(module["do"]) == 12

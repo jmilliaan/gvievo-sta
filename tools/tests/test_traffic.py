@@ -764,3 +764,165 @@ def test_an_order_sent_before_a_station_restart_still_holds_z1(tmp_path):
         assert "Z1_HELD" in reasons(second, "agv2")
     finally:
         second.close()
+
+
+# -- Hardening plan H1: Z1 across a station restart, before an AGV's first state --------------------------------------
+def restarted(tmp_path, before=None):
+    """A second station on the first one's saved state, linked, with agv2's state in and agv1 not heard from yet."""
+    second = Rig(tmp_path, keep_state=True, before=before, mqtt=True, send_orders=True, edit=split)
+    second.feed(connect(second))
+    feed(second, "agv2")
+    return second
+
+
+def first_station(tmp_path, *stages):
+    """agv1 takes an MRU1 trip and reports `stages`; the station then stops. Returns the orderId."""
+    first = Rig(tmp_path, mqtt=True, send_orders=True, edit=split)
+    try:
+        first.feed(connect(first))
+        feed(first, "agv1")
+        feed(first, "agv2")
+        o = press(first, "MRU1").order_id
+        for stage in stages:
+            feed(first, "agv1", doc=trip_doc(stage, o))
+        return o
+    finally:
+        first.close()
+
+
+def z1_of(rig, serial):
+    return {row["serial"]: row for row in cluster(rig)["z1"]}[serial]
+
+
+def test_an_agv_leaving_home_when_the_station_restarted_holds_z1_while_it_is_silent(tmp_path):
+    first_station(tmp_path, "AT_PICKUP")  # accepted, waiting at ATT: in Z1
+    second = restarted(tmp_path)
+    try:
+        assert "Z1_HELD" in reasons(second, "agv2")
+        z1 = z1_of(second, "agv1")
+        assert z1["kind"] == "unseen" and "it was leaving home" in z1["reason"]
+        assert not z1["operator"]  # during the startup wait a state normally settles it
+        second.clock.advance(120)  # still silent: Wi-Fi down
+        feed(second, "agv2")
+        assert "Z1_HELD" in reasons(second, "agv2")  # time never clears it
+        assert z1_of(second, "agv1")["operator"]
+        assert command(second, "z1_clear", "agv1") == (200, {"ok": True})
+        assert "Z1_HELD" not in reasons(second, "agv2")
+        assert any(e["event"] == "z1_unseen_hold" and e["serial"] == "agv1" for e in second.log_events())
+    finally:
+        second.close()
+
+
+def test_its_first_state_after_the_restart_decides_z1(tmp_path):
+    o = first_station(tmp_path, "AT_PICKUP")
+    second = restarted(tmp_path)
+    try:
+        feed(second, "agv1", doc=trip_doc("AT_PICKUP", o))  # still leaving: held as before, now from its state
+        assert z1_of(second, "agv1")["kind"] == "leaving"
+        feed(second, "agv1", doc=trip_doc("TO_MACHINE", o))  # past ATT
+        second.clock.advance(contract.Z1_SETTLE_S)
+        feed(second, "agv2")
+        assert "Z1_HELD" not in reasons(second, "agv2")
+        assert any(e["event"] == "z1_unseen_resolved" for e in second.log_events())
+    finally:
+        second.close()
+
+
+def test_an_agv_that_also_restarted_meanwhile_raises_the_restarted_operator_hold(tmp_path):
+    """Advisor's gap: its first state has orderId "". Without the saved tracked order, z1() would read it as clear."""
+    first_station(tmp_path, "AT_PICKUP")
+    second = restarted(tmp_path)
+    try:
+        feed(second, "agv1", header=1)  # idle, orderId ""
+        z1 = z1_of(second, "agv1")
+        assert z1["held"] and z1["operator"] and z1["kind"] == "restarted"
+        assert "Z1_HELD" in reasons(second, "agv2")
+    finally:
+        second.close()
+
+
+def test_an_agv_seen_past_att_with_its_trip_still_open_does_not_hold_z1(tmp_path):
+    first_station(tmp_path, "AT_PICKUP", "TO_MACHINE")
+    second = restarted(tmp_path)
+    try:
+        assert "Z1_HELD" not in reasons(second, "agv2")
+        assert not z1_of(second, "agv1")["held"]
+    finally:
+        second.close()
+
+
+def test_an_idle_agv_with_no_trip_does_not_hold_z1_after_a_restart(tmp_path):
+    first = Rig(tmp_path, mqtt=True, send_orders=True, edit=split)
+    first.feed(connect(first))
+    feed(first, "agv1")
+    feed(first, "agv2")
+    first.close()
+    second = restarted(tmp_path)  # agv1 switched off overnight
+    try:
+        assert "Z1_HELD" not in reasons(second, "agv2")
+    finally:
+        second.close()
+
+
+def drop_traffic_file(tmp_path):
+    (tmp_path / "state" / "traffic.json").unlink()
+
+
+def strip_tracked(tmp_path):
+    path = tmp_path / "state" / "traffic.json"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    del doc["z1_tracked"]
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+
+@pytest.mark.parametrize("before", [drop_traffic_file, strip_tracked])
+def test_with_no_saved_tracking_an_open_trip_still_holds_z1(tmp_path, before):
+    """traffic.json missing, or saved before H1: calls.json alone still shows agv1 has a trip it accepted."""
+    first_station(tmp_path, "AT_PICKUP")
+    second = restarted(tmp_path, before=lambda: before(tmp_path))
+    try:
+        z1 = z1_of(second, "agv1")
+        assert z1["held"] and z1["kind"] == "unseen" and "has trip" in z1["reason"]
+        assert not any(e["event"] == "load_bad" for e in second.log_events())
+    finally:
+        second.close()
+
+
+def test_a_bad_saved_tracking_entry_is_a_load_problem(tmp_path):
+    first_station(tmp_path, "AT_PICKUP")
+
+    def corrupt():
+        path = tmp_path / "state" / "traffic.json"
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        doc["z1_tracked"]["agv1"] = ["MRU1-x", None]
+        path.write_text(json.dumps(doc), encoding="utf-8")
+
+    second = restarted(tmp_path, before=corrupt)
+    try:
+        assert any(e["event"] == "load_bad" and "z1_tracked" in e["error"] for e in second.log_events())
+        assert z1_of(second, "agv1")["held"]  # calls.json still holds it
+    finally:
+        second.close()
+
+
+def test_the_tracked_order_is_saved_only_when_it_changes():
+    traffic = tr.Traffic([AGV], 0.0)
+    doc = state("agv2", doc=trip_doc("AT_PICKUP", "MRU3-20261124T100000"))
+    traffic.on_state("agv2", doc, 1.0, True)
+    assert traffic.dirty and traffic.to_dict()["z1_tracked"] == {
+        "agv2": ["MRU3-20261124T100000", "RUNNING", True]}
+    traffic.dirty = False
+    traffic.on_state("agv2", dict(doc, headerId=doc["headerId"] + 1), 2.0, True)
+    assert not traffic.dirty  # the same order and ATT: no save at every 1 Hz state
+    traffic.on_state("agv2", state("agv2", doc=trip_doc("TO_MACHINE", "MRU3-20261124T100000")), 3.0, True)
+    assert traffic.dirty
+
+
+def test_a_file_saved_with_tracking_loads_in_a_station_that_predates_it():
+    """Rollback (ground rule 7): the old _load reads only the keys it knows, so the extra key must not matter."""
+    traffic = tr.Traffic([AGV], 0.0)
+    traffic.on_state("agv2", state("agv2", doc=trip_doc("AT_PICKUP", "MRU3-20261124T100000")), 1.0, True)
+    saved = json.loads(json.dumps(traffic.to_dict()))
+    assert tr.Traffic.parse_saved(saved) is saved
+    again = tr.Traffic([AGV], 0.0, saved)
+    assert again.tracked == {"agv2": ("MRU3-20261124T100000", "RUNNING", True)}

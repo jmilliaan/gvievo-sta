@@ -34,6 +34,8 @@ Ubuntu's own Python 3 (3.10 on 22.04), with no venv. The monitor uses only the s
 python3 app.py
 ```
 
+To check the config and the saved state without starting anything, run `python3 app.py --check`. It only reads, so it is safe while the station runs, and it exits 1 on an error (`ERROR`). `WARN` lines do not stop a start. The launcher and the service run it before every start.
+
 Then open http://127.0.0.1:8080. To start the whole station, use `scripts/start-station.sh` (see Files). On the old Windows PC the same code ran as `python3.11 app.py`, because `python` there may be a Microsoft Store stub.
 
 The page shows every channel of every module:
@@ -72,6 +74,14 @@ The `calling` block is all off as shipped:
 A button press queues one call per machine, first come, first served. The trolley type is shown on the screen and never sent to the AGV. The call ends when the AGV is home.
 
 **On the screen:** a call waiting in the queue can be cancelled. A red banner needs a person: read it, act, then press Acknowledge.
+
+**Screen tabs:** **Operasi** is the operator's page: the current call with its trolley types, why an AGV is not going,
+the queue, and a low voltage. The other tabs are Lalu lintas, Status, Mesin, IO and Riwayat.
+- Banners, alerts and "Lalu lintas perlu tindakan" show on every tab.
+- A tab with something wrong in it shows a badge.
+- After 30 s without a touch the screen returns to Operasi.
+
+See `docs/plans/WEB-PAGES-PLAN.md`.
 
 **If a trip aborts:** the AGV may be anywhere and may be holding a trolley. Recover it by hand. The machine must press again, because nothing is retried. Acknowledging only clears the banner.
 

@@ -1,4 +1,6 @@
-"""Web page showing live IO, and station calls when enabled. Run: python3.11 app.py [config.json]"""
+"""Web page showing live IO, and station calls when enabled. Run: python3 app.py [config.json]
+Check the config and the saved state without starting anything: python3 app.py --check [config.json]"""
+import hashlib
 import ipaddress
 import json
 import queue
@@ -10,6 +12,7 @@ from pathlib import Path
 from engine import Engine, load_config
 
 HERE = Path(__file__).resolve().parent
+PAGE = HERE / "web" / "index.html"
 MAX_BODY = 1024
 DRAIN_LIMIT = 65536
 # Every route there is. None switches an output. Only go makes an order leave sooner: it ends the pair wait of a
@@ -45,24 +48,43 @@ _POST_PATHS = (
 ADD_PATH = "/api/calls/add"
 
 
+_page_seen = {}
+
+
+def page_version(path=None):
+    """A short hash of the page as it is on disk now. With calling on, /api/state carries it as X-Page-Version, and the
+    page reloads itself when it changes (owner, 2026-12-03: after a station restart the kiosk kept running the old
+    screen code). Hashed again only when the file's time or size changes, since the page polls 5 times a second."""
+    path = path or PAGE
+    stat = path.stat()
+    key = (str(path), stat.st_mtime_ns, stat.st_size)
+    if _page_seen.get("key") != key:
+        _page_seen.update(key=key, version=hashlib.sha256(path.read_bytes()).hexdigest()[:12])
+    return _page_seen["version"]
+
+
 def make_handler(engine, station=None, host=None, port=None):
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path == "/":
-                self._send((HERE / "web" / "index.html").read_bytes(), "text/html; charset=utf-8")
+                self._send(PAGE.read_bytes(), "text/html; charset=utf-8")
             elif self.path == "/api/state":
                 state = engine.snapshot()
-                if station is not None:
+                extra = {}
+                if station is not None:  # with calling off, the monitor's reply stays exactly as it was
                     state["calling"] = station.public_calling()
-                self._send(json.dumps(state).encode(), "application/json")
+                    extra["X-Page-Version"] = page_version()
+                self._send(json.dumps(state).encode(), "application/json", extra=extra)
             else:
                 self.send_error(404)
 
-        def _send(self, body, content_type, status=200):
+        def _send(self, body, content_type, status=200, extra=None):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            for name, value in (extra or {}).items():
+                self.send_header(name, value)
             self.end_headers()
             self.wfile.write(body)
 
@@ -194,6 +216,10 @@ def _is_loopback(host):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--check":  # reads only: safe while the station runs (station/check.py)
+        from station import check
+
+        sys.exit(check.main(sys.argv[2] if len(sys.argv) > 2 else HERE / "config.json", HERE))
     config = load_config(sys.argv[1] if len(sys.argv) > 1 else HERE / "config.json")
     station, lock = (None, None)
     if config.get("calling", {}).get("enabled") is True:

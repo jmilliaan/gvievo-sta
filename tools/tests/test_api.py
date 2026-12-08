@@ -124,6 +124,26 @@ def test_post_routes_501_when_calling_off(tmp_path):
     httpd.server_close()
 
 
+def test_state_names_the_page_on_disk(server):
+    """Owner, 2026-12-03: the page reloads itself when this changes, e.g. after a station restart with a new page."""
+    conn = http.client.HTTPConnection("127.0.0.1", server.port, timeout=5)
+    conn.request("GET", "/api/state")
+    reply = conn.getresponse()
+    reply.read()
+    conn.close()
+    assert reply.getheader("X-Page-Version") == app.page_version()
+    assert len(app.page_version()) == 12
+
+
+def test_the_page_version_follows_the_file(tmp_path):
+    page = tmp_path / "index.html"
+    page.write_text("<p>one</p>", encoding="utf-8")
+    first = app.page_version(page)
+    assert app.page_version(page) == first
+    page.write_text("<p>two, longer</p>", encoding="utf-8")
+    assert app.page_version(page) != first
+
+
 def test_state_has_calling_when_on(server):
     status, data = server.request("GET", "/api/state")
     doc = json.loads(data)

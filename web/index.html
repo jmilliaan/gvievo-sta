@@ -32,6 +32,7 @@
     --mono: "IBM Plex Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
   }
   * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
   body {
     background: var(--bg);
     color: var(--ink);
@@ -41,12 +42,26 @@
   header {
     display: flex;
     justify-content: space-between;
-    align-items: baseline;
+    align-items: center;
+    gap: 8px 16px;
     margin-bottom: 8px;
   }
   h1 { font: 700 18px var(--head); text-transform: uppercase; }
   #summary { font: 600 14px var(--mono); }
   #summary.bad { color: var(--bad); }
+
+  /* ---- tabs (docs/plans/WEB-PAGES-PLAN.md): Operasi is the operator's page, the rest is for whoever looks deeper */
+  #tabs { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+  #tabs button { min-height: 48px; padding: 4px 18px; font: 700 16px var(--head); text-transform: uppercase; }
+  #tabs button[aria-selected="true"] { background: var(--ink); color: #fff; }
+  .badge { display: inline-block; min-width: 24px; margin-left: 8px; padding: 1px 6px; border-radius: 12px;
+    font: 700 14px var(--mono); text-align: center; }
+  .badge:empty { display: none; }
+  .badge.bad { background: var(--bad); color: #fff; }
+  .badge.warn { background: var(--do); color: #000; }
+  .page { margin-top: 2px; }
+  .notices { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 10px; font-size: 17px; }
+  .notices:empty { display: none; }
 
   /* ---- IO view ---- */
   #modules {
@@ -94,11 +109,9 @@
   .do .signal.on .lamp { background: var(--do); }
   .offline .name { color: var(--muted); }
   .offline .lamp { background: none; border: 1px dashed var(--muted); }
-  details > summary { cursor: pointer; font: 700 15px var(--head); text-transform: uppercase; margin-bottom: 8px; }
 
   /* ---- Calls view ---- */
   #calling { margin-bottom: 14px; }
-  #calling[hidden], summary[hidden] { display: none; }
 
   .tag-ok, .tag-warn, .tag-bad { display: inline-block; padding: 3px 9px; border: 2px solid; font-weight: 700; }
   .tag-ok { background: var(--di-tint); border-color: var(--di); color: var(--ok-ink); }
@@ -121,10 +134,15 @@
 
   /* Traffic at HOME (contract v1.6): one line per fact, and a button only where an operator must act. */
   .traffic { background: var(--panel); border: 2px solid var(--ink); padding: 8px 12px; margin-bottom: 10px; }
+  .traffic-off { font-size: 17px; font-weight: 600; color: var(--ink-2); margin-top: 6px; }
   .traffic-title { font: 700 18px var(--head); text-transform: uppercase; margin-right: 8px; }
   .traffic-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 6px;
     font-size: 17px; font-weight: 600; }
   .traffic-note { font-size: 15px; font-weight: 600; margin-top: 6px; }
+  /* Each AGV's drive voltage, right of the title (owner, 2026-12-03). Display only. */
+  .traffic-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+  .traffic-power { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-left: auto; font-size: 17px; }
+  .tag-plain { display: inline-block; padding: 3px 9px; border: 2px solid var(--ink); font-weight: 700; }
 
   button {
     min-height: 40px; padding: 4px 16px;
@@ -216,10 +234,21 @@
   .machine-words { font-size: 14px; font-weight: 600; margin-top: 3px; overflow-wrap: anywhere; }
   .machine.bad .machine-words { color: var(--bad); font-weight: 700; }
 
-  #recent { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 10px; padding: 7px 12px; font-size: 14px; font-weight: 600; }
-  #recent:empty { display: none; }
-  .recent-title { font: 700 13px var(--head); text-transform: uppercase; }
-  .recent-item { color: var(--ink-2); }
+  /* Riwayat: the calls the station keeps after they end, newest first */
+  .recent-row { display: grid; grid-template-columns: 48px minmax(0, 16em) 6em 4em minmax(0, 1fr); align-items: center;
+    gap: 4px 14px; padding: 6px 0; font-size: 16px; font-weight: 600; }
+  .recent-row + .recent-row { border-top: 2px solid var(--line); }
+  .recent-row .queue-type { font-size: 24px; min-width: 40px; }
+  .recent-when, .recent-agv { font: 600 15px var(--mono); color: var(--ink-2); }
+  .recent-row.aborted .recent-state { color: var(--bad); font-weight: 700; }
+  .recent-row.cancelled .recent-state { color: var(--warn-ink); font-weight: 700; }
+
+  /* Status: one card per AGV */
+  #strip:empty { display: none; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 10px; }
+  .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin-top: 10px; font-size: 15px; }
+  .kv dt { color: var(--ink-2); font-weight: 600; }
+  .kv dd { font-weight: 700; overflow-wrap: anywhere; }
 
   @media (max-width: 820px) {
     .call-grid { grid-template-columns: minmax(0, 1fr); }
@@ -231,41 +260,67 @@
     .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .queue-row { grid-template-columns: auto minmax(0, 1fr); }
     .queue-row button { grid-column: 1 / -1; }
+    .recent-row { grid-template-columns: auto minmax(0, 1fr) auto; }
   }
 </style>
 </head>
 <body>
 <header>
   <h1>DIO Monitor</h1>
+  <nav id="tabs" hidden>
+    <button data-tab="operasi">Operasi<span class="badge"></span></button>
+    <button data-tab="lalu-lintas">Lalu lintas<span class="badge"></span></button>
+    <button data-tab="status">Status<span class="badge"></span></button>
+    <button data-tab="mesin">Mesin<span class="badge"></span></button>
+    <button data-tab="io">IO<span class="badge"></span></button>
+    <button data-tab="riwayat">Riwayat<span class="badge"></span></button>
+  </nav>
   <span id="summary"></span>
 </header>
 <section id="calling" hidden>
-  <div id="strip"></div>
-  <div id="alerts"></div>
-  <div id="banners"></div>
-  <div id="traffic" class="traffic" hidden></div>
-  <div class="call-grid">
-    <div id="currents" class="currents"><div id="current" class="panel current-panel"></div></div>
-    <div class="side">
-      <div class="panel">
-        <div class="bar">Antrian</div>
-        <div class="panel-body">
-          <div id="queue"></div>
-          <div id="post-note"></div>
+  <!-- On every tab: what needs someone now (plan section 3) -->
+  <div id="global">
+    <div id="dead"></div>
+    <div id="alerts"></div>
+    <div id="banners"></div>
+    <div id="attention"></div>
+    <div id="post-note"></div>
+  </div>
+  <section class="page" data-tab="operasi">
+    <div id="power-low" class="notices"></div>
+    <div class="call-grid">
+      <div id="currents" class="currents"><div id="current" class="panel current-panel"></div></div>
+      <div class="side">
+        <div class="panel">
+          <div class="bar">Antrian</div>
+          <div class="panel-body"><div id="queue"></div></div>
         </div>
       </div>
-      <div class="panel">
-        <div class="bar">Mesin</div>
-        <div class="panel-body"><div id="machines"></div></div>
-      </div>
     </div>
-  </div>
-  <div id="recent" class="panel"></div>
+  </section>
+  <section class="page" data-tab="lalu-lintas" hidden>
+    <div id="traffic" class="traffic"></div>
+  </section>
+  <section class="page" data-tab="status" hidden>
+    <div id="strip"></div>
+    <div id="agv-cards" class="cards"></div>
+  </section>
+  <section class="page" data-tab="mesin" hidden>
+    <div class="panel">
+      <div class="bar">Mesin</div>
+      <div class="panel-body"><div id="machines"></div></div>
+    </div>
+  </section>
+  <section class="page" data-tab="riwayat" hidden>
+    <div class="panel">
+      <div class="bar">Riwayat</div>
+      <div class="panel-body"><div id="recent"></div></div>
+    </div>
+  </section>
 </section>
-<details id="io-view" open>
-  <summary id="io-summary" hidden>IO view</summary>
+<section id="io-view">
   <main id="modules"></main>
-</details>
+</section>
 <script>
   const POLL_MS = 200;
   const container = document.getElementById("modules");
@@ -332,7 +387,63 @@
   const recentBox = document.getElementById("recent");
   const postNote = document.getElementById("post-note");
   const trafficBox = document.getElementById("traffic");
+  const powerBox = element("span", "traffic-power");  // kept across traffic rebuilds, filled by showPower
+  const deadBox = document.getElementById("dead");
+  const attentionBox = document.getElementById("attention");
+  const powerLowBox = document.getElementById("power-low");
+  const agvCards = document.getElementById("agv-cards");
+  const tabsNav = document.getElementById("tabs");
+  const ioView = document.getElementById("io-view");
   const lastBuilt = {};
+
+  // --- Tabs (docs/plans/WEB-PAGES-PLAN.md) --------------------------------
+  // Operasi holds only what the operator acts on. What needs someone now is in the global zone on every tab, and every
+  // other tab shows a badge when something in it is wrong, so no problem hides behind a tab.
+  const TABS = ["operasi", "lalu-lintas", "status", "mesin", "io", "riwayat"];
+  // Owner, 2026-12-08: back to Operasi after 30 s without a touch. For 1 s after that switch a tap is swallowed, so
+  // that a finger already on its way never lands on a button of Operasi (Kirim sekarang does not ask first).
+  const IDLE_RETURN_MS = 30000;
+  const TAP_GUARD_MS = 1000;
+  let tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "operasi";
+  let lastTouch = performance.now();
+  let guardUntil = 0;
+
+  function applyTab() {
+    const tabbed = !tabsNav.hidden;  // with calling off there are no tabs: the page is the IO view alone
+    for (const page of calling.querySelectorAll(".page")) page.hidden = page.dataset.tab !== tab;
+    for (const button of tabsNav.querySelectorAll("button")) {
+      button.setAttribute("aria-selected", String(button.dataset.tab === tab));
+    }
+    ioView.hidden = tabbed && tab !== "io";
+  }
+
+  function showTab(name, auto = false) {
+    tab = name;
+    // In the address, so that the reload after a page change (X-Page-Version) stays on this tab.
+    history.replaceState(null, "", location.pathname + location.search + (name === "operasi" ? "" : `#${name}`));
+    applyTab();
+    if (auto) guardUntil = performance.now() + TAP_GUARD_MS;
+  }
+
+  function setBadge(name, count, kind) {
+    const badge = tabsNav.querySelector(`button[data-tab="${name}"] .badge`);
+    badge.textContent = count ? String(count) : "";
+    badge.className = `badge ${count ? kind : ""}`;
+  }
+
+  for (const button of tabsNav.querySelectorAll("button")) button.onclick = () => showTab(button.dataset.tab);
+  for (const kind of ["pointerdown", "keydown", "wheel"]) {
+    document.addEventListener(kind, () => { lastTouch = performance.now(); }, true);
+  }
+  document.addEventListener("click", (event) => {
+    if (performance.now() < guardUntil) {
+      event.stopPropagation();
+      event.preventDefault();
+    }
+  }, true);
+  setInterval(() => {
+    if (!tabsNav.hidden && tab !== "operasi" && performance.now() - lastTouch >= IDLE_RETURN_MS) showTab("operasi", true);
+  }, 1000);
 
   const STATE_LABEL = {
     QUEUED: () => "Menunggu",
@@ -468,7 +579,8 @@
   function tag(text, kind) { return element("span", `tag-${kind}`, text); }
 
   function showStrip(data, online, total) {
-    const items = [element("span", "strip-title", "Panggilan stasiun")];
+    // Q5, "can I trust the screen": on the Status tab, with a badge (owner, 2026-12-08)
+    const items = [element("span", "strip-title", "Status stasiun")];
     for (const agv of data.agvs) {
       const status = agvStatus(agv);
       items.push(tag(status.text, status.kind));
@@ -477,6 +589,10 @@
     if (data.flags.mqtt) items.push(data.flags.send_orders ? tag("Order aktif", "ok") : tag("Order nonaktif", "warn"));
     if (!data.flags.led_writes) items.push(tag("Tulis LED nonaktif", "warn"));
     strip.replaceChildren(...items);
+    const bad = items.filter((item) => item.className === "tag-bad").length;
+    const warn = items.filter((item) => item.className === "tag-warn").length;
+    setBadge("status", bad + warn, bad ? "bad" : "warn");
+    setBadge("io", total - online, "bad");
   }
 
   function post(path, body = {}) {
@@ -683,11 +799,15 @@
     return block;
   }
 
-  function factsRow(agv) {
+  // Operasi shows only the facts that are wrong (owner, 2026-12-08: "Trolley: ada / tidak ada" and "Field: bersih" are
+  // normal and go). The Status tab shows them all.
+  function factsRow(agv, abnormalOnly) {
     const row = element("div", "facts");
     const trolley = { none: "Trolley: tidak ada", present: "Trolley: ada", unknown: "Trolley: tidak diketahui" }[agv.trolley];
-    row.append(agv.trolley === "unknown" ? tag(trolley, "warn") : element("span", "fact", trolley));
-    row.append(agv.field_violation ? tag("Field: terlanggar atau tidak diketahui", "warn") : element("span", "fact", "Field: bersih"));
+    if (agv.trolley === "unknown") row.append(tag(trolley, "warn"));
+    else if (!abnormalOnly) row.append(element("span", "fact", trolley));
+    if (agv.field_violation) row.append(tag("Field: terlanggar atau tidak diketahui", "warn"));
+    else if (!abnormalOnly) row.append(element("span", "fact", "Field: bersih"));
     if (agv.emergency_stop === "MANUAL") row.append(tag("hold: E-stop ditekan atau belum di-restart", "bad"));
     for (const line of errorLines(agv)) row.append(tag(line, "bad"));
     return row;
@@ -704,8 +824,11 @@
     return data.agvs.length < 2 || !agv || !call.owner || call.owner === agv.serial;
   }
 
-  function currentTitle(data, agv) {
-    return data.agvs.length > 1 && agv ? `Panggilan saat ini: ${agv.serial.toUpperCase()}` : "Panggilan saat ini";
+  // Owner, 2026-12-08: the operator needs the trolleys, not which AGV goes. The AGV is named only when the operator has
+  // to walk to that one: no call, and it is not free or out of contact.
+  function currentTitle(data, agv, call, status) {
+    const named = data.agvs.length > 1 && agv && !call && (!status.live || !agv.free);
+    return named ? `Panggilan saat ini: ${agv.serial.toUpperCase()}` : "Panggilan saat ini";
   }
 
   function panelFor(index, agv) {
@@ -756,8 +879,11 @@
     }
     if (!status.live) body.append(element("div", "link-note tag-bad", call && status.trip ? status.trip : status.call));
     // Off a frozen call: "Field: clear" from an old message must never read as true now (section 14.3).
-    if (agv && status.live && agv.state_age_s !== null) body.append(factsRow(agv));
-    box.replaceChildren(element("div", "bar", currentTitle(data, agv)), body);
+    if (agv && status.live && agv.state_age_s !== null) {
+      const facts = factsRow(agv, true);
+      if (facts.children.length) body.append(facts);
+    }
+    box.replaceChildren(element("div", "bar", currentTitle(data, agv, call, status)), body);
   }
 
   function queueInstruction(call, stoppedAhead, isNext, data, agv) {
@@ -796,7 +922,6 @@
       who.append(element("span", "queue-seq", `#${call.seq}`), call.machine);
       const words = queueInstruction(call, stoppedAhead, call === next, data, agv)
         + (call.note && !call.cancelling ? ` (${reasonText(call.note)})` : "");
-      if (many && call.owner) who.append(element("span", "queue-agv", ` ${call.owner.toUpperCase()}`));
       text.append(who, element("div", "queue-words", words));
       row.append(element("div", `queue-type${typeClass(call.type)}`, call.type || "?"), text);
       row.title = `Type trolley ${call.type || "tidak diketahui"}`;
@@ -833,9 +958,12 @@
     return words;
   }
 
+  const machineBad = (machine) => machine.led_state === "mismatch" || machine.led_state === "stopped" || !machine.module_online;
+
   function showMachines(data) {
+    setBadge("mesin", Object.values(data.machines).filter(machineBad).length, "bad");
     machinesBox.replaceChildren(...Object.entries(data.machines).map(([name, machine]) => {
-      const bad = machine.led_state === "mismatch" || machine.led_state === "stopped" || !machine.module_online;
+      const bad = machineBad(machine);
       const tile = element("div", `machine ${bad ? "bad" : ""}`);
       const head = element("div", "machine-head");
       const lamp = !machine.module_online ? "unknown" : (machine.led_read ? "on" : "");
@@ -845,11 +973,21 @@
     }));
   }
 
+  // Riwayat: every call the station keeps after it ends (RECENT_KEPT, 20), newest first.
+  const RECENT_CLASS = { ABORTED: "aborted", CANCELLED: "cancelled" };
+
   function showRecent(items) {
-    const words = items.slice(0, 5).map((call) =>
-      element("span", "recent-item", `#${call.seq} ${call.machine || "tidak diketahui"} ${STATE_LABEL[call.state]().toLowerCase()}`));
-    recentBox.replaceChildren(element("span", "recent-title", "Terakhir"),
-      ...(words.length ? words : [element("span", "recent-item", "tidak ada")]));
+    const rows = items.map((call) => {
+      const row = element("div", `recent-row ${RECENT_CLASS[call.state] || ""}`);
+      const who = element("div", "queue-who");
+      who.append(element("span", "queue-seq", `#${call.seq}`), call.machine || "Mesin tidak diketahui");
+      const label = (STATE_LABEL[call.state] || (() => call.state))(call.machine);
+      row.append(element("div", `queue-type${typeClass(call.type)}`, call.type || "?"), who,
+        element("div", "recent-when", (call.pressed_at || "").slice(11, 19)),
+        element("div", "recent-agv", (call.agv || "").toUpperCase()), element("div", "recent-state", label));
+      return row;
+    });
+    recentBox.replaceChildren(...(rows.length ? rows : [element("div", "empty", "Belum ada panggilan selesai")]));
   }
 
   // Traffic at HOME (contract v1.6 sections 12 and 13). Every operator action asks for the floor check first.
@@ -859,6 +997,7 @@
     settling: "baru lewat ATT, tunggu 4 s",
     ended_early: "trip berhenti sebelum lewat ATT: AGV bisa berdiri di mana saja antara home dan ATT",
     restarted: "AGV restart di tengah order sebelum lewat ATT",
+    unseen: "stasiun baru restart, belum ada status dari AGV ini: posisinya belum diketahui",
   };
   const upper = (serial) => (serial || "").toUpperCase();
 
@@ -875,6 +1014,50 @@
   const revokeQuestion = (agv) => `Cabut izin cluster ${agv}? Pastikan ${agv} dan trolleynya tidak di dalam cluster. ` +
     `${agv} yang di luar cluster langsung meminta izin lagi, dan mendapatkannya kembali bila tidak ada AGV lain ` +
     `yang menunggu.`;
+
+  // When the floor-check buttons show, and so when someone is needed (plan section 6.4). The global line and the rows'
+  // buttons read the same conditions, so a button never shows without the line. The held cluster's "Cabut izin" for an
+  // online holder is always there (13.8) and is not a call for anyone.
+  const TRAFFIC_ACT = {
+    conflict: (t) => t.state === "conflict",
+    unconfirmed: (t) => t.state === "unconfirmed",
+    holderOffline: (t) => (t.state === "held" || t.state === "revoking") && t.holder_offline_s > OFFLINE_REVOKE_S,
+    // Owner, 2026-11-25: a holder that keeps the revoked grant past force_after_s can be forced free.
+    forceCluster: (t) => t.state === "revoking" && t.revoking_s !== null && t.revoking_s >= t.force_after_s,
+    z1Clear: (z) => z.held && z.operator,
+    // Owner, 2026-11-25: the AGV has left but its ATT never reports FINISHED, or it went silent on its way out.
+    z1Force: (z, t) => z.held && !z.operator && z.kind === "leaving" && z.leaving_s !== null && z.leaving_s >= t.force_after_s,
+  };
+
+  function trafficAttention(t) {
+    if (!t) return [];
+    const holder = upper(t.holder);
+    const items = [];
+    if (TRAFFIC_ACT.conflict(t)) items.push("konflik cluster");
+    if (TRAFFIC_ACT.unconfirmed(t)) items.push(`pelepasan cluster oleh ${holder} belum terkonfirmasi`);
+    if (TRAFFIC_ACT.holderOffline(t)) items.push(`${holder} tidak terhubung dan masih memegang izin cluster`);
+    if (TRAFFIC_ACT.forceCluster(t)) items.push(`${holder} belum melepas izin cluster yang dicabut`);
+    for (const z of t.z1) {
+      if (TRAFFIC_ACT.z1Clear(z)) items.push(`Z1 ${upper(z.serial)} perlu dibebaskan`);
+      else if (TRAFFIC_ACT.z1Force(z, t)) items.push(`Z1 ${upper(z.serial)} tertahan`);
+    }
+    return items;
+  }
+
+  function showAttention(data) {
+    const items = trafficAttention(data.traffic);
+    setBadge("lalu-lintas", items.length, "bad");
+    if (!items.length) {
+      attentionBox.replaceChildren();
+      return;
+    }
+    const row = element("div", "banner");
+    row.append(element("span", "", `Lalu lintas perlu tindakan: ${items.join("; ")}`));
+    const goto = element("button", "goto", "Buka Lalu lintas");
+    goto.onclick = () => showTab("lalu-lintas");
+    row.append(goto);
+    attentionBox.replaceChildren(row);
+  }
 
   function clusterRow(t) {
     const row = element("div", "traffic-row");
@@ -905,9 +1088,8 @@
       // second revoke once it has been offline for more than OFFLINE_REVOKE_S (60 s, station/contract.py).
       row.append(tag(`Cluster: izin ${holder} dicabut, menunggu AGV melepasnya`, "warn"));
       if (t.holder_offline_s > 0) row.append(offline());
-      if (t.holder_offline_s > OFFLINE_REVOKE_S) row.append(revoke());
-      // Owner, 2026-11-25: a holder that keeps the revoked grant past force_after_s can be forced free.
-      if (t.revoking_s !== null && t.revoking_s >= t.force_after_s) {
+      if (TRAFFIC_ACT.holderOffline(t)) row.append(revoke());
+      if (TRAFFIC_ACT.forceCluster(t)) {
         row.append(floorAction("Paksa bebaskan cluster",
           `Paksa bebaskan cluster? ${holder} belum melepas izinnya ${duration(t.revoking_s)} setelah dicabut. ` +
           `Pastikan ${holder} dan trolleynya sudah keluar dari cluster, dan ${holder} berhenti (bukan jalan). ` +
@@ -922,12 +1104,16 @@
     return row;
   }
 
+  // On its own tab, always shown: "Cluster: kosong" is an answer too.
   function showTraffic(data) {
     const t = data.traffic;
-    const busy = t && (t.state !== "free" || t.queue.length || t.z1.some((z) => z.held) || t.starting);
-    trafficBox.hidden = !t || (data.agvs.length < 2 && !busy);
-    if (trafficBox.hidden) return;
-    const items = [element("span", "traffic-title", "Lalu lintas HOME"), clusterRow(t)];
+    const head = element("div", "traffic-head");
+    head.append(element("span", "traffic-title", "Lalu lintas HOME"), powerBox);
+    if (!t) {
+      trafficBox.replaceChildren(head, element("div", "traffic-off", "Kontrol lalu lintas tidak dipakai"));
+      return;
+    }
+    const items = [head, clusterRow(t)];
     if (t.starting) items.push(element("div", "traffic-note", "Stasiun baru start: izin cluster menunggu status kedua AGV"));
     if (t.queue.length) {
       items.push(element("div", "traffic-row", `Menunggu cluster: ${t.queue.map((q) =>
@@ -936,12 +1122,11 @@
     for (const z of t.z1.filter((z) => z.held)) {
       const row = element("div", "traffic-row");
       row.append(tag(`Z1 ${upper(z.serial)}: ${Z1_KIND[z.kind] || z.reason}`, z.operator ? "bad" : "warn"));
-      if (z.operator) {
+      if (TRAFFIC_ACT.z1Clear(z)) {
         row.append(floorAction("Bebaskan Z1",
           `Bebaskan Z1 untuk ${upper(z.serial)}? Pastikan ${upper(z.serial)} tidak di jalur antara home dan ATT.`,
           `/api/traffic/z1/${z.serial}/clear`));
-      } else if (z.kind === "leaving" && z.leaving_s !== null && z.leaving_s >= t.force_after_s) {
-        // Owner, 2026-11-25: the AGV has left but its ATT never reports FINISHED, or it went silent on its way out.
+      } else if (TRAFFIC_ACT.z1Force(z, t)) {
         row.append(floorAction("Paksa bebaskan Z1",
           `Paksa bebaskan Z1 untuk ${upper(z.serial)}? Status "berangkat" sudah ${duration(z.leaving_s)}. ` +
           `Pastikan ${upper(z.serial)} dan trolleynya sudah lewat ATT dan tidak di jalur antara home dan ATT. ` +
@@ -953,6 +1138,65 @@
       items.push(element("div", "traffic-note", `${upper(agv.serial)} belum pakai kontrol lalu lintas (kontrak v1.5): satu AGV jalan sekali waktu`));
     }
     trafficBox.replaceChildren(...items);
+  }
+
+  // Owner, 2026-12-03: each AGV's drive voltage (the lower of its two drives), in its own builder so that a 0.1 V
+  // change never rebuilds the cluster row's buttons. Up to ~22 s old while driving. The voltage sags under load, so
+  // the low colours are only for a stopped AGV. Display only: nothing here decides anything.
+  function powerChip(agv, limits) {
+    const name = upper(agv.serial);
+    if (agv.supply_v === null || agv.supply_v === undefined) {
+      if (agv.supply_reason === "absent") return tag(`${name} -- V (tidak dikirim)`, "plain");
+      if (agv.supply_reason === "bad") return tag(`${name} -- V (nilai salah)`, "bad");
+      return tag(`${name} -- V`, "bad");  // link not fresh: a stale voltage is never shown
+    }
+    const volts = `${name} ${agv.supply_v.toFixed(1)} V`;
+    if (agv.driving) return tag(`${volts} (jalan)`, "plain");
+    if (agv.supply_v < limits.trip_low_v) return tag(`${volts}: isi baterai, tidak bisa start`, "bad");
+    if (agv.supply_v < limits.warn_low_v) return tag(`${volts} rendah`, "warn");
+    return tag(volts, "ok");
+  }
+
+  // Operasi shows a voltage only when it is low on a stopped AGV, with the AGV's name: charge that one (owner,
+  // 2026-12-08). All voltages are on the Lalu lintas and Status tabs.
+  const powerLow = (agv, limits) => typeof agv.supply_v === "number" && !agv.driving && agv.supply_v < limits.warn_low_v;
+
+  function showPower(data) {
+    const limits = data.supply_limits;
+    powerBox.replaceChildren(...(limits ? data.agvs.map((agv) => powerChip(agv, limits)) : []));
+    powerLowBox.replaceChildren(...(limits ? data.agvs.filter((agv) => powerLow(agv, limits))
+      .map((agv) => powerChip(agv, limits)) : []));
+  }
+
+  // Status: what the station thinks each AGV is doing. Display only, no buttons, so it may be rebuilt at any time.
+  function statusCard(data, agv) {
+    const status = agvStatus(agv);
+    const body = element("div", "panel-body");
+    body.append(tag(status.text, status.kind));
+    const list = element("dl", "kv");
+    const add = (name, value) => list.append(element("dt", "", name), element("dd", "", value || "-"));
+    add("Mode", agv.operating_mode);
+    add("Status terakhir", agv.state_age_s === null ? "belum ada" : `${duration(agv.state_age_s)} lalu`);
+    add("Bebas", agv.free ? "ya" : `tidak: ${notFreeReasons(agv).map(reasonText).join("; ")}`);
+    add("Order", agv.order_id);
+    add("Node terakhir", agv.last_node_id);
+    add("Jalan", agv.driving ? "ya" : "tidak");
+    add("Panggilan", agv.current ? `${agv.current.machine || "?"} (type ${agv.current.type || "?"})` : "");
+    body.append(list);
+    if (data.supply_limits) {
+      const power = element("div", "facts");
+      power.append(powerChip(agv, data.supply_limits));
+      body.append(power);
+    }
+    // The frozen rule holds here too: no "Field: bersih" from an old message (section 14.3).
+    if (status.live && agv.state_age_s !== null) body.append(factsRow(agv, false));
+    const card = element("div", "panel");
+    card.append(element("div", "bar", agv.serial.toUpperCase()), body);
+    return card;
+  }
+
+  function showStatusCards(data) {
+    agvCards.replaceChildren(...data.agvs.map((agv) => statusCard(data, agv)));
   }
 
   function showAlerts(items) {
@@ -974,10 +1218,18 @@
 
   function showDead(strong, words) {
     for (const key of Object.keys(lastBuilt)) delete lastBuilt[key];
+    const line = element("div", "banner");
+    line.append(element("span", "", `${strong}: ${words}`));
+    deadBox.replaceChildren(line);  // on every tab
     strip.replaceChildren(tag(strong, "bad"));
     alertsBox.replaceChildren();
     bannersBox.replaceChildren();
-    trafficBox.hidden = true;  // nothing here is live
+    attentionBox.replaceChildren();
+    powerLowBox.replaceChildren();
+    for (const name of TABS) setBadge(name, 0, "");
+    // nothing here is live
+    trafficBox.replaceChildren(element("div", "tag-bad", "Lalu lintas tidak diketahui"));
+    agvCards.replaceChildren(element("div", "tag-bad", "Status AGV tidak diketahui"));
     dropExtraPanels([]);
     currentBox.className = "panel current-panel dead";
     const body = element("div", "panel-body");
@@ -985,22 +1237,29 @@
     currentBox.replaceChildren(element("div", "bar", "Panggilan saat ini"), body);
     queueBox.replaceChildren(element("div", "tag-bad", "Antrian tidak diketahui"));
     machinesBox.replaceChildren(element("div", "tag-bad", "Semua tidak diketahui"));
-    recentBox.replaceChildren();
+    recentBox.replaceChildren(element("div", "tag-bad", "Riwayat tidak diketahui"));
   }
 
   function renderCalling(data, online, total) {
     const present = data !== undefined;
     calling.hidden = !present;
-    document.getElementById("io-summary").hidden = !present;
+    tabsNav.hidden = !present;
+    summary.hidden = present;  // Q5: the module count is on the Status tab and the IO badge
+    applyTab();
     if (!present) return;
     if (data.core === "dead") {
       showDead("STASIUN TIDAK BERJALAN", "Panggilan tidak diproses. Restart stasiun");
       return;
     }
+    if (deadBox.firstChild) deadBox.replaceChildren();
     showStrip(data, online, total);
     ifChanged("alerts", data.alerts, () => showAlerts(data.alerts));
     ifChanged("banners", data.banners, () => showBanners(data.banners));
+    ifChanged("attention", data.traffic || null, () => showAttention(data));
     ifChanged("traffic", [data.traffic, data.agvs.length], () => showTraffic(data));
+    ifChanged("status", [data.agvs, data.supply_limits], () => showStatusCards(data));
+    ifChanged("power", [data.supply_limits, data.agvs.map((agv) => [agv.serial, agv.supply_v, agv.supply_reason,
+      agv.driving])], () => showPower(data));
     dropExtraPanels(data.agvs);
     const panels = data.agvs.length ? data.agvs : [undefined];
     panels.forEach((agv, index) => {
@@ -1016,10 +1275,20 @@
     ifChanged("recent", data.recent, () => showRecent(data.recent));
   }
 
+  // Owner, 2026-12-03: the kiosk kept running old screen code after a station restart. The server names the page on
+  // disk (X-Page-Version, calling on only); when that differs from the one this page first saw, load the new one.
+  let loadedPage = null;
+
   async function poll() {
     try {
       const reply = await fetch("/api/state", { signal: AbortSignal.timeout(2000) });
       if (!reply.ok) throw new Error(reply.status);
+      const page = reply.headers.get("X-Page-Version");
+      if (page && loadedPage === null) loadedPage = page;
+      if (page && page !== loadedPage) {
+        location.reload();
+        return;
+      }
       const { modules, calling: callingData } = await reply.json();
       for (const module of modules) {
         if (!views.has(module.ip)) views.set(module.ip, buildModule(module));

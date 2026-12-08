@@ -257,3 +257,17 @@ From VDA5050 3.0.0, not used: the `zoneSet` topic and `downloadZoneSet`; the fac
 3. **The tie window (13.4): DECIDED, 1 s, home-bound first** (owner, 2026-11-24).
 4. **Roll-out (13.10): DECIDED.** AGV 2 and the station are built and proven first. AGV 1 is the only item left after that (owner, 2026-11-24). Rule 13.10 stays as the safety net while AGV 1 is still on v1.5.
 5. **Local trips (section 12, review F): DECIDED, as recommended** (owner, 2026-11-24). With `station.enabled` on, the AGV screen already takes no new calls (v1.2). So a local trip exists only on an AGV with the station off, which the station cannot tell from a switched-off AGV. The rule: at site 103, both AGVs run on the station, or only one AGV is in use at all. The screens show it: the AGV screen, with the station off, shows a permanent banner: "Station off: this AGV is not traffic-controlled. The other AGV must not be running"; the station screen marks a configured AGV that is silent: "not connected: the station can't see it".
+
+## Amendment, 2026-12-03: drive voltage in `powerSupply` (owner)
+
+Section 5's `powerSupply` row gains one optional key. `stateOfCharge: 0` and `charging: false` stay placeholders.
+
+- `batteryVoltage`: the lower of the two drives' main supply (40A4h), in volts, rounded to 0.1 V. It comes from
+  drive_node's monitor poll (`/drives/status`), with no extra CAN traffic.
+- The key is left out when `/drives/status` is older than 10 s, when the link is disarmed, or when a drive reads NaN
+  or 0 or less. It is never sent as 0 or a stale value.
+- The reading itself can be up to about 22 s old while driving, because 40A4h is 1 of 22 monitor slots. The owner
+  accepted this.
+- A change in `batteryVoltage` alone does not trigger the 200 ms publish. It rides on the 1 s state message.
+- Display only: the station decides nothing from it.
+- Built on AGV-1 first (live 2026-12-03 09:05:47 WIB). AGV-2 follows AGV-1's pattern once AGV-1 is confirmed working.

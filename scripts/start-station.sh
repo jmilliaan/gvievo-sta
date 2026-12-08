@@ -33,6 +33,8 @@ port_answers() {  # host port: true if something accepts a TCP connection within
 }
 
 [ -f "$config" ] || stop_with "no config file at $config."
+# 0. The whole config and the saved state, as the station would read them (hardening plan M1). Reads only.
+"$python" "$here/app.py" --check "$config" || stop_with "the config check above found an error."
 # One line: app host, app port, whether MQTT is used, broker host, broker port.
 read -r app_host app_port use_broker broker_host broker_port < <("$python" -I - "$config" <<'EOF'
 import json, sys

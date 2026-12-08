@@ -20,11 +20,12 @@ MACHINE = {"led_intent": "off", "led_desired": False, "led_read": False, "led_st
 AGV = {"serial": "agv1", "link": "fresh", "link_reason": "", "connection": "ONLINE", "confirmed": True,
        "state_age_s": 0.4, "operating_mode": "AUTOMATIC", "free": True, "not_free_reasons": [], "order_id": "",
        "last_node_id": "", "driving": False, "trolley": "none", "field_violation": False,
-       "emergency_stop": "NONE", "errors": []}
+       "emergency_stop": "NONE", "errors": [], "supply_v": 49.1, "supply_reason": "ok"}
 BASE = {
     "enabled": True, "flags": {"mqtt": True, "send_orders": True, "led_writes": False}, "agvs": [AGV],
     "current": None, "trip": [], "queue": [], "recent": [], "banners": [], "alerts": [],
     "machines": {f"MRU{n}": MACHINE for n in range(1, 5)},
+    "supply_limits": {"warn_low_v": 48.0, "trip_low_v": 46.0},
 }
 CALL = {"seq": 17, "machine": "MRU3", "type": "C", "state": "AT_PICKUP", "agv": "agv1",
         "order_id": "MRU3-20261105T081530", "cancelling": False, "adopted": False, "send_stop": None, "requeues": 0,
@@ -194,18 +195,52 @@ CASES.update({
     "one_agv_no_traffic_panel": dict(case(), traffic=traffic(z1=[], agvs=[])),
 })
 
+
+def power_case(agv1, agv2):
+    """Owner, 2026-12-03: each AGV's drive voltage at the right of the traffic title."""
+    doc = traffic_case()
+    doc["agvs"][0].update(agv1)
+    doc["agvs"][1].update(agv2)
+    return doc
+
+
+CASES.update({
+    "power_ok_and_low": power_case({"supply_v": 49.14}, {"supply_v": 47.6}),
+    "power_trip_and_absent": power_case({"supply_v": 45.8}, {"supply_v": None, "supply_reason": "absent"}),
+    "power_driving_and_link": power_case({"supply_v": 45.8, "driving": True},
+                                         {"supply_v": None, "supply_reason": "link", "link": "stale",
+                                          "state_age_s": 9.0}),
+    "power_bad_value": power_case({"supply_v": None, "supply_reason": "bad"}, {}),
+    "power_changed_only": power_case({"supply_v": 49.0}, {"supply_v": 47.6}),  # same traffic as power_ok_and_low
+    "recent": case(recent=[
+        dict(CALL, seq=9, machine="BTU5", type="E", state="CLOSED", pressed_at="2026-12-08T08:10:05"),
+        dict(CALL, seq=8, machine="MRU2", type="A", state="ABORTED", pressed_at="2026-12-08T08:01:00"),
+        dict(CALL, seq=7, machine="MRU4", type="F", state="CANCELLED", agv=None, pressed_at="2026-12-08T07:55:30")]),
+})
+
 HARNESS = """
   const scenarios = %s;
   const out = {};
   const asked = [];
   window.confirm = (question) => { asked.push(question); return false; };  // answered No: nothing is posted
   for (const [name, data] of Object.entries(scenarios)) {
+    showTab("operasi");
     renderCalling(data, 2, 2);
     const before = asked.length;
     for (const b of document.querySelectorAll("#calling button")) if (/^(Cabut izin|Paksa)/.test(b.textContent)) b.click();
+    // What each tab shows (innerText skips what is hidden). "text" is Operasi with the global zone: what the operator sees.
+    const pages = {};
+    for (const tab of TABS) {
+      showTab(tab);
+      pages[tab] = document.getElementById("calling").innerText;
+    }
+    showTab("operasi");
     out[name] = {
       questions: asked.slice(before),
-      text: document.getElementById("calling").innerText,
+      text: pages.operasi,
+      pages,
+      badges: Object.fromEntries([...document.querySelectorAll("#tabs button")].map((b) =>
+        [b.dataset.tab, [b.querySelector(".badge").textContent, b.querySelector(".badge").className]])),
       strip: document.getElementById("strip").innerHTML,
       current: document.getElementById("current").className,
       currentHtml: document.getElementById("current").innerHTML,
@@ -213,17 +248,28 @@ HARNESS = """
       panels: [...document.querySelectorAll(".current-panel")].map((b) => ({id: b.id, cls: b.className, text: b.innerText})),
       queueRows: [...document.querySelectorAll(".queue-row")].map((r) => r.innerText),
       banners: [...document.querySelectorAll(".banner")].length,
+      power: [...document.querySelectorAll("#traffic .traffic-power > span")].map((c) => [c.textContent, c.className]),
     };
   }
+  // The tap guard: right after an automatic return to Operasi, a tap is swallowed; a second later it is not.
+  renderCalling(scenarios.send_stop, 2, 2);
+  showTab("mesin");
+  showTab("operasi", true);
+  const guardBefore = asked.length;
+  document.querySelector("#queue button").click();
+  const guard = { swallowed: asked.length === guardBefore };
+  guardUntil = 0;
+  document.querySelector("#queue button").click();
+  guard.after = asked.length === guardBefore + 1;
   const results = document.createElement("pre");
   results.id = "results";
-  results.textContent = JSON.stringify(out);
+  results.textContent = JSON.stringify({ cases: out, guard });
   document.body.append(results);
 """
 
 
 @pytest.fixture(scope="module")
-def rendered(tmp_path_factory):
+def harness(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("screen")
     page = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     assert "  poll();\n" in page.replace("\r\n", "\n")
@@ -235,6 +281,11 @@ def rendered(tmp_path_factory):
     assert match, dom[:2000]
     text = match.group(1).replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"')
     return json.loads(text)
+
+
+@pytest.fixture(scope="module")
+def rendered(harness):
+    return harness["cases"]
 
 
 class _FixedServer:
@@ -274,7 +325,8 @@ def test_calling_off_page_has_no_calls_view(tmp_path):
     finally:
         server.close()
     assert re.search(r'<section id="calling"[^>]*\bhidden\b', dom)
-    assert re.search(r'<summary id="io-summary"[^>]*\bhidden\b', dom)
+    assert re.search(r'<nav id="tabs"[^>]*\bhidden\b', dom)  # monitor only: no tabs, the IO view alone
+    assert not re.search(r'<section id="io-view"[^>]*\bhidden\b', dom)
     assert ">1/1<" in dom  # the monitor itself ran
 
 
@@ -289,8 +341,9 @@ def test_core_dead_through_the_real_page(tmp_path):
 
 def test_a_frozen_call_shows_no_old_facts(rendered):
     for name in ("stale", "broker_down", "not_online", "startup"):
-        assert "Field:" not in rendered[name]["text"] and "Trolley:" not in rendered[name]["text"], name
-    assert "Field: bersih" in rendered["at_pickup"]["text"]
+        for tab, text in rendered[name]["pages"].items():
+            assert "Field:" not in text and "Trolley:" not in text, (name, tab)
+    assert "Field: bersih" in rendered["at_pickup"]["pages"]["status"]
 
 
 def test_only_the_next_call_repeats_why_the_agv_is_not_free(rendered):
@@ -358,9 +411,12 @@ def test_page_loads_nothing_from_outside():
 
 def test_core_dead_shows_station_not_running(rendered):
     dead = rendered["dead"]
-    assert "STASIUN TIDAK BERJALAN" in dead["text"] and "Restart stasiun" in dead["text"]
+    for tab, text in dead["pages"].items():  # the global zone: on every tab
+        assert "STASIUN TIDAK BERJALAN" in text and "Restart stasiun" in text, tab
     assert "tag-bad" in dead["strip"] and "dead" in dead["current"]
-    assert "Semua tidak diketahui" in dead["text"] and "Antrian tidak diketahui" in dead["text"] and dead["buttons"] == []
+    assert "Antrian tidak diketahui" in dead["text"] and dead["buttons"] == []
+    assert "Semua tidak diketahui" in dead["pages"]["mesin"] and "Lalu lintas tidak diketahui" in dead["pages"]["lalu-lintas"]
+    assert all(count == "" for count, _ in dead["badges"].values())
 
 
 @pytest.mark.parametrize("name,words", [
@@ -431,8 +487,10 @@ def test_the_timer_keeps_counting_after_the_last_will_arrives(rendered, name, st
 
 def test_no_timer_is_invented_when_no_state_has_arrived(rendered):
     text = rendered["lost_no_state_yet"]["text"]
-    assert "AGV1 tidak terhubung: CONNECTION_BROKEN" in text and "Kontak terputus. AGV tetap berjalan." in text
-    assert "tidak terhubung selama" not in text and "terputus selama" not in text
+    assert "AGV1 tidak terhubung: CONNECTION_BROKEN" in rendered["lost_no_state_yet"]["pages"]["status"]
+    assert "Kontak terputus. AGV tetap berjalan." in text
+    for page in rendered["lost_no_state_yet"]["pages"].values():
+        assert "tidak terhubung selama" not in page and "terputus selama" not in page
 
 
 def test_a_live_link_shows_no_timer(rendered):
@@ -446,9 +504,9 @@ def test_with_no_call_the_panel_says_not_reachable_not_out_of_contact(rendered):
 
 def test_a_trip_out_of_contact_never_reads_failed_or_finished(rendered):
     text = rendered["lost_minutes"]["text"].lower()
-    assert "terakhir" in text
+    assert "kontak terputus" in text
     for word in ("gagal", "selesai", "terhenti", "dibatalkan", "failed", "finished", "aborted", "closed"):
-        assert word not in text.split("terakhir")[0], word
+        assert word not in text, word
 
 
 def test_manual_mode_shows_the_real_state_not_frozen(rendered):
@@ -456,8 +514,9 @@ def test_manual_mode_shows_the_real_state_not_frozen(rendered):
 
 
 def test_offline_module_says_unknown(rendered):
-    assert rendered["offline_module"]["text"].count("Tombol dan LED tidak diketahui") == 4
-    assert "Module 2/2" in rendered["ok"]["text"]
+    assert rendered["offline_module"]["pages"]["mesin"].count("Tombol dan LED tidak diketahui") == 4
+    assert rendered["offline_module"]["badges"]["mesin"] == ["4", "badge bad"]
+    assert "Module 2/2" in rendered["ok"]["pages"]["status"]
 
 
 def test_holds_and_faults_show_beside_the_call(rendered):
@@ -493,8 +552,8 @@ def test_refused_start_reason_is_shown(rendered):
 
 def test_unknown_trolley_is_not_none(rendered):
     assert "Trolley: tidak diketahui" in rendered["trolley_unknown"]["text"]
-    assert "Trolley: tidak ada" not in rendered["trolley_unknown"]["text"]
-    assert "Trolley: tidak ada" in rendered["ok"]["text"]
+    assert "Trolley: tidak ada" not in rendered["trolley_unknown"]["pages"]["status"]
+    assert "Trolley: tidak ada" in rendered["ok"]["pages"]["status"]
 
 
 def test_power_supply_never_displayed(rendered):
@@ -537,6 +596,8 @@ def test_unknown_reason_is_shown_raw(rendered):
 def test_page_has_no_button_that_could_start_anything():
     page = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     assert set(re.findall(r'element\("button", "", "([^"]+)"\)', page)) == {"OK", "Batal"}
+    # The global traffic line's button only opens the Lalu lintas tab, where the floor-check buttons are.
+    assert 'goto.onclick = () => showTab("lalu-lintas");' in page
     assert set(re.findall(r"post\(`([^`]+)`\)", page)) == {"/api/banners/${item.id}/ack", "/api/calls/${call.seq}/cancel",
                                                               "/api/calls/${call.seq}/go"}
 
@@ -578,7 +639,8 @@ def test_two_agvs_get_a_current_panel_each(rendered):
     panels = rendered["two_agvs"]["panels"]
     assert [p["id"] for p in panels] == ["current", "current-agv2"]
     first, second = panels
-    assert first["text"].lower().startswith("panggilan saat ini: agv1") and "MRU1" in first["text"]
+    # Owner, 2026-12-08: a call is about its trolleys, not its AGV. An idle AGV out of contact is named: go to that one.
+    assert first["text"].splitlines()[0].lower() == "panggilan saat ini" and "MRU1" in first["text"]
     assert "frozen" not in first["cls"]
     assert second["text"].lower().startswith("panggilan saat ini: agv2") and "frozen" in second["cls"]
     assert "tidak terhubung" in second["text"] and "MRU1" not in second["text"]
@@ -587,9 +649,10 @@ def test_two_agvs_get_a_current_panel_each(rendered):
 def test_each_agv_has_its_own_queue(rendered):
     rows = rendered["two_agvs_queue"]["queueRows"]
     mru3, mru4, mru1 = rows
-    assert "AGV2" in mru3 and "tidak dikirim" in mru3
+    assert "tidak dikirim" in mru3
     assert "menunggu di belakang MRU3" in mru4
-    assert "AGV1" in mru1 and "mengirim order" in mru1 and "belakang" not in mru1  # agv2's stopped call is not agv1's
+    assert "mengirim order" in mru1 and "belakang" not in mru1  # agv2's stopped call is not agv1's
+    assert not any("AGV1" in row or "AGV2" in row for row in rows)  # owner, 2026-12-08: no AGV names in the queue
 
 
 def test_one_agv_shows_one_untitled_panel(rendered):
@@ -600,10 +663,10 @@ def test_one_agv_shows_one_untitled_panel(rendered):
 
 # -- contract v1.6: traffic at HOME ------------------------------------------------------------------------------------
 def test_the_traffic_panel_shows_the_cluster_and_who_waits(rendered):
-    text = rendered["traffic_held"]["text"]
+    text = rendered["traffic_held"]["pages"]["lalu-lintas"]
     assert "LALU LINTAS HOME" in text.upper() and "Cluster: dipakai AGV2 (pulang)" in text
     assert "menunggu trolley dilepas" in text and "Menunggu cluster: AGV1 (berangkat, 12 s)" in text
-    assert "Cluster: kosong" in rendered["traffic_free"]["text"]
+    assert "Cluster: kosong" in rendered["traffic_free"]["pages"]["lalu-lintas"]
     assert "Cabut izin" in rendered["traffic_held"]["buttons"]  # 13.8: an online holder that lists GRANTED
     assert not any("Bebaskan" in b for b in rendered["traffic_held"]["buttons"])
 
@@ -622,19 +685,19 @@ def test_cabut_izin_warns_that_an_agv_outside_the_cluster_asks_again(rendered):
 
 def test_operator_buttons_appear_only_where_an_operator_must_act(rendered):
     assert "Cabut izin" in rendered["traffic_offline"]["buttons"]
-    assert "AGV2 tidak terhubung 1 mnt 15 s" in rendered["traffic_offline"]["text"]
+    assert "AGV2 tidak terhubung 1 mnt 15 s" in rendered["traffic_offline"]["pages"]["lalu-lintas"]
     assert "Bebaskan cluster" in rendered["traffic_unconfirmed"]["buttons"]
     assert not any("izin" in b for b in rendered["traffic_revoking"]["buttons"])
-    assert "menunggu AGV melepasnya" in rendered["traffic_revoking"]["text"]
+    assert "menunggu AGV melepasnya" in rendered["traffic_revoking"]["pages"]["lalu-lintas"]
     early = rendered["traffic_revoking_offline_early"]
-    assert not any("izin" in b for b in early["buttons"]) and "AGV2 tidak terhubung 30 s" in early["text"]
+    assert not any("izin" in b for b in early["buttons"]) and "AGV2 tidak terhubung 30 s" in early["pages"]["lalu-lintas"]
     assert "Cabut izin" in rendered["traffic_revoking_offline"]["buttons"]  # stalled revoke: free it after 60 s
-    assert "belum terkonfirmasi" in rendered["traffic_unconfirmed"]["text"]
+    assert "belum terkonfirmasi" in rendered["traffic_unconfirmed"]["pages"]["lalu-lintas"]
     assert {"Cabut izin AGV1", "Cabut izin AGV2"} <= set(rendered["traffic_conflict"]["buttons"])
-    assert "KONFLIK CLUSTER" in rendered["traffic_conflict"]["text"]
+    assert "KONFLIK CLUSTER" in rendered["traffic_conflict"]["pages"]["lalu-lintas"]
     z1 = rendered["traffic_z1"]
     assert z1["buttons"].count("Bebaskan Z1") == 1  # only the hold that needs an operator
-    assert "Z1 AGV1: trip berhenti sebelum lewat ATT" in z1["text"] and "Z1 AGV2: sedang berangkat" in z1["text"]
+    assert "Z1 AGV1: trip berhenti sebelum lewat ATT" in z1["pages"]["lalu-lintas"] and "Z1 AGV2: sedang berangkat" in z1["pages"]["lalu-lintas"]
 
 
 def test_force_free_buttons_appear_only_for_a_hold_stuck_60_s(rendered):
@@ -652,7 +715,7 @@ def test_force_free_buttons_appear_only_for_a_hold_stuck_60_s(rendered):
 
 
 def test_a_v1_5_agv_and_the_new_reasons_are_named(rendered):
-    assert "AGV1 belum pakai kontrol lalu lintas" in rendered["traffic_mixed"]["text"]
+    assert "AGV1 belum pakai kontrol lalu lintas" in rendered["traffic_mixed"]["pages"]["lalu-lintas"]
     text = rendered["traffic_reasons"]["text"]
     assert "AGV lain sedang berangkat dari home (Z1)" in text and "satu AGV jalan sekali waktu" in text
 
@@ -661,10 +724,212 @@ def test_an_agv_the_station_never_heard_from_says_so(rendered):
     assert "AGV2 tidak terhubung: stasiun tidak bisa melihatnya" in rendered["never_heard"]["strip"]
 
 
-def test_one_agv_with_nothing_happening_has_no_traffic_panel(rendered):
-    assert "LALU LINTAS HOME" not in rendered["one_agv_no_traffic_panel"]["text"].upper()
+def test_the_traffic_panel_is_only_on_its_tab(rendered):
+    for name, result in rendered.items():
+        assert "LALU LINTAS HOME" not in result["text"].upper(), name
+    assert "Cluster: kosong" in rendered["one_agv_no_traffic_panel"]["pages"]["lalu-lintas"]
+    assert "Kontrol lalu lintas tidak dipakai" in rendered["ok"]["pages"]["lalu-lintas"]
+
+
+# Owner, 2026-12-08 (D1): the floor-check buttons are only on Lalu lintas. A red line on every tab says when one is
+# needed. The routine "Cabut izin" of a held cluster with an online holder is not such a call.
+NEEDS_OPERATOR = {"traffic_offline", "traffic_revoking_stuck", "traffic_revoking_offline", "traffic_unconfirmed",
+                  "traffic_conflict", "traffic_z1", "traffic_z1_stuck"}
+
+
+@pytest.mark.parametrize("name", [name for name in CASES if name.startswith("traffic_")])
+def test_the_global_line_says_when_traffic_needs_an_operator(rendered, name):
+    result = rendered[name]
+    for tab, text in result["pages"].items():
+        assert ("Lalu lintas perlu tindakan" in text) == (name in NEEDS_OPERATOR), (name, tab)
+    assert ("Buka Lalu lintas" in result["buttons"]) == (name in NEEDS_OPERATOR)
+    count, kind = result["badges"]["lalu-lintas"]
+    assert (count != "") == (name in NEEDS_OPERATOR)
+    if count:
+        assert kind == "badge bad"
+    # Every floor-check button other than the routine revoke means the line is there.
+    floor = [b for b in result["buttons"] if b.startswith(("Bebaskan", "Paksa", "Cabut izin AGV"))]
+    if floor:
+        assert name in NEEDS_OPERATOR
+
+
+def test_the_global_line_names_what_is_wrong(rendered):
+    assert "AGV2 tidak terhubung dan masih memegang izin cluster" in rendered["traffic_offline"]["text"]
+    assert "Z1 AGV1 perlu dibebaskan" in rendered["traffic_z1"]["text"]
+    assert "Z1 AGV1 tertahan" in rendered["traffic_z1_stuck"]["text"]
+    assert "konflik cluster" in rendered["traffic_conflict"]["text"]
 
 
 def test_zone_errors_have_their_own_words(rendered):
     assert "Izin cluster dicabut saat AGV di dalam cluster: AGV berhenti" in rendered["zone_release_lost"]["text"]
     assert "Stasiun menolak permintaan cluster" in rendered["zone_rejected"]["text"]
+
+
+# -- owner, 2026-12-03: drive voltage --------------------------------------------------------------------------------
+def test_each_agvs_voltage_sits_right_of_the_traffic_title_agv1_first(rendered):
+    assert rendered["power_ok_and_low"]["power"] == [["AGV1 49.1 V", "tag-ok"], ["AGV2 47.6 V rendah", "tag-warn"]]
+    assert rendered["power_trip_and_absent"]["power"] == [
+        ["AGV1 45.8 V: isi baterai, tidak bisa start", "tag-bad"], ["AGV2 -- V (tidak dikirim)", "tag-plain"]]
+
+
+def test_a_driving_agvs_sag_is_not_called_low(rendered):
+    assert rendered["power_driving_and_link"]["power"][0] == ["AGV1 45.8 V (jalan)", "tag-plain"]
+
+
+def test_an_agv_out_of_contact_never_shows_an_old_voltage(rendered):
+    assert rendered["power_driving_and_link"]["power"][1] == ["AGV2 -- V", "tag-bad"]
+    assert rendered["power_bad_value"]["power"][0] == ["AGV1 -- V (nilai salah)", "tag-bad"]
+
+
+def test_a_voltage_change_alone_updates_the_chip(rendered):
+    # The traffic block is unchanged from the case before, so only the power builder runs.
+    assert rendered["power_changed_only"]["power"][0] == ["AGV1 49.0 V", "tag-ok"]
+    assert "LALU LINTAS HOME" in rendered["power_changed_only"]["pages"]["lalu-lintas"].upper()
+
+
+
+def _count_loads(tmp_path, version_for_poll):
+    """Loads the real page from a server whose nth /api/state reply carries version_for_poll(n) as X-Page-Version
+    (None: no header). Returns (page loads, polls)."""
+    page = (ROOT / "web" / "index.html").read_bytes()
+    hits = {"page": 0, "state": 0}
+    reply = json.dumps({"modules": [], "calling": CASES["ok"]}).encode()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            version = None
+            if self.path == "/":
+                hits["page"] += 1
+                body, kind = page, "text/html; charset=utf-8"
+            else:
+                hits["state"] += 1
+                body, kind, version = reply, "application/json", version_for_poll(hits["state"])
+            self.send_response(200)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            if version:
+                self.send_header("X-Page-Version", version)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        dump_dom(f"http://127.0.0.1:{httpd.server_address[1]}/", tmp_path, budget_ms=3000)
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+    return hits["page"], hits["state"]
+
+
+def test_the_page_reloads_itself_when_the_page_on_disk_changes(tmp_path):
+    """Owner, 2026-12-03: after a station restart the kiosk kept running the old screen code."""
+    pages, polls = _count_loads(tmp_path, lambda n: "aaaaaaaaaaaa" if n <= 3 else "bbbbbbbbbbbb")
+    assert polls > 4
+    assert pages == 2  # loaded once, reloaded once for the new page, and no reload loop after it
+
+
+@pytest.mark.parametrize("version", [None, "aaaaaaaaaaaa"])
+def test_the_page_never_reloads_while_the_version_stays(tmp_path, version):
+    # None: no header, as from the monitor with calling off.
+    pages, polls = _count_loads(tmp_path, lambda n: version)
+    assert polls > 4 and pages == 1
+
+
+# -- owner, 2026-12-08: Operasi holds what the operator acts on, the rest is on tabs (docs/plans/WEB-PAGES-PLAN.md) ----
+def test_operasi_never_shows_the_station_status(rendered):
+    """Q5, "can I trust the screen", is not the operator's question: the strip is on the Status tab."""
+    for name, result in rendered.items():
+        if name == "dead":
+            continue
+        for words in ("Status stasiun", "Module ", "Order aktif", "Order nonaktif", "Tulis LED", "ONLINE, AUTOMATIC"):
+            assert words not in result["text"], (name, words)
+    assert "Module 2/2" in rendered["ok"]["pages"]["status"] and "AGV1: ONLINE, AUTOMATIC" in rendered["ok"]["pages"]["status"]
+
+
+def test_the_status_badge_counts_what_is_wrong(rendered):
+    assert rendered["ok"]["badges"]["status"] == ["1", "badge warn"]  # LED writes off
+    assert rendered["flags_off"]["badges"]["status"] == ["2", "badge warn"]
+    assert rendered["stale"]["badges"]["status"] == ["2", "badge bad"]
+    assert rendered["ok"]["badges"]["operasi"][0] == ""
+
+
+def test_operasi_shows_no_normal_facts(rendered):
+    for name, result in rendered.items():
+        assert "Trolley: tidak ada" not in result["text"] and "Trolley: ada" not in result["text"], name
+        assert "Field: bersih" not in result["text"], name
+    assert "Field: bersih" in rendered["ok"]["pages"]["status"]
+    assert 'class="facts"' not in rendered["at_pickup"]["currentHtml"]  # nothing wrong: no row at all
+
+
+def test_operasi_never_names_the_agv_of_a_call(rendered):
+    for name in ("at_pickup", "pair_pickup", "two_agvs", "two_agvs_queue", "traffic_held"):
+        for panel in rendered[name]["panels"]:
+            if "MRU" in panel["text"]:
+                assert "AGV1" not in panel["text"] and "AGV2" not in panel["text"], name
+
+
+def test_an_idle_agv_that_is_not_free_is_named(rendered):
+    titles = [p["text"].splitlines()[0].lower() for p in rendered["traffic_reasons"]["panels"]]
+    assert titles == ["panggilan saat ini", "panggilan saat ini: agv2"]
+
+
+def test_a_banner_shows_on_every_tab(rendered):
+    for tab, text in rendered["banner_red"]["pages"].items():
+        assert "MRU2 trip aborted at ATT." in text, tab
+    for tab, text in rendered["alert_red"]["pages"].items():
+        assert "daftar panggilan tidak tersimpan" in text, tab
+
+
+def test_operasi_shows_a_voltage_only_when_low_at_rest(rendered):
+    assert "AGV2 47.6 V rendah" in rendered["power_ok_and_low"]["text"]
+    assert "AGV1 49.1 V" not in rendered["power_ok_and_low"]["text"]
+    assert "AGV1 45.8 V: isi baterai, tidak bisa start" in rendered["power_trip_and_absent"]["text"]
+    assert "-- V" not in rendered["power_trip_and_absent"]["text"]
+    assert " V" not in rendered["power_driving_and_link"]["text"].replace("AGV", "")  # driving: the voltage sags
+    assert "AGV1 49.1 V" in rendered["power_ok_and_low"]["pages"]["status"]
+
+
+def test_riwayat_lists_every_ended_call(rendered):
+    page = rendered["recent"]["pages"]["riwayat"]
+    assert "08:10:05" in page and "Selesai" in page and "Terhenti" in page and "Dibatalkan" in page
+    assert page.index("BTU5") < page.index("MRU2") < page.index("MRU4")
+    assert "BTU5" not in rendered["recent"]["text"]
+    assert "Belum ada panggilan selesai" in rendered["ok"]["pages"]["riwayat"]
+
+
+def test_machines_and_io_are_off_operasi(rendered):
+    assert "LED akan" not in rendered["ok"]["text"] and "LED akan" in rendered["ok"]["pages"]["mesin"]
+
+
+def test_a_tap_right_after_an_automatic_return_is_swallowed(harness):
+    assert harness["guard"] == {"swallowed": True, "after": True}
+
+
+def _tab_shown(dom, tab):
+    return (re.search(rf'<section class="page" data-tab="{tab}"(?![^>]*\bhidden\b)[^>]*>', dom) is not None
+            and re.search(rf'<button data-tab="{tab}" aria-selected="true"', dom) is not None)
+
+
+def test_the_tab_survives_a_reload(tmp_path):
+    server = _FixedServer(dict(MODULES, calling=CASES["ok"]))
+    try:
+        dom = dump_dom(server.url + "#mesin", tmp_path, budget_ms=1500)
+    finally:
+        server.close()
+    assert _tab_shown(dom, "mesin") and not _tab_shown(dom, "operasi")
+    assert re.search(r'<section id="io-view"[^>]*\bhidden\b', dom)
+
+
+def test_the_page_returns_to_operasi_after_30_s_untouched(tmp_path):
+    server = _FixedServer(dict(MODULES, calling=CASES["ok"]))
+    try:
+        early = dump_dom(server.url + "#io", tmp_path, budget_ms=25000)
+        late = dump_dom(server.url + "#io", tmp_path, budget_ms=33000)
+    finally:
+        server.close()
+    assert not re.search(r'<section id="io-view"[^>]*\bhidden\b', early) and not _tab_shown(early, "operasi")
+    assert _tab_shown(late, "operasi") and re.search(r'<section id="io-view"[^>]*\bhidden\b', late)
