@@ -234,6 +234,31 @@ def test_cancel_during_the_warning_deletes_the_call(world):
     assert world.agv.nodes == [] and not world.agv.driving
 
 
+def _waiting_at_pickup(world):
+    world.press("MRU3", "C")
+    wait_until(lambda: world.agv.order_id, TIMEOUT, what="acceptance")
+    world.agv.warning_done()
+    world.agv.arrive()
+    world.wait_state("MRU3", "AT_PICKUP")
+    return world.station.calls.open_for("MRU3")
+
+
+def test_the_station_ends_a_trip_at_a_stop(world):
+    call = _waiting_at_pickup(world)
+    assert world.station.command("end_trip", ("agv1", call.order_id))[0] == 200
+    assert world.wait_closed("MRU3").state == c.ABORTED
+    assert world.agv.nodes == [] and not world.agv.driving and not world.agv.at_home
+
+
+def test_agv_software_without_end_trip_refuses_and_the_trip_goes_on(world):
+    world.agv.knows_end_trip = False
+    call = _waiting_at_pickup(world)
+    assert world.station.command("end_trip", ("agv1", call.order_id))[0] == 200
+    wait_until(lambda: world.station.snapshot["agvs"][0]["end_trip"]["last"]["result"] == "refused", TIMEOUT,
+               what="the refusal")
+    assert world.station.calls.open_for("MRU3") is call and call.state == c.AT_PICKUP and world.agv.nodes
+
+
 def test_trolley_still_on_holds_next_call(world):
     world.agv.set_trolley("present")
     world.press("MRU3", "C")

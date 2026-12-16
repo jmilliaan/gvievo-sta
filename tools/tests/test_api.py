@@ -67,6 +67,8 @@ def server(tmp_path):
 def test_only_add_can_create_a_call_and_no_route_sends_an_order(server):
     assert app.ROUTES == (
         ("GET", "/"), ("GET", "/api/state"), ("POST", "/api/calls/add"), ("POST", "/api/calls/<seq>/cancel"),
+        ("POST", "/api/calls/cancel-all"),
+        ("POST", "/api/agvs/<serial>/end-trip"),  # owner, 2026-12-16: ends an order, never starts one
         ("POST", "/api/calls/<seq>/go"), ("POST", "/api/banners/<id>/ack"),
         # contract v1.6 section 13.8: operator actions on the traffic holds. None sends an order or makes a call.
         ("POST", "/api/traffic/z1/<serial>/clear"), ("POST", "/api/traffic/cluster/clear"),
@@ -89,6 +91,15 @@ def test_add_queues_a_call_like_a_press(server):
     server.station.log.flush()
     log = (server.station.log.log_dir / "station.log").read_text(encoding="utf-8")
     assert '"event": "call_add_requested", "machine": "MRU2", "type": "F"' in log
+
+
+def test_an_added_call_is_marked_as_from_the_panel_and_a_press_is_not(server):
+    server.request("POST", "/api/calls/add", json.dumps({"machine": "MRU2", "type": "F"}))
+    pressed = server.press("MRU1", "A")
+    assert server.station.calls.open_for("MRU2").source == "panel" and pressed.source == "button"
+    wait_until(lambda: server.station.public_calling()["machines"]["MRU2"]["open_call"], what="the snapshot")
+    row = server.station.public_calling()["machines"]["MRU2"]
+    assert row["open_call"] == {"type": "F", "state": "QUEUED"} and row["group"] == "MRU" and row["can_call"]
 
 
 def test_add_without_type(server):
@@ -177,6 +188,27 @@ def test_cancel_ok(server):
     status, data = server.request("POST", f"/api/calls/{call.seq}/cancel")
     assert status == 200 and json.loads(data) == {"ok": True, "result": "cancelled"}
     wait_until(lambda: server.station.calls.open_calls() == [], what="the cancel")
+
+
+def test_end_trip_route(server):
+    path = "/api/agvs/agv1/end-trip"
+    assert server.request("POST", path)[0] == 400  # it must name the order
+    assert server.request("POST", path, "not json")[0] == 400
+    assert server.request("POST", "/api/agvs/agv9/end-trip", json.dumps({"order_id": "x"}))[0] == 404
+    status, data = server.request("POST", path, json.dumps({"order_id": "MRU1-20261105T081530"}))
+    assert status == 409 and json.loads(data)["error"] == "offline"
+
+
+def test_cancel_all_leaves_a_trip_under_way(server):
+    going = server.press("MRU1", "A")
+    going.state = "TO_MACHINE"
+    server.press("MRU2", "B")
+    server.press("MRU3", "C")
+    status, data = server.request("POST", "/api/calls/cancel-all")
+    assert status == 200 and json.loads(data) == {"ok": True, "cancelled": 2, "cancelling": 0}
+    assert server.station.calls.open_calls() == [going]
+    status, data = server.request("POST", "/api/calls/cancel-all")  # nothing left to cancel
+    assert status == 200 and json.loads(data) == {"ok": True, "cancelled": 0, "cancelling": 0}
 
 
 def test_cancel_409_past_queued(server):

@@ -320,6 +320,33 @@
   .recent-row.aborted .recent-state { color: var(--bad); font-weight: 700; }
   .recent-row.cancelled .recent-state { color: var(--warn-ink); font-weight: 700; }
 
+  .from-panel { margin-left: 8px; padding: 1px 7px; border: 2px solid var(--line); font: 600 14px var(--mono); }
+
+  /* Order: a call made here instead of at the machine (docs/plans/ADD-ORDER-PAGE-PLAN.md) */
+  .order-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 8px; }
+  .order-row { display: grid; grid-template-columns: 112px repeat(8, minmax(0, 1fr)); gap: 6px; align-items: center; }
+  .order-row + .order-row { margin-top: 8px; }
+  .order-label { font: 700 18px var(--head); }
+  .order-grid button { min-height: 62px; padding: 2px; font-size: 26px; line-height: 1.05; }
+  .order-grid button small { display: block; font: 600 16px var(--body); white-space: nowrap; }
+  .order-grid button.chosen { background: var(--route); border-color: var(--route); color: #fff; }
+  .order-grid button:disabled { opacity: .45; cursor: default; background: var(--panel); color: var(--ink); }
+  .order-side .panel-body { display: flex; flex-direction: column; gap: 10px; }
+  .order-machine { font: 700 40px var(--head); }
+  .order-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .order-says { font-size: 18px; font-weight: 600; min-height: 4.9em; }
+  .order-grid #order-add { min-height: 72px; font-size: 28px; }
+  .order-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+  #order-note { min-height: 27px; margin-top: 8px; font-size: 22px; font-weight: 700; color: var(--ok-ink); }
+  #order-note.bad { color: var(--bad); }
+  #end-trips { display: flex; gap: 8px; }
+  .order-foot button { flex: none; border-color: var(--bad); color: var(--bad); font-size: 22px; min-height: 60px; padding: 2px 14px;
+    line-height: 1.05; }
+  .order-foot button small { display: block; font: 600 16px var(--body); }
+  .order-foot button:disabled { opacity: .55; cursor: default; background: var(--panel); border-color: var(--ink-2); color: var(--ink-2); }
+  #cancel-all { margin-left: auto; }
+  @media (hover: hover) { .order-foot button:hover:enabled { background: var(--bad); color: #fff; } }
+
   /* Status: one card per AGV */
   #strip:empty { display: none; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 10px; }
@@ -364,6 +391,7 @@
       <button data-group="teknisi">Teknisi<span class="badge"></span></button>
     </div>
     <div class="tab-row sub" hidden>
+      <button data-tab="order" hidden>Order<span class="badge"></span></button>
       <button data-tab="status">Status<span class="badge"></span></button>
       <button data-tab="mesin">Mesin<span class="badge"></span></button>
       <button data-tab="io">IO<span class="badge"></span></button>
@@ -397,6 +425,29 @@
   </section>
   <section class="page" data-tab="lalu-lintas" hidden>
     <div id="traffic" class="traffic"></div>
+  </section>
+  <section class="page" data-tab="order" hidden>
+    <div class="order-grid">
+      <div class="panel">
+        <div class="bar">Pilih mesin</div>
+        <div class="panel-body"><div id="order-machines"></div></div>
+      </div>
+      <div class="panel order-side">
+        <div class="bar">Order baru</div>
+        <div class="panel-body">
+          <div id="order-machine" class="order-machine"></div>
+          <div class="order-label">Type trolley</div>
+          <div id="order-types" class="order-types"></div>
+          <div id="order-says" class="order-says"></div>
+          <button id="order-add" disabled>Tambah order</button>
+        </div>
+      </div>
+    </div>
+    <div id="order-note"></div>
+    <div class="order-foot">
+      <div id="end-trips"></div>
+      <button id="cancel-all" disabled>Hapus semua order</button>
+    </div>
   </section>
   <section class="page" data-tab="status" hidden>
     <div id="strip"></div>
@@ -502,8 +553,8 @@
   // --- Tabs (docs/plans/WEB-PAGES-PLAN.md) --------------------------------
   // Operasi holds only what the operator acts on. What needs someone now is in the global zone on every tab, and every
   // other tab shows a badge when something in it is wrong, so no problem hides behind a tab.
-  const TABS = ["operasi", "lalu-lintas", "status", "mesin", "io", "riwayat", "pc"];
-  const TECH_TABS = ["status", "mesin", "io", "riwayat", "pc"];  // behind Teknisi
+  const TABS = ["operasi", "lalu-lintas", "order", "status", "mesin", "io", "riwayat", "pc"];
+  const TECH_TABS = ["order", "status", "mesin", "io", "riwayat", "pc"];  // behind Teknisi
   const techRow = tabsNav.querySelector(".tab-row.sub");
   const techButton = tabsNav.querySelector("button[data-group]");
   let lastTech = "status";
@@ -532,6 +583,7 @@
 
   function showTab(name, auto = false) {
     tab = name;
+    if (name !== "order") chooseOrder(null, null);  // a half-made choice never waits for the next person
     if (TECH_TABS.includes(name)) lastTech = name;
     // In the address, so that the reload after a page change (X-Page-Version) stays on this tab.
     history.replaceState(null, "", location.pathname + location.search + (name === "operasi" ? "" : `#${name}`));
@@ -551,7 +603,7 @@
     techBadge.className = `badge ${!total ? "" : badges.some((item) => item.classList.contains("bad")) ? "bad" : "warn"}`;
   }
 
-  for (const button of tabsNav.querySelectorAll("button")) {
+  for (const button of tabsNav.querySelectorAll("button[data-tab], button[data-group]")) {
     button.onclick = () => showTab(button.dataset.tab || lastTech);
   }
   for (const kind of ["pointerdown", "keydown", "wheel"]) {
@@ -661,7 +713,7 @@
     Z1_HELD: "AGV lain sedang berangkat dari home (Z1): tunggu",
     OTHER_AGV_NOT_ZONE_CAPABLE: "AGV lain belum pakai kontrol lalu lintas (v1.5) dan sedang di luar home: satu AGV jalan sekali waktu",
     ZONE_CONFLICT: "Konflik cluster: dua AGV memegang izin. Lihat panel lalu lintas",
-    ZONE_HELD: "AGV masih memegang izin cluster dari sebelum restart: lepas izin di layar AGV setelah cek lantai",
+    ZONE_HELD: "AGV masih memegang izin cluster dari trip yang sudah berakhir: lepas izin di layar AGV setelah cek lantai",
     ZONES_MISSING: "Peta AGV tidak punya area cluster: AGV menolak order",
   };
   const reasonText = (reason) => REASON[reason] || reason;
@@ -1029,7 +1081,202 @@
     return mates.length ? `mengirim order bersama ${mates.join(", ")}` : "mengirim order";
   }
 
+  // Owner, 2026-12-16: one button on the Order tab cancels every waiting call. It asks once.
+  const cancelAll = document.getElementById("cancel-all");
+  cancelAll.onclick = () => {
+    if (confirm("Hapus semua order yang masih di antrian?\n\nAGV yang sudah jalan tetap menyelesaikan tripnya.")) {
+      post("/api/calls/cancel-all");
+    }
+  };
+
+  // The Order tab: a call made at the station instead of at the machine. It is a real call with the same checks and the
+  // same wait for a second machine as a press. The buttons are built once and only change state, so that none moves or
+  // is replaced under a finger.
+  const ORDER_ROWS = [["MRU 1-4", "MRU", 1, 4], ["BTU 1-8", "BTU", 1, 8], ["BTU 9-16", "BTU", 9, 16],
+    ["BTU 17-24", "BTU", 17, 24], ["STU 1-6", "STU", 1, 6], ["STU 7-10", "STU", 7, 10]];
+  const orderTab = tabsNav.querySelector('button[data-tab="order"]');
+  const orderAdd = document.getElementById("order-add");
+  const orderNote = document.getElementById("order-note");
+  const orderMachines = new Map();
+  const orderTypes = new Map();
+  const order = { machine: null, type: null, busy: false, data: null };  // data: null when nothing on screen is live
+
+  function buildOrder() {
+    for (const [label, kind, from, to] of ORDER_ROWS) {
+      const row = element("div", "order-row");
+      row.append(element("div", "order-label", label));
+      for (let n = from; n <= to; n++) {
+        const button = element("button", "", String(n));
+        const state = element("small");
+        button.append(state);
+        button.dataset.machine = `${kind}${n}`;
+        button.onclick = () => { orderSays("", false); chooseOrder(button.dataset.machine, order.type); };
+        orderMachines.set(button.dataset.machine, { button, state });
+        row.append(button);
+      }
+      document.getElementById("order-machines").append(row);
+    }
+    for (const type of "ABCEFG") {
+      const button = element("button", "", type);
+      button.onclick = () => { orderSays("", false); chooseOrder(order.machine, type); };
+      orderTypes.set(type, button);
+      document.getElementById("order-types").append(button);
+    }
+  }
+
+  function orderSays(text, bad) {
+    orderNote.textContent = text;
+    orderNote.classList.toggle("bad", bad);
+  }
+
+  const canOrder = (row) => Boolean(row && row.can_call && !row.open_call);
+
+  // What will happen to this order, before it is made.
+  function orderOutlook(data, machine) {
+    const row = data.machines[machine];
+    const name = upper(row.agv);
+    const waiting = data.queue.filter((call) => (data.machines[call.machine] || {}).group === row.group
+      && !call.order_id && !call.cancelling && !call.send_stop && !call.adopted);
+    const words = [];
+    if (row.pair_wait_s > 0 && waiting.length % 2) {
+      words.push(`Jalan bersama ${waiting[waiting.length - 1].machine}.`);
+    } else if (row.pair_wait_s > 0) {
+      words.push(`Menunggu mesin kedua, paling lama ${Math.round(row.pair_wait_s / 60)} menit.`);
+    }
+    const agv = data.agvs.find((item) => item.serial === row.agv);
+    if (agv && !agv.free) words.push(`${name} belum bebas: order menunggu, lalu jalan otomatis begitu ${name} bebas.`);
+    else words.push(`${name} yang jalan.`);
+    return words.join(" ");
+  }
+
+  function chooseOrder(machine, type) {
+    order.machine = machine;
+    order.type = type;
+    paintOrder();
+  }
+
+  function paintOrder() {
+    const data = order.data;
+    if (data && order.machine && !canOrder(data.machines[order.machine]) && !order.busy) order.machine = null;
+    for (const [name, { button, state }] of orderMachines) {
+      const row = data && data.machines[name];
+      button.disabled = order.busy || !canOrder(row);
+      button.classList.toggle("chosen", order.machine === name);
+      const open = row && row.open_call;
+      const words = open ? (open.state === "QUEUED" ? "antri" : "jalan") : "";
+      if (state.textContent !== words) state.textContent = words;
+    }
+    for (const [type, button] of orderTypes) {
+      button.disabled = order.busy || !data;
+      button.classList.toggle("chosen", order.type === type);
+    }
+    document.getElementById("order-machine").textContent = order.machine || "Pilih mesin";
+    document.getElementById("order-says").textContent = data && order.machine && !order.busy
+      ? orderOutlook(data, order.machine) : "";
+    orderAdd.disabled = order.busy || !data || !order.machine || !order.type;
+  }
+
+  function showOrder(data) {
+    order.data = data;
+    paintOrder();
+    paintEndTrips(data);
+  }
+
+  // Hentikan order: asks an AGV that stands still to end its trip where it is (docs/agv/agv-prompt-end-trip.md). The
+  // calls end when the AGV's own state shows the order gone. One button per AGV, kept and only repainted.
+  const END_WHY = { offline: "tidak terhubung", moving: "sedang bergerak", asked: "menunggu jawaban AGV" };
+  const END_RESULT = {
+    asked: (name) => [`${name}: meminta AGV menghentikan order...`, false],
+    finished: (name) => [`${name}: order dihentikan. Bawa AGV ke home, lalu set At home`, false],
+    moving: (name) => [`${name} sedang bergerak. Hentikan AGV dulu, lalu coba lagi`, true],
+    refused: (name) => [`${name} menolak. Software AGV mungkin belum mendukung tombol ini`, true],
+    no_order: (name) => [`${name} tidak punya order itu lagi`, true],
+    no_answer: (name) => [`${name} tidak menjawab. Order mungkin masih jalan: cek AGV`, true],
+  };
+  const END_ERROR = { offline: "tidak terhubung", no_order: "tidak punya order", moving: "sedang bergerak: hentikan AGV dulu",
+    asked: "masih menunggu jawaban AGV", other_order: "sudah pindah ke order lain" };
+  const endTrips = new Map();  // serial: {button, what, why, agv, seen}
+
+  function paintEndTrips(data) {
+    for (const view of endTrips.values()) view.agv = null;
+    for (const agv of data ? data.agvs : []) {
+      if (!agv.end_trip) continue;  // the running station is older than this page
+      if (!endTrips.has(agv.serial)) endTrips.set(agv.serial, endTripButton(agv));
+      const view = endTrips.get(agv.serial);
+      view.agv = agv;
+      const last = agv.end_trip.last;
+      const key = last ? `${last.action_id} ${last.result}` : "";
+      if (key && key !== view.seen) orderSays(...END_RESULT[last.result](upper(agv.serial)));
+      view.seen = key;
+    }
+    for (const { button, why, agv } of endTrips.values()) {
+      const block = agv && agv.end_trip.block;
+      button.hidden = !agv || !agv.order_id || block === "no_order" || (block === "offline" && !agv.trip.length);
+      button.disabled = !agv || Boolean(block);
+      const words = !agv ? "" : END_WHY[block] || tripMachines(agv);
+      if (why.textContent !== words) why.textContent = words;
+    }
+  }
+
+  const tripMachines = (agv) => agv.trip.map((call) => call.machine || "?").join(" dan ") || agv.order_id;
+
+  function endTripButton(first) {
+    const serial = first.serial;
+    const name = upper(serial);
+    const button = element("button", "", `Hentikan order ${name}`);
+    const why = element("small");
+    button.append(why);
+    button.dataset.endTrip = serial;
+    // A result from before this page was loaded is old news.
+    const old = first.end_trip.last;
+    const view = { button, why, agv: first, seen: old ? `${old.action_id} ${old.result}` : "" };
+    button.onclick = async () => {
+      const agv = view.agv;
+      if (!agv || agv.end_trip.block) return;
+      const order_id = agv.order_id;  // the one asked about, also if the AGV has another by the time of the answer
+      if (!confirm(`Hentikan order ${name} (${tripMachines(agv)})?\n\n${name} tetap di tempatnya dan harus dibawa ke home. `
+        + "Mesin harus menekan tombol lagi.")) return;
+      try {
+        const reply = await fetch(`/api/agvs/${serial}/end-trip`, { method: "POST",
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order_id }),
+          signal: AbortSignal.timeout(5000) });
+        const detail = await reply.json().catch(() => ({}));
+        if (!reply.ok) orderSays(`${name} ${END_ERROR[detail.error] || detail.error || `ditolak (${reply.status})`}`, true);
+      } catch {
+        orderSays("Stasiun tidak menjawab. Cek AGV sebelum mencoba lagi.", true);
+      }
+    };
+    document.getElementById("end-trips").append(button);
+    return view;
+  }
+
+  async function addOrder() {
+    if (orderAdd.disabled) return;
+    const { machine, type } = order;
+    order.busy = true;  // before anything else, so that a double tap makes one order
+    orderSays(`Mengirim ${machine} type ${type}...`, false);
+    paintOrder();
+    const unsure = `${machine}: belum pasti masuk. Cek antrian dulu sebelum mencoba lagi.`;
+    try {
+      const reply = await fetch("/api/calls/add", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ machine, type }), signal: AbortSignal.timeout(5000) });
+      const detail = await reply.json().catch(() => ({}));
+      if (reply.ok) orderSays(`#${detail.seq} ${machine} type ${type} masuk antrian`, false);
+      else if (reply.status === 503) orderSays(unsure, true);
+      else if (/already has an open call/.test(detail.error)) orderSays(`${machine} sudah punya panggilan`, true);
+      else orderSays(`${machine} tidak masuk: ${detail.error || `ditolak (${reply.status})`}`, true);
+    } catch {
+      orderSays(unsure, true);
+    }
+    order.busy = false;
+    chooseOrder(null, null);
+  }
+  orderAdd.onclick = addOrder;
+  buildOrder();
+  paintOrder();
+
   function showQueue(data) {
+    cancelAll.disabled = !data.queue.some((call) => !call.cancelling);
     // Each AGV has its own queue: its own next call, and a stopped call holds only its own AGV's calls.
     const many = data.agvs.length > 1;
     const agvOf = (call) => data.agvs.find((agv) => agv.serial === call.owner) || data.agvs[0];
@@ -1142,6 +1389,7 @@
       const row = element("div", `recent-row ${RECENT_CLASS[call.state] || ""}`);
       const who = element("div", "queue-who");
       who.append(element("span", "queue-seq", `#${call.seq}`), call.machine || "Mesin tidak diketahui");
+      if (call.source === "panel") who.append(element("span", "from-panel", "dari panel"));
       const label = (STATE_LABEL[call.state] || (() => call.state))(call.machine);
       row.append(element("div", `queue-type${typeClass(call.type)}`, call.type || "?"), who,
         element("div", "recent-when", (call.pressed_at || "").slice(11, 19)),
@@ -1183,6 +1431,8 @@
     floorCheck: (t) => Boolean(t.floor_check),  // the station lost its traffic data (hardening plan H4)
     conflict: (t) => t.state === "conflict",
     unconfirmed: (t) => t.state === "unconfirmed",
+    // Owner, 2026-12-16: an AGV that is starting or out of contact cannot say whether it still has the grant.
+    holderUnknown: (t) => t.state === "unconfirmed" && (t.holder_unknown_s ?? null) !== null,
     holderOffline: (t) => (t.state === "held" || t.state === "revoking") && t.holder_offline_s > OFFLINE_REVOKE_S,
     // Owner, 2026-11-25: a holder that keeps the revoked grant past force_after_s can be forced free.
     forceCluster: (t) => t.state === "revoking" && t.revoking_s !== null && t.revoking_s >= t.force_after_s,
@@ -1197,7 +1447,8 @@
     const items = [];
     if (TRAFFIC_ACT.floorCheck(t)) items.push("data lalu lintas hilang, cek lantai");
     if (TRAFFIC_ACT.conflict(t)) items.push("konflik cluster");
-    if (TRAFFIC_ACT.unconfirmed(t)) items.push(`pelepasan cluster oleh ${holder} belum terkonfirmasi`);
+    if (TRAFFIC_ACT.holderUnknown(t)) items.push(`${holder} belum selesai start dan mungkin masih memegang izin cluster`);
+    else if (TRAFFIC_ACT.unconfirmed(t)) items.push(`pelepasan cluster oleh ${holder} belum terkonfirmasi`);
     if (TRAFFIC_ACT.holderOffline(t)) items.push(`${holder} tidak terhubung dan masih memegang izin cluster`);
     if (TRAFFIC_ACT.forceCluster(t)) items.push(`${holder} belum melepas izin cluster yang dicabut`);
     for (const z of t.z1) {
@@ -1236,6 +1487,15 @@
     }
     if (t.state === "free") {
       row.append(tag("Cluster: kosong", "ok"));
+      return row;
+    }
+    if (TRAFFIC_ACT.holderUnknown(t)) {
+      row.append(tag(`Cluster: ${holder} belum selesai start atau tidak terhubung. Mungkin masih memegang izin cluster`, "bad"));
+      if (t.holder_unknown_s >= t.force_after_s) {
+        row.append(floorAction("Paksa bebaskan cluster",
+          `Paksa bebaskan cluster? ${holder} tidak bisa melapor. Pastikan ${holder} dan trolleynya benar-benar di luar ` +
+          `cluster. AGV lain baru bisa masuk setelah ${holder} dimatikan atau selesai start.`, "/api/traffic/cluster/force"));
+      }
       return row;
     }
     if (t.state === "unconfirmed") {
@@ -1507,6 +1767,8 @@
     body.append(element("div", "link-note tag-bad", words));
     currentBox.replaceChildren(element("div", "bar", "Panggilan saat ini"), body);
     queueBox.replaceChildren(element("div", "tag-bad", "Antrian tidak diketahui"));
+    cancelAll.disabled = true;
+    showOrder(null);
     machinesBox.replaceChildren(element("div", "tag-bad", "Semua tidak diketahui"));
     recentBox.replaceChildren(element("div", "tag-bad", "Riwayat tidak diketahui"));
   }
@@ -1524,6 +1786,10 @@
       return;
     }
     if (deadBox.firstChild) deadBox.replaceChildren();
+    // Hidden while the running station is older than this page and does not say which machine belongs to which group.
+    orderTab.hidden = !Object.values(data.machines).some((machine) => machine.group);
+    if (orderTab.hidden && tab === "order") showTab("operasi");
+    showOrder(data);
     showStrip(data, online, total);
     showPc(pc);
     ifChanged("alerts", data.alerts, () => showAlerts(data.alerts));

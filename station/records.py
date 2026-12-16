@@ -11,6 +11,7 @@ state/records.json, so a station restart does not lose it.
 import csv
 import functools
 import io
+import os
 import traceback
 from datetime import datetime
 
@@ -29,7 +30,7 @@ TIMES = {  # column: the states whose first time it is
 }
 CALL_COLUMNS = ["seq", "machine", "type", "agv", "result", "reason", "order_id", "trip_machines", "pressed_at",
                 "accepted_at", *TIMES, "ended_at", "total_s", *(f"{s.lower()}_s" for s in c.OPEN_STATES),
-                "requeues", "repeat_presses", "adopted"]
+                "requeues", "repeat_presses", "adopted", "source"]
 FAULT_COLUMNS = ["started_at", "ended_at", "shown_s", "agv", "type", "level", "code", "description", "order_id",
                  "last_node", "mode", "voltage"]
 SPLIT = ["driving", "wait_operator", "hold_traffic", "hold_other", "order_other", "idle_ready", "idle_not_ready",
@@ -210,7 +211,7 @@ class Records:
             "trip_machines": "+".join(orders.machines_of(order_id) or []) if order_id else "",
             "pressed_at": call.pressed_at, "accepted_at": min(first.values(), default=None), "ended_at": stamp_now,
             "total_s": seconds(call.pressed_at, stamp_now), "requeues": call.requeues, "repeat_presses": call.ignored,
-            "adopted": "yes" if call.adopted else "",
+            "adopted": "yes" if call.adopted else "", "source": "" if call.adopted else call.source,
         }
         for column, states in TIMES.items():
             row[column] = next((first[state] for state in states if state in first), None)
@@ -256,6 +257,7 @@ class Records:
         try:
             text = io.StringIO()
             writer = csv.DictWriter(text, columns)
+            self._widen(path, columns)
             with open(path, "a", encoding="utf-8", newline="") as file:
                 if file.tell() == 0:
                     text.write("﻿")  # so Excel reads it as UTF-8
@@ -264,6 +266,24 @@ class Records:
                 file.write(text.getvalue())
         except OSError as error:
             self.log("save_failed", path=str(path), error=str(error), row=row)  # the row is at least in the log
+
+    @staticmethod
+    def _widen(path, columns):
+        """A month's file begun before a column was added at the end gets the new header. Its old rows stay as they
+        are: their last columns are empty. Replaced whole, so that a power cut leaves the old file or the new one."""
+        if not path.is_file():
+            return
+        with open(path, "rb") as file:
+            first = file.readline()
+        header = first.decode("utf-8-sig").strip().split(",")
+        if len(header) >= len(columns) or header != columns[:len(header)]:
+            return
+        new = path.with_name(path.name + ".new")
+        with open(new, "wb") as file:
+            file.write(("\ufeff" + ",".join(columns) + "\r\n").encode("utf-8") + path.read_bytes()[len(first):])
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(new, path)
 
     def _save(self):
         try:

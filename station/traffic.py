@@ -129,6 +129,7 @@ class Traffic:
         self.docs = {}         # serial: newest valid state
         self.state_t = {}      # serial: when it came
         self.header = {}       # serial: its headerId
+        self.known_t = {}      # serial: its last state that could list its grants, so not a STARTUP one
         self.connection = {}   # serial: newest connectionState
         self.offline_since = {}  # serial: when it stopped being ONLINE
         self.finished_at = {}  # (serial, orderId): first state showing <orderId>:ATT FINISHED
@@ -263,6 +264,8 @@ class Traffic:
         self._link_check(serial, doc, t)
         self.docs[serial] = doc
         self.state_t[serial] = t
+        if doc["operatingMode"] != "STARTUP":
+            self.known_t[serial] = t
         self.seen.add(serial)
         if self.unseen.pop(serial, None):  # from here its states decide Z1, starting with this one (H1)
             self.log("z1_unseen_resolved", serial=serial, order_id=doc["orderId"])
@@ -283,6 +286,10 @@ class Traffic:
                     out.append((request_id, REVOKED))
                 elif self.holder is None and not self._other_lists_granted(serial):
                     self._take_holder(serial, request_id, "listed GRANTED with no holder")
+                elif self.holder == serial and self.request_id == request_id and self.unconfirmed:
+                    self.unconfirmed = False  # it never let go: the AGV has restarted and lists the grant again
+                    self._changed()
+                    self.log("cluster_listed_again", holder=serial, request_id=request_id)
                 elif self.holder == serial and self.request_id != request_id:
                     self.log("cluster_request_changed", holder=serial, before=self.request_id, after=request_id)
                     self.request_id = request_id
@@ -344,6 +351,8 @@ class Traffic:
             del self.last_sent[key]
         for key in [k for k in self.rejected if k[0] == serial and listed.get(k[1]) != "REQUESTED"]:
             del self.rejected[key]
+        if self.docs[serial]["operatingMode"] == "STARTUP":
+            return  # it cannot list its grants yet, so a revoked one is not known to be dropped
         gone = {(s, r) for s, r in self.revoked if s == serial and r not in listed}
         if gone:
             self.revoked -= gone
@@ -354,6 +363,14 @@ class Traffic:
     def _release_check(self, serial, listed):
         """13.5: the holder releases by dropping its entry."""
         if serial != self.holder or self.request_id in listed or self.unconfirmed:
+            return
+        if self.docs[serial]["operatingMode"] == "STARTUP":
+            # An AGV that is starting lists nothing, while it may still have the grant saved and stand in the zone
+            # (seen on AGV-1, 2026-12-16). That is never a release.
+            if (serial, self.request_id) not in self.revoked:
+                self.link_broken = self.unconfirmed = True
+                self._changed()
+                self.log("cluster_release_unconfirmed", holder=serial, request_id=self.request_id, why="STARTUP")
             return
         if (serial, self.request_id) in self.revoked:
             self._free("holder dropped the revoked entry")
@@ -587,9 +604,21 @@ class Traffic:
         self._changed()
         return True, ""
 
-    def clear_cluster(self):
+    def holder_unknown_for(self, now):
+        """Seconds since the holder of an unconfirmed release could last say what it holds, or None when it can: an
+        AGV that is starting or out of contact may still have the grant saved."""
+        if self.holder is None or not self.unconfirmed:
+            return None
+        doc = self.docs.get(self.holder)
+        if doc and doc["operatingMode"] != "STARTUP" and self.fresh(self.holder, now):
+            return None
+        return now - self.known_t.get(self.holder, self.start_t)
+
+    def clear_cluster(self, now):
         if not self.unconfirmed:
             return False, "CLUSTER is not waiting for a release to be confirmed"
+        if self.holder_unknown_for(now) is not None:
+            return False, f"{self.holder} cannot say yet whether it still holds CLUSTER: wait until it has started"
         self._free("operator cleared an unconfirmed release")
         return True, ""
 
@@ -642,6 +671,16 @@ class Traffic:
         """Owner, 2026-11-25: frees CLUSTER from a revoked holder that has not let go within FORCE_AFTER_S. The
         entry stays in `revoked`, so the station keeps answering REVOKED to it and its GRANTED listing is no
         conflict; it leaves `revoked` once the AGV drops the entry."""
+        unknown = self.holder_unknown_for(now)
+        if unknown is not None:  # owner, 2026-12-16: an AGV that cannot start must not lock CLUSTER for good
+            if unknown < FORCE_AFTER_S:
+                return False, f"{self.holder} silent for {round(unknown)} s; after {round(FORCE_AFTER_S)} s it can be forced"
+            holder, request_id = self.holder, self.request_id
+            self.revoked.add((holder, request_id))  # if it lists the grant after all, it is told REVOKED
+            self.revoked_at[(holder, request_id)] = now
+            self._free("operator forced free a holder that cannot report")
+            self.log("cluster_forced_free", holder=holder, request_id=request_id, unknown_s=round(unknown, 1))
+            return True, ""
         since = self.revoking_for(now)
         if since is None:
             return False, "CLUSTER is not being revoked: revoke it first"
@@ -708,6 +747,7 @@ class Traffic:
             "waiting_for_trolleys_off": trolleys,
             "holder_offline_s": round(offline, 1),
             "revoking_s": None if self.revoking_for(now) is None else round(self.revoking_for(now), 1),
+            "holder_unknown_s": self._rounded(self.holder_unknown_for(now)),
             "force_after_s": FORCE_AFTER_S,
             "conflict": self.conflict,
             "starting": self.starting(now),

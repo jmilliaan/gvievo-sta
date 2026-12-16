@@ -25,6 +25,8 @@ ROUTES = (
     ("GET", "/api/state"),
     ("POST", "/api/calls/add"),
     ("POST", "/api/calls/<seq>/cancel"),
+    ("POST", "/api/calls/cancel-all"),
+    ("POST", "/api/agvs/<serial>/end-trip"),
     ("POST", "/api/calls/<seq>/go"),
     ("POST", "/api/banners/<id>/ack"),
     ("POST", "/api/traffic/z1/<serial>/clear"),
@@ -48,6 +50,8 @@ _POST_PATHS = (
     (re.compile(r"^/api/banners/(\d+)/ack$"), "ack"),
 )
 ADD_PATH = "/api/calls/add"
+CANCEL_ALL_PATH = "/api/calls/cancel-all"
+_END_TRIP_PATH = re.compile(r"^/api/agvs/(agv[0-9]+)/end-trip$")
 
 
 _page_seen = {}
@@ -119,6 +123,14 @@ def make_handler(engine, station=None, host=None, port=None, pc=None):
                 return 415, {"ok": False, "error": "needs application/json"}
             if self.path == ADD_PATH:
                 return self._add()
+            if self.path == CANCEL_ALL_PATH:
+                try:
+                    return station.command("cancel_all", None)
+                except queue.Empty:
+                    return 503, {"ok": False, "error": "the station did not answer"}
+            match = _END_TRIP_PATH.match(self.path)
+            if match:
+                return self._end_trip(match.group(1))
             for pattern, kind in _TRAFFIC_PATHS:
                 match = pattern.match(self.path)
                 if match:
@@ -147,6 +159,20 @@ def make_handler(engine, station=None, host=None, port=None, pc=None):
                 return 400, {"ok": False, "error": "type must be a letter"}
             try:
                 return station.command("add", (doc["machine"].strip().upper(), kind and kind.strip().upper()))
+            except queue.Empty:
+                return 503, {"ok": False, "error": "the station did not answer"}
+
+        def _end_trip(self, serial):
+            """Asks an AGV that stands still to end its order. Body: {"order_id": "..."}, the order that the person was
+            asked about, so that a newer one is never ended by mistake."""
+            try:
+                doc = json.loads(self.body or b"{}")
+            except ValueError:
+                return 400, {"ok": False, "error": "body is not JSON"}
+            if not isinstance(doc, dict) or not isinstance(doc.get("order_id"), str) or not doc["order_id"]:
+                return 400, {"ok": False, "error": 'needs {"order_id": "..."}'}
+            try:
+                return station.command("end_trip", (serial, doc["order_id"]))
             except queue.Empty:
                 return 503, {"ok": False, "error": "the station did not answer"}
 

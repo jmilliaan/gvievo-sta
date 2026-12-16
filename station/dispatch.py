@@ -111,6 +111,22 @@ def find_refusal(state, order_id):
     return None
 
 
+def end_trip_result(state, action_id):
+    """The AGV's answer to one end-trip request: 'finished', 'moving', 'no_order', 'refused', or None so far."""
+    status = next((a.get("actionStatus") for a in state["instantActionStates"] if a.get("actionId") == action_id), None)
+    if status == "FINISHED":
+        return "finished"
+    if status != "FAILED":
+        return None
+    for error in state["errors"]:
+        if action_id in refs(error, "actionId"):
+            if error.get("errorType") == "NO_ORDER_TO_CANCEL":
+                return "no_order"
+            if "MOVING" in refs(error, "reason"):
+                return "moving"
+    return "refused"
+
+
 def cancel_result(state, order_id):
     """The final result of cancel-<orderId> in one state: 'finished', 'refused', 'no_order', or None."""
     action_id = f"cancel-{order_id}"

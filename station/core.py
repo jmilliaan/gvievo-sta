@@ -156,6 +156,7 @@ class Station:
         self.cancel_watch = {}
         self.queued_since = {}  # seq: core clock at the press, for the pair wait
         self.last_cancel_send = {}
+        self.trip_ends = {}  # serial: the last end-trip request. Not saved: after a restart nothing is sent again
         self.refusal_seen = {}
         self.dropped = {}
         self.logged_mode = {}
@@ -426,6 +427,10 @@ class Station:
     def _on_command(self, kind, number):
         if kind == "cancel":
             return self._cancel_command(number)
+        if kind == "cancel_all":
+            return self._cancel_all_command()
+        if kind == "end_trip":
+            return self._end_trip_command(*number)
         if kind == "ack":
             return self._ack_command(number)
         if kind == "go":
@@ -447,7 +452,7 @@ class Station:
         elif kind == "floor_clear":
             ok, error = self.traffic.clear_floor_check(self.clock())
         elif kind == "cluster_clear":
-            ok, error = self.traffic.clear_cluster()
+            ok, error = self.traffic.clear_cluster(self.clock())
         elif kind == "cluster_force":
             ok, error = self.traffic.force_free_cluster(self.clock())
         else:
@@ -471,6 +476,8 @@ class Station:
         outcome = self.outcomes.pop((machine, press.rise), None)
         if outcome == "call":
             call = self.calls.open_for(machine)
+            call.source = "panel"
+            self.save()
             return 200, {"ok": True, "result": "queued", "seq": call.seq, "machine": machine, "type": kind}
         if outcome == "ignored":
             call = self.calls.open_for(machine)
@@ -511,6 +518,86 @@ class Station:
                            to=c.CANCELLED)
         self.save()
         return 200, {"ok": True, "result": result}
+
+    def _cancel_all_command(self):
+        """Hapus semua order on the Teknisi tabs (owner, 2026-12-16): cancels every call still QUEUED. An AGV already
+        on its trip finishes it, as with the cancel of one call."""
+        cancelled, cancelling = self.calls.request_cancel_all()
+        for call in cancelled + cancelling:
+            self.log.event("cancel_requested", seq=call.seq, order_id=call.order_id, by="cancel_all",
+                           result="cancelling" if call.cancelling else "cancelled")
+        for call in cancelling:
+            self.cancel_watch[call.seq] = self.clock()
+        for call in cancelled:
+            self.log.event("call_cancelled", seq=call.seq, machine=call.machine, type=call.type, order_id=call.order_id,
+                           to=c.CANCELLED)
+        if cancelled or cancelling:
+            self.save()
+        return 200, {"ok": True, "cancelled": len(cancelled), "cancelling": len(cancelling)}
+
+    # -- ending a trip under way (owner, 2026-12-16; docs/agv/agv-prompt-end-trip.md) --
+    def _end_trip_block(self, serial, now):
+        """Why this AGV's order cannot be ended from here now, or None. The AGV itself has the last word."""
+        view = self.views[serial]
+        state = view.last_state
+        if not self._can_send() or self._link_name(view, now) != "fresh" or view.connection != "ONLINE":
+            return "offline"
+        if state["operatingMode"] == "STARTUP" or not state["orderId"] or not state["nodeStates"]:
+            return "no_order"
+        if state["driving"]:
+            return "moving"
+        if (self.trip_ends.get(serial) or {}).get("result") == "asked":
+            return "asked"
+        return None
+
+    def _end_trip_command(self, serial, order_id):
+        """Asks the AGV to end its order where it stands. `order_id` is the one the operator was asked about. The calls
+        end only by the AGV's own state (mapping row 5), so the station never forgets an order that the AGV has."""
+        if serial not in self.agvs:
+            return 404, {"ok": False, "error": f"unknown AGV {serial}"}
+        now = self.clock()
+        why = self._end_trip_block(serial, now)
+        if why is None and self.views[serial].last_state["orderId"] != order_id:
+            why = "other_order"
+        if why:
+            return 409, {"ok": False, "error": why}
+        action_id = orders.end_action_id(order_id, int(datetime.now(timezone.utc).timestamp() * 1000))
+        self.trip_ends[serial] = {"order_id": order_id, "action_id": action_id, "result": "asked", "since": now,
+                                  "sent": None}
+        self.log.event("end_trip_requested", serial=serial, order_id=order_id, action_id=action_id)
+        self._send_end_trip(serial, now)
+        return 200, {"ok": True, "result": "asked"}
+
+    def _send_end_trip(self, serial, now):
+        end = self.trip_ends[serial]
+        if not self._can_send() or (end["sent"] is not None and now - end["sent"] < contract.RESEND_S):
+            return
+        message = orders.build_end_trip(end["order_id"], end["action_id"], self.agvs[serial], 0,
+                                        datetime.now(timezone.utc))
+        if self.link.publish(serial, "instantActions", message):
+            end["sent"] = now
+
+    def _end_trip_step(self, serial, doc, now):
+        """One state of an AGV that was asked to end its trip."""
+        end = self.trip_ends.get(serial)
+        if not end or end["result"] != "asked":
+            return
+        result = dispatch.end_trip_result(doc, end["action_id"])
+        ended = doc["orderId"] != end["order_id"] or not doc["nodeStates"]
+        if ended:
+            result = "finished"  # whoever ended it, the order is gone
+        elif result == "finished":
+            return  # the state that shows the order gone is still to come
+        if result:
+            self._end_trip_over(serial, result)
+        elif not doc["driving"]:  # never asked again once it moves
+            self._send_end_trip(serial, now)
+
+    def _end_trip_over(self, serial, result):
+        end = self.trip_ends[serial]
+        end["result"] = result
+        self.log.event("end_trip_result", serial=serial, order_id=end["order_id"], action_id=end["action_id"],
+                       result=result)
 
     def _ack_command(self, banner_id):
         try:
@@ -581,6 +668,7 @@ class Station:
         if doc["operatingMode"] == "STARTUP":
             return
         view.confirmed = True
+        self._end_trip_step(view.serial, doc, t)
         for call in [x for x in self.calls.open_calls() if x.agv == view.serial and x.order_id]:
             if call not in self.calls.calls:
                 continue  # ended with its pair's other call in this same state
@@ -831,6 +919,9 @@ class Station:
     # free check). An order already sent is resent with the same id and a current seenStateHeaderId, and the AGV
     # refuses a copy delayed by the outage (contract section 8, check 4).
     def _tick(self, now):
+        for serial, end in self.trip_ends.items():
+            if end["result"] == "asked" and now - end["since"] > contract.END_TRIP_WATCH_S:
+                self._end_trip_over(serial, "no_answer")
         if not self.save_ok and self.next_save_retry is not None and now >= self.next_save_retry:
             self.save()
         self._dispatch(now)
@@ -1006,6 +1097,7 @@ class Station:
             "send_stop": call.send_stop, "requeues": call.requeues, "note": call.note,
             "pressed_at": call.pressed_at, "ignored": call.ignored, "led": LED_BY_STATE.get(call.state, "off"),
             "pair": [x.machine for x in self.calls.mates(call)], "go_alone": call.go_alone,
+            "source": call.source,
             "owner": call.agv or self.cc.owner.get(call.machine),  # the AGV whose queue it is in
         }
 
@@ -1048,8 +1140,19 @@ class Station:
                     "stuck": self.stuck.get(machine),
                     "ignored": call.ignored if call else 0,
                     "note": note_text,
+                    **self._order_row(machine, call),
                 }
         return {machine: rows[machine] for machine in self.cc.machines}
+
+    def _order_row(self, machine, call):
+        """What the Order tab needs to know of a machine (docs/plans/ADD-ORDER-PAGE-PLAN.md)."""
+        group, serial = orders.group_of(machine), self.cc.owner.get(machine)
+        return {
+            "group": group, "agv": serial,
+            "pair_wait_s": self._group_wait(group, serial if serial in self.agvs else None),
+            "can_call": bool(serial and calls_switched_on(self.cc, machine)),
+            "open_call": {"type": call.type, "state": call.state} if call else None,
+        }
 
     def _current_and_trip(self, open_calls):
         """The first call past QUEUED, and its order's calls, closer machine first."""
@@ -1082,6 +1185,9 @@ class Station:
         current, trip = self._current_and_trip([x for x in self.calls.open_calls() if x.agv == serial])
         row["current"] = current and self._call_row(current)  # this AGV's own current call
         row["trip"] = [self._call_row(x) for x in trip]
+        end = self.trip_ends.get(serial)
+        row["end_trip"] = {"block": self._end_trip_block(serial, now),
+                           "last": end and {"action_id": end["action_id"], "result": end["result"]}}
         if state is not None:
             safety = state["safetyState"] if isinstance(state["safetyState"], dict) else {}
             row.update(

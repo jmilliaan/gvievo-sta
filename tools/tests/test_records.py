@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from station.records import CALL_COLUMNS
 from station import records
 from station_helpers import connect, free_agv, idle_doc, state_message, trip_doc
 from station_rig import Rig, press_event
@@ -80,6 +81,19 @@ def test_a_cancelled_call_is_a_row(rig):
     rig.station.put(("command", "cancel", 1, queue.Queue()))
     rig.step()
     assert [r["result"] for r in rows(rig, "calls")] == ["CANCELLED"]
+
+
+def test_a_call_says_if_it_came_from_the_panel_also_in_a_file_begun_before_that_column(rig):
+    path = rig.tmp_path / "logs" / "calls-2026-12.csv"
+    old = "\ufeff" + ",".join(CALL_COLUMNS[:-1]) + "\r\n" + "7,MRU1" + "," * (len(CALL_COLUMNS) - 3) + "\r\n"
+    path.write_bytes(old.encode("utf-8"))
+    rig.station.put(("command", "add", ("MRU3", "C"), queue.Queue()))
+    rig.step()
+    rig.station.put(("command", "cancel", 1, queue.Queue()))
+    rig.step()
+    before, new = rows(rig, "calls")
+    assert (before["seq"], before["machine"], before["source"]) == ("7", "MRU1", None)
+    assert (new["machine"], new["source"]) == ("MRU3", "panel")
 
 
 def test_a_call_keeps_its_times_through_a_restart(tmp_path):

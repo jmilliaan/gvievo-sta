@@ -201,6 +201,21 @@ def cancel_action_id(order_id):
     return f"cancel-{order_id}"
 
 
+def end_action_id(order_id, number):
+    """Never `cancel-<orderId>`: a FINISHED one of those means that the AGV never moved, and clears Z1 (traffic.py)."""
+    return f"end-{order_id}-{number}"
+
+
+def build_end_trip(order_id, action_id, agv, header_id, now_utc):
+    """Ends a trip under way, on an AGV that stands still (docs/agv/agv-prompt-end-trip.md). AGV software from before
+    it ignores `endTrip` and answers as for any cancelOrder: refused once it has moved."""
+    message = build_cancel(order_id, agv, header_id, now_utc)
+    action = message["actions"][0]
+    action["actionId"] = action_id
+    action["actionParameters"].append({"key": "endTrip", "value": "true"})
+    return message
+
+
 def build_cancel(order_id, agv, header_id, now_utc):
     return {
         "headerId": header_id,

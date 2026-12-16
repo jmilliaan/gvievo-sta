@@ -53,6 +53,7 @@ class Call:
     note: str = ""
     ignored: int = 0
     go_alone: bool = False  # Send now on the screen: do not wait for a second call of its group
+    source: str = "button"  # "panel": added at the station (the Order tab, tools/add_call.py), not at the machine
 
     def to_dict(self):
         return asdict(self)
@@ -185,6 +186,23 @@ class CallList:
             return "cancelled"
         call.cancelling = True
         return "cancelling"
+
+    def request_cancel_all(self):
+        """Every waiting call at once: (cancelled, cancelling), two lists of calls. Calls past QUEUED are left alone.
+
+        Not request_cancel per call: that frees the other machine of a pair for a trip of its own. Here both calls of
+        an order already sent stay with it, so if the AGV refuses ("too late") both carry on with the trip."""
+        cancelled, cancelling = [], []
+        for call in [x for x in self.calls if x.state == QUEUED and not x.cancelling]:
+            self._drop_send_stop_banner(call)
+            call.send_stop = None
+            if call.order_id is None:
+                self.finish(call, CANCELLED)
+                cancelled.append(call)
+            else:
+                call.cancelling = True
+                cancelling.append(call)
+        return cancelled, cancelling
 
     def remember_order_id(self, order_id):
         self.recent_order_ids.append(order_id)

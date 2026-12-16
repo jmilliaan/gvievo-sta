@@ -7,6 +7,7 @@ CLIENT_ID = "gvi-station"
 FRESH_S = 3.0           # a state newer than this counts as fresh (AGV free, check 2)
 RESEND_S = 2.0          # an order or cancelOrder is resent this often
 CANCEL_WATCH_S = 6.0    # the AGV's 5 s window plus 1 s (section 9)
+END_TRIP_WATCH_S = 6.0  # an end-trip request without an answer is given up after this long (v1.7 proposal)
 KEEPALIVE_S = 10
 RECONNECT_S = 2
 

@@ -177,6 +177,9 @@ CASES.update({
                                                    holder_offline_s=30.0),
     "traffic_revoking_offline": traffic_case(state="revoking", holder="agv2", request_id="BTU5-1:CLUSTER:1",
                                              holder_offline_s=75.0),
+    "traffic_unknown": traffic_case(state="unconfirmed", holder="agv2", request_id="BTU5-1:CLUSTER:2", holder_unknown_s=12.0),
+    "traffic_unknown_stuck": traffic_case(state="unconfirmed", holder="agv2", request_id="BTU5-1:CLUSTER:2",
+                                          holder_unknown_s=75.0),
     "traffic_unconfirmed": traffic_case(state="unconfirmed", holder="agv2", request_id="BTU5-1:CLUSTER:2"),
     "traffic_floor_check": traffic_case(floor_check="traffic.json is missing"),
     "traffic_conflict": traffic_case(state="conflict", conflict="agv1 and agv2 both list CLUSTER as GRANTED"),
@@ -271,6 +274,41 @@ def glance_case():
 
 CASES.update({"glance": glance_case(), "glance_left": case(current={"state": "TO_MACHINE", "type": "E"})})
 
+def end_trip_case(last=None, block=None, order_id=PAIR_ID):
+    doc = order_case()
+    trip = [dict(CALL, seq=20 + n, machine=m, order_id=PAIR_ID) for n, m in enumerate(("MRU1", "MRU3"))] if order_id else []
+    doc["agvs"][0].update(order_id=order_id, trip=trip, end_trip={"block": block, "last": last and {
+        "action_id": "end-1", "result": last}})
+    doc["agvs"][1].update(order_id="", trip=[], end_trip={"block": "no_order", "last": None})
+    return doc
+
+
+def order_case(agv1=None, queue=None, **opened):
+    """All 38 machines, as the station describes them to the Order tab."""
+    doc = two_agvs_case(queue=queue)
+    doc["agvs"][0].update(agv1 or {})
+    doc["machines"] = {}
+    for kind, count in (("MRU", 4), ("BTU", 24), ("STU", 10)):
+        for n in range(1, count + 1):
+            group = ("ROW3" if (kind == "BTU" and n <= 8) or (kind == "STU" and n <= 6) else kind)
+            doc["machines"][f"{kind}{n}"] = dict(
+                MACHINE, group=group, agv="agv1" if group in ("MRU", "BTU") else "agv2",
+                pair_wait_s=240 if group in ("BTU", "ROW3") else 300, can_call=True, open_call=opened.get(f"{kind}{n}"))
+    return doc
+
+
+CASES.update({
+    "order": order_case(agv1={"free": False, "not_free_reasons": ["NOT_AUTOMATIC"]}, BTU20={"type": "A", "state": "QUEUED"},
+                        BTU3={"type": "B", "state": "TO_MACHINE"},
+                        queue=[{"seq": 30, "machine": "BTU20", "type": "A", "owner": "agv1", "order_id": None}]),
+    "panel_recent": case(recent=[dict(CALL, seq=9, state="CLOSED", source="panel"),
+                                 dict(CALL, seq=8, machine="MRU1", state="CLOSED", source="button")]),
+})
+
+CASES.update({"end_trip": end_trip_case(), "end_asked": end_trip_case("asked", "asked"),
+              "end_moving": end_trip_case(block="moving"), "end_refused": end_trip_case("refused"),
+              "end_done": end_trip_case("finished", "no_order", order_id="")})
+
 HARNESS = """
   const scenarios = %s;
   const out = {};
@@ -299,7 +337,7 @@ HARNESS = """
       strip: document.getElementById("strip").innerHTML,
       current: document.getElementById("current").className,
       currentHtml: document.getElementById("current").innerHTML,
-      buttons: [...document.querySelectorAll("#calling button")].map((b) => b.textContent),
+      buttons: [...document.querySelectorAll('#calling .page:not([data-tab="order"]) button, #global button')].map((b) => b.textContent),
       panels: [...document.querySelectorAll(".current-panel")].map((b) => ({id: b.id, cls: b.className, text: b.innerText})),
       queueRows: [...document.querySelectorAll(".queue-row")].map((r) => r.innerText),
       banners: [...document.querySelectorAll(".banner")].length,
@@ -316,9 +354,89 @@ HARNESS = """
   guardUntil = 0;
   document.querySelector("#queue button").click();
   guard.after = asked.length === guardBefore + 1;
+  // Hapus semua order: asks once, and only when a call still waits.
+  const all = document.getElementById("cancel-all");
+  const clearAll = {};
+  window.confirm = (question) => { asked.push(question); return true; };
+  const posted = [];
+  window.fetch = (path) => { posted.push(path); return Promise.resolve({ ok: true }); };
+  for (const name of ["send_stop", "cancelling", "ok", "at_pickup", "dead"]) {
+    renderCalling(scenarios[name], 2, 2);
+    const shown = { operasi: false, mesin: false, order: false };
+    for (const t of Object.keys(shown)) { showTab(t); shown[t] = all.offsetParent !== null; }
+    const askedBefore = asked.length;
+    const postedBefore = posted.length;
+    all.click();
+    clearAll[name] = { shown, asked: asked.length - askedBefore, posted: posted.slice(postedBefore) };
+  }
+  // The Order tab: nothing is posted before machine, type and Tambah; a double tap posts once.
+  const orderResult = {};
+  const bodies = [];
+  window.fetch = (path, options) => { bodies.push([path, options.body]); return new Promise(() => {}); };
+  renderCalling(scenarios.ok, 2, 2);
+  orderResult.hiddenOnAnOldStation = orderTab.hidden;
+  renderCalling(scenarios.order, 2, 2);
+  orderResult.tabShown = !orderTab.hidden;
+  showTab("order");
+  const machineButton = (name) => document.querySelector(`button[data-machine="${name}"]`);
+  const typeButton = (type) => orderTypes.get(type);
+  const says = () => document.getElementById("order-says").textContent;
+  orderResult.count = document.querySelectorAll("button[data-machine]").length;
+  orderResult.open = ["BTU20", "BTU3", "BTU13"].map((name) => [machineButton(name).disabled, machineButton(name).textContent]);
+  machineButton("BTU3").click();
+  orderResult.afterTappingAnOpenOne = order.machine;
+  machineButton("BTU13").click();
+  orderResult.pairs = says();
+  orderResult.addWithoutType = orderAdd.disabled;
+  orderAdd.click();
+  machineButton("STU9").click();
+  orderResult.waits = says();
+  showTab("mesin");
+  orderResult.afterLeaving = order.machine;
+  showTab("order");
+  typeButton("F").click();
+  orderResult.addWithoutMachine = orderAdd.disabled;
+  orderAdd.click();
+  machineButton("BTU13").click();
+  orderResult.postedBefore = bodies.length;
+  orderAdd.click();
+  orderAdd.click();
+  orderResult.posted = bodies.slice();
+  renderCalling(scenarios.order, 2, 2);  // a poll in between must not bring the button back
+  orderAdd.click();
+  orderResult.postedAfterPoll = bodies.length;
+  order.busy = false;
+
+  // Hentikan order: only for an AGV with an order, asks once, and posts the order it asked about.
+  const endTrip = {};
+  const endButton = (serial) => document.querySelector(`button[data-end-trip="${serial}"]`);
+  const endLooks = (name) => {
+    renderCalling(scenarios[name], 2, 2);
+    showTab("order");
+    const b = endButton("agv1");
+    endTrip[name] = [b.offsetParent !== null, b.disabled, b.textContent, orderNote.textContent];
+  };
+  orderSays("", false);
+  endLooks("end_trip");
+  endTrip.other = endButton("agv2").offsetParent !== null;
+  const endBodies = bodies.length;
+  window.confirm = (question) => { asked.push(question); return false; };
+  endButton("agv1").click();
+  endTrip.afterNo = bodies.length - endBodies;
+  window.confirm = (question) => { asked.push(question); return true; };
+  const endAsked = asked.length;
+  endButton("agv1").click();
+  endTrip.questions = asked.slice(endAsked);
+  endTrip.posted = bodies.slice(endBodies);
+  for (const name of ["end_asked", "end_refused", "end_moving", "end_asked", "end_done"]) endLooks(name);
+  orderResult.endTrip = endTrip;
+
+  renderCalling(scenarios.dead, 2, 2);
+  orderResult.liveWhenDead = [...document.querySelectorAll('.page[data-tab="order"] button')].filter((b) => !b.disabled).length;
+
   const results = document.createElement("pre");
   results.id = "results";
-  results.textContent = JSON.stringify({ cases: out, guard });
+  results.textContent = JSON.stringify({ cases: out, guard, cancelAll: clearAll, order: orderResult });
   document.body.append(results);
 """
 
@@ -646,15 +764,70 @@ def test_no_cancel_button_past_queued(rendered):
     assert rendered["at_pickup"]["buttons"] == []
 
 
+def test_hapus_semua_order_asks_once_and_only_when_a_call_waits(harness):
+    result = harness["cancelAll"]
+    assert all(case["shown"] == {"operasi": False, "mesin": False, "order": True} for case in result.values())
+    assert result["send_stop"]["asked"] == 1 and result["send_stop"]["posted"] == ["/api/calls/cancel-all"]
+    for name in ("cancelling", "ok", "at_pickup", "dead"):
+        assert result[name]["asked"] == 0 and result[name]["posted"] == [], name
+
+
+def test_the_order_tab_shows_only_with_a_station_that_knows_it(harness):
+    assert harness["order"]["hiddenOnAnOldStation"] and harness["order"]["tabShown"]
+    assert harness["order"]["count"] == 38
+
+
+def test_a_machine_with_an_open_call_cannot_be_ordered(harness):
+    assert harness["order"]["open"] == [[True, "20antri"], [True, "3jalan"], [False, "13"]]
+    assert harness["order"]["afterTappingAnOpenOne"] is None
+
+
+def test_the_order_tab_says_what_will_happen(harness):
+    assert harness["order"]["pairs"] == ("Jalan bersama BTU20. AGV1 belum bebas: order menunggu, lalu jalan otomatis "
+                                         "begitu AGV1 bebas.")
+    assert harness["order"]["waits"] == "Menunggu mesin kedua, paling lama 5 menit. AGV2 yang jalan."
+
+
+def test_an_order_needs_machine_type_and_tambah_and_goes_once(harness):
+    result = harness["order"]
+    assert result["addWithoutType"] and result["addWithoutMachine"] and result["postedBefore"] == 0
+    assert [(path, json.loads(body)) for path, body in result["posted"]] == [
+        ("/api/calls/add", {"machine": "BTU13", "type": "F"})]
+    assert result["postedAfterPoll"] == 1
+    assert result["afterLeaving"] is None and result["liveWhenDead"] == 0
+
+
+def test_hentikan_order_asks_once_about_the_order_it_ends(harness):
+    end = harness["order"]["endTrip"]
+    assert end["end_trip"] == [True, False, "Hentikan order AGV1MRU1 dan MRU3", ""] and end["other"] is False
+    assert end["afterNo"] == 0 and len(end["questions"]) == 1 and "MRU1 dan MRU3" in end["questions"][0]
+    assert [(path, json.loads(body)) for path, body in end["posted"]] == [
+        ("/api/agvs/agv1/end-trip", {"order_id": PAIR_ID})]
+
+
+def test_hentikan_order_says_what_the_agv_answered(harness):
+    end = harness["order"]["endTrip"]
+    assert end["end_asked"][:2] == [True, True] and "meminta AGV" in end["end_asked"][3]
+    assert end["end_refused"][:2] == [True, False] and "menolak" in end["end_refused"][3]
+    assert end["end_moving"][1:3] == [True, "Hentikan order AGV1sedang bergerak"]
+    assert end["end_done"][0] is False and "order dihentikan" in end["end_done"][3]
+
+
+def test_riwayat_marks_an_order_from_the_panel(rendered):
+    page = rendered["panel_recent"]["pages"]["riwayat"]
+    assert page.count("dari panel") == 1 and page.index("dari panel") < page.index("MRU1")
+
+
 def test_unknown_reason_is_shown_raw(rendered):
     assert "SOME_NEW_REASON" in rendered["unknown_reason"]["text"]
 
 
-def test_page_has_no_button_that_could_start_anything():
+def test_only_the_order_tab_can_start_anything():
     page = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     assert set(re.findall(r'element\("button", "", "([^"]+)"\)', page)) == {"OK", "Batal"}
     # The global traffic line's button only opens the Lalu lintas tab, where the floor-check buttons are.
     assert 'goto.onclick = () => showTab("lalu-lintas");' in page
+    assert page.count("/api/calls/add") == 1 and "orderAdd.onclick = addOrder;" in page
     assert set(re.findall(r"post\(`([^`]+)`\)", page)) == {"/api/banners/${item.id}/ack", "/api/calls/${call.seq}/cancel",
                                                               "/api/calls/${call.seq}/go"}
 
@@ -773,6 +946,14 @@ def test_force_free_buttons_appear_only_for_a_hold_stuck_60_s(rendered):
     assert question.startswith("Paksa bebaskan Z1 untuk AGV1?") and "sudah lewat ATT" in question
 
 
+def test_no_release_button_while_the_holder_cannot_say_what_it_holds(rendered):
+    early, stuck = rendered["traffic_unknown"], rendered["traffic_unknown_stuck"]
+    assert not [b for b in early["buttons"] if "ebaskan cluster" in b]
+    assert "Mungkin masih memegang izin cluster" in early["pages"]["lalu-lintas"]
+    assert "Paksa bebaskan cluster" in stuck["buttons"] and "Bebaskan cluster" not in stuck["buttons"]
+    assert any("benar-benar di luar" in question for question in stuck["questions"])
+
+
 def test_a_v1_5_agv_and_the_new_reasons_are_named(rendered):
     assert "AGV1 belum pakai kontrol lalu lintas" in rendered["traffic_mixed"]["pages"]["lalu-lintas"]
     text = rendered["traffic_reasons"]["text"]
@@ -791,8 +972,9 @@ def test_the_traffic_panel_is_only_on_its_tab(rendered):
 
 
 NEEDS_OPERATOR = {"traffic_floor_check", "traffic_offline", "traffic_revoking_stuck", "traffic_revoking_offline",
-                  "traffic_unconfirmed", "traffic_conflict", "traffic_z1", "traffic_z1_stuck"}
+                  "traffic_unknown", "traffic_unknown_stuck", "traffic_unconfirmed", "traffic_conflict", "traffic_z1", "traffic_z1_stuck"}
 NEEDS_OPERATOR = {"traffic_floor_check", "traffic_offline", "traffic_revoking_stuck", "traffic_revoking_offline", "traffic_unconfirmed",
+                  "traffic_unknown", "traffic_unknown_stuck",
                   "traffic_conflict", "traffic_z1", "traffic_z1_stuck"}
 
 

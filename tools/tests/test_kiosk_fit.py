@@ -51,6 +51,14 @@ def _both_lost():
     return doc
 
 
+def _both_ending():
+    """The Order tab at its fullest: both AGVs have a pair under way, so both Hentikan order buttons show."""
+    doc = copy.deepcopy(CASES["order"])
+    for agv, names in zip(doc["agvs"], (("BTU10", "BTU24"), ("BTU8", "STU6"))):
+        agv.update(order_id="x", trip=[dict(CALL, machine=m) for m in names], end_trip={"block": None, "last": None})
+    return doc
+
+
 # name: (calling data, tab, every card must fit whole without scrolling)
 FIT = {
     "both_lost": (_both_lost(), "operasi", True),
@@ -66,6 +74,8 @@ FIT = {
     "floor_check": (dict(_with_banners(_two_busy()), traffic=traffic(floor_check="x")), "operasi", False),
     "traffic_tab_floor_check": (CASES["traffic_floor_check"], "lalu-lintas", True),
     "traffic_tab": (CASES["traffic_z1"], "lalu-lintas", True),
+    "order_tab": (CASES["order"], "order", True),
+    "order_tab_ending": (_both_ending(), "order", True),
     "pc_tab": (CASES["pc_ok"], "pc", True),
     "pc_tab_all_bad": (CASES["pc_bad"], "pc", True),
 }
@@ -95,7 +105,19 @@ HARNESS = """
       if (own && parseFloat(getComputedStyle(node).fontSize) > 0) sizes.push([parseFloat(getComputedStyle(node).fontSize), node.className || node.tagName,
                            node.textContent.trim().slice(0, 30)]);
     }
+    let badgedRow = 0;
+    if (tabName === "order") {  // the widest the technician row gets: every tab shown, a number on each
+      pcButton.hidden = false;
+      for (const tech of TECH_TABS.slice(1)) setBadge(tech, 3, "bad");
+      badgedRow = tabsNav.querySelector(".tab-row.sub").getBoundingClientRect().height;
+      order.type = "F";
+      chooseOrder("BTU13", "F");
+      orderSays("BTU13: belum pasti masuk. Cek antrian dulu sebelum mencoba lagi.", true);
+    }
     out[name] = {
+      badgedRow,
+      buttonsCut: [...page.querySelectorAll("button")].filter(visible).filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent),
+      buttonHeights: [...page.querySelectorAll("button")].filter(visible).map((b) => b.getBoundingClientRect().height),
       viewport: [innerWidth, document.body.getBoundingClientRect().height],
       page: [document.body.scrollWidth, document.body.scrollHeight],
       cards: [...document.querySelectorAll(".current-panel")].filter(visible).map((card) => {
@@ -188,7 +210,8 @@ def test_one_call_is_never_tightened(fitted):
 def test_the_operators_text_is_large(fitted, name):
     """2 m away (owner, 2026-12-09): about 40 px or more for what is read from there, at least 22 px for anything."""
     case = fitted[name]
-    assert case["minFont"][0] >= 22, case["minFont"]
+    # The Order tab is used with a finger, at arm's length: a machine's small state line may be smaller.
+    assert case["minFont"][0] >= (16 if name.startswith("order_tab") else 22), case["minFont"]
     fonts = case["fonts"]
     tightened = bool(case["tight"])
     for selector, least in ((".call-state", 36 if tightened or fonts[".hitch .trolley-type"] else 44), (".idle-title", 36 if tightened else 44),
@@ -206,6 +229,15 @@ def test_the_pc_page_fits_without_scrolling(fitted, name):
     width, height, content_width, content_height = fitted[name]["pageBox"]
     assert content_width <= width and content_height <= height
     assert fitted[name]["subRow"] <= 60  # five technician tabs on one row
+
+
+@pytest.mark.parametrize("name,ends", [("order_tab", 0), ("order_tab_ending", 2)])
+def test_the_order_page_fits_and_its_buttons_are_large(fitted, name, ends):
+    case = fitted[name]
+    width, height, content_width, content_height = case["pageBox"]
+    assert content_width <= width and content_height <= height
+    assert len(case["buttonHeights"]) == 38 + 6 + 2 + ends and min(case["buttonHeights"]) >= 56
+    assert case["badgedRow"] <= 60 and case["buttonsCut"] == []
 
 
 def test_the_trolley_to_take_now_dwarfs_every_other_letter(fitted):

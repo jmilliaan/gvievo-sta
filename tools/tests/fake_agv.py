@@ -261,12 +261,24 @@ class FakeAgv:
                 self._fail_actions()
                 self.at_home = True
                 self.settling = True
+            elif self.knows_end_trip and {"key": "endTrip", "value": "true"} in action["actionParameters"]:
+                if self.driving:
+                    self._instant_failed(action_id, order_id, "CANCEL_REFUSED", "MOVING")
+                    continue
+                self.instant_states.append({"actionId": action_id, "actionType": "cancelOrder", "actionStatus": "FINISHED"})
+                self.nodes, self.edges, self.warning, self.current_action = [], [], False, None
+                self._fail_actions()
+                self.errors.append(_error("TRIP_ABORTED", _ref("orderId", order_id), level="CRITICAL"))
+                self.at_home = False
             else:
                 self._instant_failed(action_id, order_id, "CANCEL_REFUSED")
 
-    def _instant_failed(self, action_id, order_id, kind):
+    knows_end_trip = True  # False: AGV software from before docs/agv/agv-prompt-end-trip.md
+
+    def _instant_failed(self, action_id, order_id, kind, reason=None):
         self.instant_states.append({"actionId": action_id, "actionType": "cancelOrder", "actionStatus": "FAILED"})
-        self.errors.append(_error(kind, _ref("actionId", action_id), _ref("orderId", order_id)))
+        extra = [_ref("reason", reason)] if reason else []
+        self.errors.append(_error(kind, _ref("actionId", action_id), _ref("orderId", order_id), *extra))
 
     def _fail_actions(self):
         for action in self.actions:

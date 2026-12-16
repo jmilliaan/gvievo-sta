@@ -309,6 +309,7 @@ def test_a_restart_signature_makes_the_release_unconfirmed(rig):
     rig.clock.advance(5)
     feed(rig, "agv1", entry(OTHER))
     assert ("agv1", OTHER, "GRANTED") not in answers(rig)
+    feed(rig, "agv2", header=5)  # in contact, and it lists nothing
     assert command(rig, "cluster_clear") == (200, {"ok": True})
     rig.clock.advance(1)
     feed(rig, "agv1", entry(OTHER))
@@ -333,6 +334,78 @@ def test_clear_cluster_only_for_an_unconfirmed_release(rig):
     granted_to_agv2(rig)
     status, body = command(rig, "cluster_clear")
     assert status == 409 and "not waiting" in body["error"] and cluster(rig)["holder"] == "agv2"
+
+
+# -- an AGV that is starting cannot list its grants (owner, 2026-12-16) -------------------------------------------------
+def starting(rig, serial="agv2", **options):
+    doc = dict(idle_doc(), operatingMode="STARTUP", orderId="", lastNodeId="")
+    feed(rig, serial, doc=doc, capable=False, **options)
+
+
+def test_a_holder_in_startup_never_releases_even_on_an_unbroken_link(rig):
+    granted_to_agv2(rig)
+    starting(rig)  # only its line layer restarted: the headerId goes on
+    assert cluster(rig)["state"] == "unconfirmed" and cluster(rig)["holder"] == "agv2"
+    feed(rig, "agv1", entry(OTHER))
+    assert "GRANTED" not in [grant for _, _, grant in answers(rig, "agv1")]
+
+
+def test_cluster_is_not_cleared_while_the_holder_is_starting(rig):
+    granted_to_agv2(rig)
+    starting(rig, header=1)
+    status, body = command(rig, "cluster_clear")
+    assert status == 409 and "cannot say yet" in body["error"] and cluster(rig)["holder"] == "agv2"
+    feed(rig, "agv2")  # started, and it lists nothing: now an operator may clear it
+    assert cluster(rig)["holder_unknown_s"] is None
+    assert command(rig, "cluster_clear") == (200, {"ok": True}) and cluster(rig)["state"] == "free"
+
+
+def test_cluster_is_not_cleared_while_the_holder_is_out_of_contact(rig):
+    granted_to_agv2(rig)
+    starting(rig, header=1)
+    feed(rig, "agv2")
+    rig.clock.advance(4)
+    assert command(rig, "cluster_clear")[0] == 409
+
+
+def test_a_grant_listed_again_after_the_start_is_held_again(rig):
+    granted_to_agv2(rig)
+    starting(rig, header=1)
+    feed(rig, "agv2", entry(HOME_BOUND, "GRANTED"))
+    assert cluster(rig)["state"] == "held" and command(rig, "cluster_clear")[0] == 409
+    feed(rig, "agv2")  # released at the AGV, but the link was broken in between: an operator confirms it
+    assert cluster(rig)["state"] == "unconfirmed" and command(rig, "cluster_clear")[0] == 200
+
+
+def test_a_holder_that_never_starts_can_be_forced_and_is_then_told_revoked(rig):
+    granted_to_agv2(rig)
+    starting(rig, header=1)
+    assert command(rig, "cluster_force")[0] == 409
+    for _ in range(61):
+        rig.clock.advance(1)
+        starting(rig)
+    assert cluster(rig)["holder_unknown_s"] >= 60
+    assert command(rig, "cluster_force") == (200, {"ok": True})
+    starting(rig)
+    feed(rig, "agv1", entry(OTHER))
+    assert answers(rig, "agv1")[-1][2] == "QUEUED"  # 13.10: not while it is ONLINE and not known to be at home
+    rig.feed(connection_message("OFFLINE", "agv2"))  # switched off
+    rig.clock.advance(1)
+    feed(rig, "agv1", entry(OTHER))
+    assert answers(rig, "agv1")[-1][2] == "GRANTED"
+    feed(rig, "agv1", entry(OTHER, "GRANTED"))
+    feed(rig, "agv2", entry(HOME_BOUND, "GRANTED"))  # it starts after all and still lists the old grant
+    assert answers(rig, "agv2")[-1] == ("agv2", HOME_BOUND, "REVOKED")
+    assert cluster(rig)["holder"] == "agv1" and cluster(rig)["conflict"] is None
+
+
+def test_a_revoked_holder_in_startup_has_not_let_go(rig):
+    granted_to_agv2(rig)
+    command(rig, "cluster_revoke")
+    starting(rig)
+    assert cluster(rig)["state"] == "revoking"
+    feed(rig, "agv2")
+    assert cluster(rig)["state"] == "free"
 
 
 # -- revoke (13.7, 13.8) ----------------------------------------------------------------------------------------------

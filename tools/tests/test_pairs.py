@@ -216,6 +216,55 @@ def test_cancelling_one_call_before_it_is_seen_frees_its_partner(rig):
     assert rig.snapshot()["queue"][-1]["pair"] == []
 
 
+def test_cancel_all_cancels_both_calls_of_a_sent_pair_and_the_waiting_one(rig):
+    a, b = form_pair(rig)
+    other = press(rig, "MRU2", "B")
+    order_id = a.order_id
+    assert rig.station._on_command("cancel_all", None) == (200, {"ok": True, "cancelled": 1, "cancelling": 2})
+    assert other.state == c.CANCELLED and a.cancelling and b.cancelling and a.order_id == b.order_id == order_id
+    rig.feed(state_message(rig, pair_doc(order_id)))
+    assert len(rig.link.cancels()) == 1  # one order, so one cancelOrder
+    doc = pair_doc(order_id, seq=0, ended=True, last_node="HOME-N")
+    doc["instantActionStates"] = [{"actionId": f"cancel-{order_id}", "actionType": "cancelOrder",
+                                   "actionStatus": "FINISHED"}]
+    rig.clock.advance(1)
+    rig.feed(state_message(rig, doc))
+    assert a.state == b.state == c.CANCELLED and rig.station.calls.open_calls() == []
+    assert rig.station.calls.banners == [] and len(rig.link.orders()) == 1
+
+
+def test_cancel_all_too_late_keeps_both_calls_of_the_pair_on_the_trip(rig):
+    a, b = form_pair(rig)
+    assert rig.station._on_command("cancel_all", None)[0] == 200
+    doc = pair_doc(a.order_id)
+    doc["instantActionStates"] = [{"actionId": f"cancel-{a.order_id}", "actionType": "cancelOrder",
+                                   "actionStatus": "FAILED"}]
+    rig.feed(state_message(rig, doc))
+    assert not a.cancelling and not b.cancelling and a.order_id == b.order_id
+    assert a.state != c.QUEUED and b.state != c.QUEUED and len(rig.station.calls.open_calls()) == 2
+
+
+def test_an_order_from_the_panel_waits_and_pairs_like_a_press(rig):
+    free_agv(rig)
+    assert rig.station._on_command("add", ("MRU3", "C"))[0] == 200
+    rig.step()
+    assert rig.link.orders() == []  # alone: it waits for a second machine
+    assert rig.snapshot()["machines"]["MRU3"]["pair_wait_s"] == WAIT
+    b = press(rig, "MRU1", "A")
+    assert b.order_id == rig.station.calls.open_for("MRU3").order_id and len(rig.link.orders()) == 1
+
+
+def test_an_order_from_the_panel_goes_alone_after_the_wait(rig):
+    free_agv(rig)
+    rig.station._on_command("add", ("MRU3", "C"))
+    rig.clock.advance(WAIT - 1)
+    rig.feed(state_message(rig, idle_doc()))
+    assert rig.link.orders() == []
+    rig.clock.advance(1)
+    rig.feed(state_message(rig, idle_doc()))
+    assert [o["orderId"][:5] for o in rig.link.orders()] == ["MRU3-"]
+
+
 def test_a_refused_pair_shows_one_note_on_both(rig):
     a, b = form_pair(rig)
     doc = idle_doc()
