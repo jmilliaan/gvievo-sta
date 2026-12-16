@@ -1428,6 +1428,7 @@ one JSON object per line with `t` (UTC stamp), `event` and fields. Console outpu
 | `cancel_requested`, `cancel_result` | seq, order id, result | On change |
 | `agv_link` | serial, from, to, reason | On change |
 | `agv_mode`, `agv_errors` | serial, value | On change, not on every message |
+| `agv_hold`, `agv_hold_end` | serial, cause (`field`, `estop`, `chain`, `traffic`, `drive_fault`...), code, order id, last node; the end adds seconds | An `AGV_HOLD` appears or clears. Seconds include any time the link was down |
 | `mqtt_connected`, `mqtt_disconnected` | reason code | On change |
 | `message_dropped` | topic, why | Once per kind per hour |
 | `module_online`, `module_offline` | ip, error | On change |
@@ -1435,11 +1436,20 @@ one JSON object per line with `t` (UTC stamp), `event` and fields. Console outpu
 | `unmapped_do_on` | ip, channel | On change |
 | `save_failed`, `load_bad` | path, error | Each |
 | `api` | method, path, status | POST routes only |
+| `fault` | agv, type, level, code, description, order id, last node, mode, voltage | An AGV error appears, except `NOT_READY` and a `traffic` hold |
+| `records_failed` | exception, traceback | `station/records.py` failed. Its CSV files stop until the next start; the station carries on |
 | `stop` | LED result, reason | Clean exit |
 | `core_died` | exception, traceback | `station-core` ended on an exception (section 3.4) |
 
+**Records for people** (`station/records.py`): `calls-`, `faults-` and `agv-time-YYYY-MM.csv` in `logs/`, local time, for
+Excel. One row per ended call, per cleared AGV error, and per AGV per hour. Unfinished ones are kept in
+`state/records.json` across a restart. A fault's `shown_s` is how long the AGV listed it: some errors stay listed until
+the next accepted order, so it is not always the repair time.
+
 **Raw `state`.** A separate file, `logs/state-YYYY-MM-DD.jsonl`, stores each `state` that differs from the previous one
-ignoring `headerId`, `timestamp`, plus one heartbeat per minute. A trip can then be replayed through `mapping.py`
+ignoring `headerId`, `timestamp`, plus one heartbeat per minute, for each AGV. Values that prove nothing are not saved:
+`stateOfCharge` and `charging` are left out, and `fieldViolation` true and `activeEmergencyStop` `NONE` become null.
+For real stops, read `agv_hold`. A trip can then be replayed through `mapping.py`
 afterwards. `tests/replay_state_log.py` does that. Passwords, the credentials file and full config secrets are never
 logged. `test_log_contains_no_password` checks a run's output.
 

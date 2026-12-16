@@ -5,7 +5,9 @@ import sys
 import time
 
 from tools.tests.helpers import ROOT, load, raw_config
+from station.applog import AppLog
 from station.presses import Ambiguous, Samples, TooShort
+from tools.tests.station_helpers import connect, idle_doc, state_message
 from tools.tests.station_rig import Rig, press_event
 
 
@@ -85,4 +87,56 @@ def test_module_online_and_offline_logged(tmp_path):
     rig.step()
     seen = [e["event"] for e in rig.log_events()]
     assert "module_online" in seen and "module_offline" in seen
+    rig.close()
+
+
+def saved_states(tmp_path):
+    return [json.loads(line) for path in sorted((tmp_path / "logs").glob("state-*.jsonl"))
+            for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_unproven_values_are_not_saved(tmp_path):
+    rig = Rig(tmp_path, mqtt=True)
+    doc = idle_doc()
+    doc["powerSupply"] = {"stateOfCharge": 0, "charging": False, "batteryVoltage": 48.9}
+    doc["safetyState"] = {"activeEmergencyStop": "NONE", "fieldViolation": True}
+    rig.feed(connect(rig), state_message(rig, doc))
+    doc["safetyState"] = {"activeEmergencyStop": "MANUAL", "fieldViolation": False}
+    rig.feed(state_message(rig, doc))
+    first, second = saved_states(tmp_path)
+    assert first["powerSupply"] == {"batteryVoltage": 48.9}
+    assert first["safetyState"] == {"activeEmergencyStop": None, "fieldViolation": None}
+    assert second["safetyState"] == doc["safetyState"]  # these two do prove something
+    assert rig.snapshot()["agvs"][0]["emergency_stop"] == "MANUAL"  # the screen reads the message itself
+    rig.close()
+
+
+def test_two_agvs_do_not_defeat_the_duplicate_filter(tmp_path):
+    log = AppLog(tmp_path / "logs")
+    for i in range(10):
+        for serial in ("agv1", "agv2"):
+            log.state(dict(idle_doc(), serialNumber=serial, headerId=i), 1000.0 + i)
+    assert [s["serialNumber"] for s in saved_states(tmp_path)] == ["agv1", "agv2"]
+    log.state(dict(idle_doc(), serialNumber="agv1"), 1061.0)  # one a minute
+    assert len(saved_states(tmp_path)) == 3
+    log.close()
+
+
+def test_a_hold_is_logged_with_its_cause_and_length(tmp_path):
+    rig = Rig(tmp_path, mqtt=True)
+    free, held = idle_doc(), idle_doc()
+    held["lastNodeId"] = "ATT"
+    held["errors"] = [{"errorType": "AGV_HOLD", "errorLevel": "WARNING", "errorReferences": [
+        {"referenceKey": "holdCause", "referenceValue": "field"},
+        {"referenceKey": "code", "referenceValue": "FIELD_BLOCKED"}]}]
+    rig.feed(connect(rig), state_message(rig, held))
+    rig.clock.advance(1)
+    rig.feed(state_message(rig, held))
+    rig.clock.advance(4)
+    rig.feed(state_message(rig, free))
+    events = [e for e in rig.log_events() if e["event"].startswith("agv_hold")]
+    assert [e["event"] for e in events] == ["agv_hold", "agv_hold_end"]
+    assert all((e["serial"], e["cause"], e["code"], e["last_node"]) == ("agv1", "field", "FIELD_BLOCKED", "ATT")
+               for e in events)
+    assert events[1]["seconds"] == 5.0
     rig.close()

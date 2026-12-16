@@ -101,14 +101,15 @@ def find_browser():
     return None
 
 
-def dump_dom(url, tmp_path, budget_ms=2500):
-    """The page's DOM after it has run for a while, from a headless browser."""
+def dump_dom(url, tmp_path, budget_ms=2500, window=None):
+    """The page's DOM after it has run for a while, from a headless browser. `window`: "width,height" in pixels."""
     browser = find_browser()
     profile = tmp_path / f"profile-{next(_address)}"
+    size = [f"--window-size={window}"] if window else []
     with _served(url) as url:
         result = subprocess.run(
             [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
-             f"--user-data-dir={profile}", f"--virtual-time-budget={budget_ms}", "--dump-dom", url],
+             f"--user-data-dir={profile}", f"--virtual-time-budget={budget_ms}", *size, "--dump-dom", url],
             capture_output=True, timeout=60,
         )
     return result.stdout.decode("utf-8", "replace")

@@ -39,6 +39,17 @@
     font: 500 14px/1.35 var(--body);
     padding: 10px 16px 16px;
   }
+  /* Kiosk sizes (owner, 2026-12-09: the kiosk is 1024x768 on a 15 inch panel, ~0.3 mm a pixel, read from about 2 m).
+     Text the operator reads from there is 40 px or more; text read on stepping up, and every button, is about 28 px.
+     The technician tabs (Status, Mesin, IO, Riwayat) stay dense: they are read up close. docs/plans/WEB-PAGES-PLAN.md */
+  body.tabbed { height: 100vh; display: flex; flex-direction: column; padding: 6px 8px 8px; overflow: hidden; }
+  body.tabbed header { flex: none; margin-bottom: 6px; }
+  body.tabbed header h1 { display: none; }
+  body.tabbed #calling { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; }
+  body.tabbed #global { flex: none; }
+  body.tabbed .page { flex: 1; min-height: 0; overflow: auto; }
+  body.tabbed .page[data-tab="operasi"] { display: flex; flex-direction: column; overflow: hidden; }
+  body.tabbed #io-view { flex: 1; min-height: 0; overflow: auto; }
   header {
     display: flex;
     justify-content: space-between;
@@ -51,16 +62,21 @@
   #summary.bad { color: var(--bad); }
 
   /* ---- tabs (docs/plans/WEB-PAGES-PLAN.md): Operasi is the operator's page, the rest is for whoever looks deeper */
-  #tabs { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
-  #tabs button { min-height: 48px; padding: 4px 18px; font: 700 16px var(--head); text-transform: uppercase; }
+  #tabs { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+  .tab-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tab-row[hidden] { display: none; }
+  #tabs .tab-row.main button { min-height: 64px; padding: 4px 24px; font: 700 28px var(--head); }
+  #tabs .tab-row.main button[data-group] { margin-left: auto; }
+  #tabs .tab-row.sub button { min-height: 52px; padding: 4px 20px; font: 700 22px var(--head); }
+  #tabs button { text-transform: uppercase; }
   #tabs button[aria-selected="true"] { background: var(--ink); color: #fff; }
-  .badge { display: inline-block; min-width: 24px; margin-left: 8px; padding: 1px 6px; border-radius: 12px;
-    font: 700 14px var(--mono); text-align: center; }
+  .badge { display: inline-block; min-width: 1.6em; margin-left: 10px; padding: 1px 8px; border-radius: 1em;
+    font: 700 .85em var(--mono); text-align: center; }
   .badge:empty { display: none; }
   .badge.bad { background: var(--bad); color: #fff; }
   .badge.warn { background: var(--do); color: #000; }
   .page { margin-top: 2px; }
-  .notices { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 10px; font-size: 17px; }
+  .notices { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 8px; font-size: 32px; flex: none; }
   .notices:empty { display: none; }
 
   /* ---- IO view ---- */
@@ -121,47 +137,53 @@
   #strip {
     display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
     background: var(--panel); border: 2px solid var(--ink); padding: 8px 10px; margin-bottom: 10px;
-    font-size: 16px;
+    font-size: 20px;
   }
   .strip-title { font: 700 18px var(--head); text-transform: uppercase; margin-right: 8px; }
 
   .banner {
-    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px;
-    background: var(--bad); color: #fff; font-size: 18px; font-weight: 700;
-    padding: 10px 14px; margin-bottom: 10px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px 16px;
+    background: var(--bad); color: #fff; font-size: 32px; font-weight: 700; line-height: 1.2;
+    padding: 8px 12px; margin-bottom: 6px;
   }
+  .banner > span { flex: 1 1 auto; min-width: 0; }
+  .banner > button { flex: none; }
+  body[data-tab="lalu-lintas"] .banner .goto { display: none; }  /* already there */
   .banner button { background: #fff; color: var(--bad); border-color: #fff; }
 
   /* Traffic at HOME (contract v1.6): one line per fact, and a button only where an operator must act. */
   .traffic { background: var(--panel); border: 2px solid var(--ink); padding: 8px 12px; margin-bottom: 10px; }
-  .traffic-off { font-size: 17px; font-weight: 600; color: var(--ink-2); margin-top: 6px; }
-  .traffic-title { font: 700 18px var(--head); text-transform: uppercase; margin-right: 8px; }
-  .traffic-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 6px;
-    font-size: 17px; font-weight: 600; }
-  .traffic-note { font-size: 15px; font-weight: 600; margin-top: 6px; }
+  .traffic-off { font-size: 32px; font-weight: 600; color: var(--ink-2); margin-top: 8px; }
+  .traffic-title { font: 700 32px var(--head); text-transform: uppercase; margin-right: 8px; }
+  .traffic-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px;
+    font-size: 30px; font-weight: 600; line-height: 1.2; }
+  .traffic-note { font-size: 26px; font-weight: 600; margin-top: 8px; }
   /* Each AGV's drive voltage, right of the title (owner, 2026-12-03). Display only. */
   .traffic-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-  .traffic-power { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-left: auto; font-size: 17px; }
+  .traffic-power { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-left: auto; font-size: 28px; }
   .tag-plain { display: inline-block; padding: 3px 9px; border: 2px solid var(--ink); font-weight: 700; }
 
   button {
-    min-height: 40px; padding: 4px 16px;
-    background: var(--panel); color: var(--ink); border: 2px solid var(--ink);
-    font: 700 14px var(--body); cursor: pointer;
+    min-height: 64px; padding: 4px 22px;
+    background: var(--panel); color: var(--ink); border: 3px solid var(--ink);
+    font: 700 28px var(--body); cursor: pointer;
   }
-  button:hover { background: var(--ink); color: #fff; }
+  /* A touch screen has no hover: a tapped button must not stay inverted */
+  @media (hover: hover) { button:hover { background: var(--ink); color: #fff; } }
   button:focus-visible { outline: 3px solid var(--route); outline-offset: 2px; }
 
-  .call-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 10px; }
+  .call-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: minmax(0, 1fr); gap: 8px;
+    flex: 1; min-height: 0; }
   .panel { background: var(--panel); border: 2px solid var(--ink); min-width: 0; }
   .bar {
-    background: var(--ink); color: #fff; padding: 6px 12px;
-    font: 700 15px var(--head); text-transform: uppercase; letter-spacing: .02em;
+    background: var(--ink); color: #fff; padding: 4px 12px;
+    font: 700 26px var(--head); text-transform: uppercase; letter-spacing: .02em;
   }
-  .panel-body { padding: 12px; }
+  .panel-body { padding: 10px 12px; }
 
   /* the current call: readable from across the aisle */
-  .currents { display: grid; gap: 10px; min-width: 0; align-content: start; }
+  /* Last resort past .tighter: the column scrolls, so a card is never cut off out of reach */
+  .currents { display: grid; gap: 8px; min-width: 0; min-height: 0; align-content: start; overflow-y: auto; }
   .current-panel.frozen, .current-panel.dead { border: 3px dashed var(--muted); }
   .current-panel.frozen .bar, .current-panel.dead .bar { background: var(--muted); }
   .current-panel.frozen .call-machine, .current-panel.frozen .call-state,
@@ -169,48 +191,102 @@
   .current-panel.frozen .call-state::before { content: "Last known: "; }
   .call-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 20px; }
   .call-info { flex: 1 1 280px; min-width: 0; }
-  .call-machine { font: 700 56px/1 var(--head); }
-  .call-state { font: 700 30px/1.15 var(--head); color: var(--route); margin-top: 8px; }
-  .call-instruction { font-size: 25px; font-weight: 600; line-height: 1.25; margin-top: 10px; }
+  .call-machine { font: 700 64px/1 var(--head); }
+  .call-state { font: 700 44px/1.1 var(--head); color: var(--route); margin-top: 6px; }
+  .call-instruction { font-size: 36px; font-weight: 700; line-height: 1.2; margin-top: 8px; }
   /* The trolleys of the whole trip, one above the other (owner, 2026-11-18): the type is what the store needs */
-  .current-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 20px; align-items: start; }
+  .current-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 14px; align-items: start; }
   .type-box {
     display: flex; flex-direction: column; align-items: center;
-    border: 3px solid var(--ink); min-width: 170px; background: #fff;
+    border: 3px solid var(--ink); min-width: 160px; background: #fff;
   }
   .type-label {
-    font: 700 15px var(--mono); color: var(--ink-2); text-transform: uppercase; padding: 6px 12px;
+    font: 700 22px var(--mono); color: var(--ink-2); text-transform: uppercase; padding: 4px 10px;
     width: 100%; text-align: center; border-bottom: 3px solid var(--ink);
   }
   .trolley-type { font: 700 150px/1.02 var(--mono); width: 100%; text-align: center; color: #000; background: #fff; }
   .trolley-type + .trolley-type { border-top: 3px solid var(--ink); }
   .trolley-type.t-orange, .queue-type.t-orange { background: var(--trolley-orange); color: #000; }
   .trolley-type.t-cream, .queue-type.t-cream { background: var(--trolley-cream); color: #000; }
-  .trolley-type.small { font-size: 64px; line-height: 1.15; }
+  .trolley-type.small { font-size: 96px; line-height: 1.08; }
 
-  .steps { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin-top: 14px; }
+  /* When the call cards do not fit (both AGVs busy, banners up), fitCurrents tightens them one step at a time instead
+     of cutting one off: first the step bar and the second machine's line go, then the words get smaller. */
+  .currents.tight .steps, .currents.tight .pair-line, .currents.tight .type-label { display: none; }
+  .currents.tight .trolley-type { font-size: 96px; line-height: 1.05; }
+  .currents.tight .trolley-type.small { font-size: 72px; }
+  .currents.tighter .call-machine { font-size: 48px; }
+  .currents.tighter .call-state, .currents.tighter .idle-title { font-size: 36px; }
+  .currents.tighter .call-instruction { font-size: 30px; }
+  .currents.tighter .pair-head { display: none; }
+  .currents.tighter .trolley-type { font-size: 72px; }
+  .currents.tighter .trolley-type.small { font-size: 56px; }
+  .currents.tighter .type-box { min-width: 110px; }
+  .currents.tighter .reason-list { font-size: 26px; }
+
+  /* Owner, 2026-12-10: one glance must say which trolley to take. Only the trip at (or on its way to) the store is
+     bright: it goes on top with the largest letters. A trip that has left, and every queued call, has grey letters. */
+  .currents .hitch { order: -1; border: 6px solid var(--ok-ink); }
+  .currents .hitch .bar { background: var(--ok-ink); font-size: 34px; }
+  .currents .hitch .type-box { min-width: 190px; border-width: 5px; }
+  .currents .hitch .trolley-type { font-size: 190px; line-height: 1; }
+  .currents.tight .hitch .trolley-type { font-size: 160px; line-height: 1; }
+  .currents.tighter .hitch .trolley-type { font-size: 150px; }
+  .currents .later .bar { background: var(--muted); }
+  .currents .later .call-state { color: var(--ink-2); }
+  .later .type-box, #queue .queue-type { border-color: var(--line); }
+  .later .type-label { border-color: var(--line); color: var(--muted); }
+  .later .trolley-type, #queue .queue-type { color: #8d95a3; background: #f1f3f6; }
+  .later .trolley-type + .trolley-type { border-color: var(--line); }
+  .currents .later .trolley-type { font-size: 72px; }
+  .currents:has(.hitch) .later .steps, .currents:has(.hitch) .later .type-label, .currents:has(.hitch) .later .pair-head,
+  .currents:has(.hitch) .later .pair-line, .currents:has(.hitch) .later .call-instruction { display: none; }
+  .currents:has(.hitch) .later .call-machine { font-size: 48px; }
+  .currents:has(.hitch) .later .call-state { font-size: 36px; }
+  .currents:has(.hitch) .later .trolley-type { font-size: 56px; }
+  .currents:has(.hitch) .later .type-box { min-width: 110px; flex-direction: row; }
+  .currents:has(.hitch) .later .trolley-type + .trolley-type { border-top: 0; border-left: 3px solid var(--line); }
+  .steps { display: flex; align-items: center; gap: 4px; margin-top: 10px; }
   .step {
-    padding: 6px 2px; text-align: center; font: 700 13px var(--mono);
-    border: 2px solid var(--line); color: var(--muted); overflow-wrap: anywhere;
+    flex: 1 1 0; min-width: 12px; height: 16px; font-size: 0; overflow: hidden;
+    border: 2px solid var(--line); color: var(--muted);
   }
+  .step.now { flex: 0 1 auto; height: auto; padding: 2px 12px; font: 700 28px var(--head); white-space: nowrap; }
   .step.done { background: var(--line); border-color: var(--line); color: var(--ink-2); }
   .step.now { background: var(--route); border-color: var(--route); color: #fff; }
 
-  .facts { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 12px; font-size: 15px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 10px; font-size: 15px; }
+  .page[data-tab="operasi"] .facts { font-size: 28px; }
   .fact { display: inline-block; padding: 3px 9px; border: 2px solid var(--line); font-weight: 700; }
   .call-order { font: 600 15px var(--mono); margin-top: 8px; overflow-wrap: anywhere; }
-  .pair-head { font: 700 20px var(--head); margin-bottom: 10px; }
-  .pair-line { font-size: 18px; font-weight: 600; color: var(--ink-2); margin-top: 10px; }
-  .link-note { margin-top: 12px; font-size: 20px; }
+  .pair-head { font: 700 30px var(--head); margin-bottom: 6px; }
+  .pair-line { font-size: 30px; font-weight: 600; color: var(--ink-2); margin-top: 8px; }
+  .link-note { margin-top: 10px; font-size: 36px; }
 
-  .idle-title { font: 700 30px/1.15 var(--head); }
+  .idle-title { font: 700 44px/1.1 var(--head); }
   .idle-title.ready { color: var(--ok-ink); }
   .idle-title.blocked { color: var(--warn-ink); }
-  .reason-list { margin: 8px 0 0; padding-left: 22px; font-size: 20px; font-weight: 600; }
+  .reason-list { margin: 6px 0 0; padding-left: 34px; font-size: 30px; font-weight: 600; line-height: 1.2; }
   .reason-list li + li { margin-top: 3px; }
 
   /* queue */
   .queue-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; padding: 8px 0; }
+  /* One row: the type tile and the machine; under them its words; then its buttons, side by side */
+  #queue .queue-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; }
+  #queue .queue-row > div:nth-child(2) { display: contents; }
+  #queue .queue-row .queue-who { grid-column: 2 / -1; }
+  #queue .queue-row .queue-words { grid-column: 1 / -1; }
+  #queue .queue-row button { grid-column: span 2; }
+  #queue .queue-row button:last-child:not(:first-of-type) { grid-column: auto; }
+  #queue .queue-row button { min-height: 56px; padding: 2px 10px; font-size: 22px; }
+  #queue .queue-type { font-size: 52px; min-width: 68px; }
+  #queue .queue-who { font-size: 40px; line-height: 1.05; }
+  #queue .queue-seq { font-size: 22px; }
+  #queue .queue-words { font-size: 24px; line-height: 1.2; }
+  #queue .empty { font-size: 36px; }
+  .side > .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .side .panel-body { flex: 1; min-height: 0; overflow: hidden; }
+  .queue-more { font: 700 30px var(--head); color: var(--ink-2); padding-top: 6px; border-top: 2px solid var(--line); }
   .queue-row + .queue-row { border-top: 2px solid var(--line); }
   .queue-type { font: 700 34px/1 var(--mono); border: 2px solid var(--ink); min-width: 48px; padding: 4px 6px; text-align: center; color: #000; background: #fff; }
   .queue-who { font: 700 19px var(--head); }
@@ -218,9 +294,10 @@
   .queue-words { font-size: 15px; font-weight: 600; color: var(--ink-2); }
   .queue-row.stopped .queue-words { color: var(--bad); font-weight: 700; }
   .empty { font-size: 16px; color: var(--ink-2); padding: 4px 0; }
-  #post-note { color: var(--bad); font-weight: 700; }
+  #post-note { color: var(--bad); font-weight: 700; font-size: 30px; }
   #post-note:not(:empty) { margin-top: 8px; }
-  .side { display: grid; gap: 10px; min-width: 0; }
+  .side { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .side > .panel { min-width: 0; }
 
   /* machines */
   #machines { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); gap: 8px; }
@@ -236,7 +313,7 @@
 
   /* Riwayat: the calls the station keeps after they end, newest first */
   .recent-row { display: grid; grid-template-columns: 48px minmax(0, 16em) 6em 4em minmax(0, 1fr); align-items: center;
-    gap: 4px 14px; padding: 6px 0; font-size: 16px; font-weight: 600; }
+    gap: 4px 14px; padding: 6px 0; font-size: 20px; font-weight: 600; }
   .recent-row + .recent-row { border-top: 2px solid var(--line); }
   .recent-row .queue-type { font-size: 24px; min-width: 40px; }
   .recent-when, .recent-agv { font: 600 15px var(--mono); color: var(--ink-2); }
@@ -246,9 +323,21 @@
   /* Status: one card per AGV */
   #strip:empty { display: none; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 10px; }
-  .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin-top: 10px; font-size: 15px; }
+  .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin-top: 10px; font-size: 20px; }
   .kv dt { color: var(--ink-2); font-weight: 600; }
   .kv dd { font-weight: 700; overflow-wrap: anywhere; }
+
+  /* PC: the station PC's own health (docs/plans/PC-DIAG-PLAN.md) */
+  .pc-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pc-cards .panel-body { padding: 6px 10px; }
+  .pc-cards .kv { margin-top: 0; font-size: 22px; line-height: 1.25; align-items: center; }
+  .pc-cards .unknown { color: var(--muted); font-weight: 600; }
+  .pc-cards [class^="tag-"] { padding: 0 8px; border-width: 1px; }
+  .pc-peak { color: var(--ink-2); font-weight: 600; }
+  .pc-bar { height: 10px; margin-top: 2px; background: var(--lamp-off); }
+  .pc-bar > div { height: 100%; background: var(--di); }
+  .pc-bar.warn > div { background: var(--do); }
+  .pc-bar.bad > div { background: var(--bad); }
 
   @media (max-width: 820px) {
     .call-grid { grid-template-columns: minmax(0, 1fr); }
@@ -268,12 +357,19 @@
 <header>
   <h1>DIO Monitor</h1>
   <nav id="tabs" hidden>
-    <button data-tab="operasi">Operasi<span class="badge"></span></button>
-    <button data-tab="lalu-lintas">Lalu lintas<span class="badge"></span></button>
-    <button data-tab="status">Status<span class="badge"></span></button>
-    <button data-tab="mesin">Mesin<span class="badge"></span></button>
-    <button data-tab="io">IO<span class="badge"></span></button>
-    <button data-tab="riwayat">Riwayat<span class="badge"></span></button>
+    <!-- Owner, 2026-12-09: three tabs fit the kiosk at its size. Teknisi opens the technician tabs below it. -->
+    <div class="tab-row main">
+      <button data-tab="operasi">Operasi<span class="badge"></span></button>
+      <button data-tab="lalu-lintas">Lalu lintas<span class="badge"></span></button>
+      <button data-group="teknisi">Teknisi<span class="badge"></span></button>
+    </div>
+    <div class="tab-row sub" hidden>
+      <button data-tab="status">Status<span class="badge"></span></button>
+      <button data-tab="mesin">Mesin<span class="badge"></span></button>
+      <button data-tab="io">IO<span class="badge"></span></button>
+      <button data-tab="riwayat">Riwayat<span class="badge"></span></button>
+      <button data-tab="pc" hidden>PC<span class="badge"></span></button>
+    </div>
   </nav>
   <span id="summary"></span>
 </header>
@@ -282,6 +378,7 @@
   <div id="global">
     <div id="dead"></div>
     <div id="alerts"></div>
+    <div id="pc-alerts"></div>
     <div id="banners"></div>
     <div id="attention"></div>
     <div id="post-note"></div>
@@ -316,6 +413,9 @@
       <div class="bar">Riwayat</div>
       <div class="panel-body"><div id="recent"></div></div>
     </div>
+  </section>
+  <section class="page" data-tab="pc" hidden>
+    <div id="pc-cards" class="pc-cards"></div>
   </section>
 </section>
 <section id="io-view">
@@ -392,14 +492,21 @@
   const attentionBox = document.getElementById("attention");
   const powerLowBox = document.getElementById("power-low");
   const agvCards = document.getElementById("agv-cards");
+  const pcCards = document.getElementById("pc-cards");
+  const pcAlerts = document.getElementById("pc-alerts");
   const tabsNav = document.getElementById("tabs");
+  const pcButton = tabsNav.querySelector('button[data-tab="pc"]');
   const ioView = document.getElementById("io-view");
   const lastBuilt = {};
 
   // --- Tabs (docs/plans/WEB-PAGES-PLAN.md) --------------------------------
   // Operasi holds only what the operator acts on. What needs someone now is in the global zone on every tab, and every
   // other tab shows a badge when something in it is wrong, so no problem hides behind a tab.
-  const TABS = ["operasi", "lalu-lintas", "status", "mesin", "io", "riwayat"];
+  const TABS = ["operasi", "lalu-lintas", "status", "mesin", "io", "riwayat", "pc"];
+  const TECH_TABS = ["status", "mesin", "io", "riwayat", "pc"];  // behind Teknisi
+  const techRow = tabsNav.querySelector(".tab-row.sub");
+  const techButton = tabsNav.querySelector("button[data-group]");
+  let lastTech = "status";
   // Owner, 2026-12-08: back to Operasi after 30 s without a touch. For 1 s after that switch a tap is swallowed, so
   // that a finger already on its way never lands on a button of Operasi (Kirim sekarang does not ask first).
   const IDLE_RETURN_MS = 30000;
@@ -411,14 +518,21 @@
   function applyTab() {
     const tabbed = !tabsNav.hidden;  // with calling off there are no tabs: the page is the IO view alone
     for (const page of calling.querySelectorAll(".page")) page.hidden = page.dataset.tab !== tab;
-    for (const button of tabsNav.querySelectorAll("button")) {
+    for (const button of tabsNav.querySelectorAll("button[data-tab]")) {
       button.setAttribute("aria-selected", String(button.dataset.tab === tab));
     }
+    techButton.setAttribute("aria-selected", String(TECH_TABS.includes(tab)));
+    techRow.hidden = !TECH_TABS.includes(tab);
     ioView.hidden = tabbed && tab !== "io";
+    document.body.classList.toggle("tabbed", tabbed);
+    document.body.dataset.tab = tab;
+    fitCurrents();
+    fitQueue();
   }
 
   function showTab(name, auto = false) {
     tab = name;
+    if (TECH_TABS.includes(name)) lastTech = name;
     // In the address, so that the reload after a page change (X-Page-Version) stays on this tab.
     history.replaceState(null, "", location.pathname + location.search + (name === "operasi" ? "" : `#${name}`));
     applyTab();
@@ -429,9 +543,17 @@
     const badge = tabsNav.querySelector(`button[data-tab="${name}"] .badge`);
     badge.textContent = count ? String(count) : "";
     badge.className = `badge ${count ? kind : ""}`;
+    // Teknisi carries the sum of its tabs, red when any of them is
+    const badges = TECH_TABS.map((tech) => tabsNav.querySelector(`button[data-tab="${tech}"] .badge`));
+    const total = badges.reduce((sum, item) => sum + Number(item.textContent || 0), 0);
+    const techBadge = techButton.querySelector(".badge");
+    techBadge.textContent = total ? String(total) : "";
+    techBadge.className = `badge ${!total ? "" : badges.some((item) => item.classList.contains("bad")) ? "bad" : "warn"}`;
   }
 
-  for (const button of tabsNav.querySelectorAll("button")) button.onclick = () => showTab(button.dataset.tab);
+  for (const button of tabsNav.querySelectorAll("button")) {
+    button.onclick = () => showTab(button.dataset.tab || lastTech);
+  }
   for (const kind of ["pointerdown", "keydown", "wheel"]) {
     document.addEventListener(kind, () => { lastTouch = performance.now(); }, true);
   }
@@ -534,6 +656,8 @@
     NOT_READY: "AGV belum siap",
     ROUTE: "AGV tidak bisa menyusun rute: lihat layar AGV",
     // contract v1.6
+    FLOOR_CHECK: "data lalu lintas hilang: cek lantai, lalu buka Lalu lintas",
+    NOT_SAVED: "data stasiun tidak bisa disimpan: panggil teknisi",
     Z1_HELD: "AGV lain sedang berangkat dari home (Z1): tunggu",
     OTHER_AGV_NOT_ZONE_CAPABLE: "AGV lain belum pakai kontrol lalu lintas (v1.5) dan sedang di luar home: satu AGV jalan sekali waktu",
     ZONE_CONFLICT: "Konflik cluster: dua AGV memegang izin. Lihat panel lalu lintas",
@@ -801,13 +925,12 @@
 
   // Operasi shows only the facts that are wrong (owner, 2026-12-08: "Trolley: ada / tidak ada" and "Field: bersih" are
   // normal and go). The Status tab shows them all.
+  // Owner, 2026-12-10: the "trolley unknown" and "field violated" tags are hidden for now, on both tabs.
   function factsRow(agv, abnormalOnly) {
     const row = element("div", "facts");
-    const trolley = { none: "Trolley: tidak ada", present: "Trolley: ada", unknown: "Trolley: tidak diketahui" }[agv.trolley];
-    if (agv.trolley === "unknown") row.append(tag(trolley, "warn"));
-    else if (!abnormalOnly) row.append(element("span", "fact", trolley));
-    if (agv.field_violation) row.append(tag("Field: terlanggar atau tidak diketahui", "warn"));
-    else if (!abnormalOnly) row.append(element("span", "fact", "Field: bersih"));
+    const trolley = { none: "Trolley: tidak ada", present: "Trolley: ada" }[agv.trolley];
+    if (!abnormalOnly && trolley) row.append(element("span", "fact", trolley));
+    if (!abnormalOnly && !agv.field_violation) row.append(element("span", "fact", "Field: bersih"));
     if (agv.emergency_stop === "MANUAL") row.append(tag("hold: E-stop ditekan atau belum di-restart", "bad"));
     for (const line of errorLines(agv)) row.append(tag(line, "bad"));
     return row;
@@ -826,7 +949,8 @@
 
   // Owner, 2026-12-08: the operator needs the trolleys, not which AGV goes. The AGV is named only when the operator has
   // to walk to that one: no call, and it is not free or out of contact.
-  function currentTitle(data, agv, call, status) {
+  function currentTitle(data, agv, call, status, hitch) {
+    if (call && status.live) return hitch ? "Ambil sekarang" : "Sudah berangkat";
     const named = data.agvs.length > 1 && agv && !call && (!status.live || !agv.free);
     return named ? `Panggilan saat ini: ${agv.serial.toUpperCase()}` : "Panggilan saat ini";
   }
@@ -854,12 +978,15 @@
   const TILE = { E: "orange", F: "cream", G: "orange" };
   const typeClass = (type) => (TILE[type] ? ` t-${TILE[type]}` : "");
 
+  const isHitch = (call) => call.state === "TO_PICKUP" || call.state === "AT_PICKUP";
+
+  // Only the trolleys to take now have their tile colour: the rest are grey (owner, 2026-12-10).
   function trolleyStack(calls) {
-    const large = calls.some((call) => call.state === "TO_PICKUP" || call.state === "AT_PICKUP");
+    const large = calls.some(isHitch);
     const box = element("div", "type-box");
     box.append(element("div", "type-label", calls.length > 1 ? `${calls.length} trolley` : "Type trolley"));
     for (const call of calls) {
-      box.append(element("div", `trolley-type ${large ? "" : "small"}${typeClass(call.type)}`, call.type || "?"));
+      box.append(element("div", `trolley-type ${large ? typeClass(call.type) : "small"}`, call.type || "?"));
     }
     return box;
   }
@@ -867,7 +994,8 @@
   function showCurrent(data, agv, box = currentBox) {
     const { call, trip } = currentOf(data, agv);
     const status = agv ? agvStatus(agv) : { live: true };
-    box.className = status.live ? "panel current-panel" : "panel current-panel frozen";
+    const hitch = Boolean(call) && (trip && trip.length ? trip : [call]).some(isHitch);
+    box.className = `panel current-panel${!status.live ? " frozen" : !call ? "" : hitch ? " hitch" : " later"}`;
     const body = element("div", "panel-body");
     const pair = trip && trip.length === 2 && trip.every((x) => x.machine);
     if (call) {
@@ -883,7 +1011,7 @@
       const facts = factsRow(agv, true);
       if (facts.children.length) body.append(facts);
     }
-    box.replaceChildren(element("div", "bar", currentTitle(data, agv, call, status)), body);
+    box.replaceChildren(element("div", "bar", currentTitle(data, agv, call, status, hitch)), body);
   }
 
   function queueInstruction(call, stoppedAhead, isNext, data, agv) {
@@ -923,7 +1051,7 @@
       const words = queueInstruction(call, stoppedAhead, call === next, data, agv)
         + (call.note && !call.cancelling ? ` (${reasonText(call.note)})` : "");
       text.append(who, element("div", "queue-words", words));
-      row.append(element("div", `queue-type${typeClass(call.type)}`, call.type || "?"), text);
+      row.append(element("div", "queue-type", call.type || "?"), text);
       row.title = `Type trolley ${call.type || "tidak diketahui"}`;
       if (call.pair_wait_until && !call.cancelling) {
         const go = element("button", "go-now", "Kirim sekarang");
@@ -942,7 +1070,40 @@
       return row;
     });
     queueBox.replaceChildren(...(rows.length ? rows : [element("div", "empty", "Tidak ada antrian")]));
+    fitQueue();
   }
+
+  // Every call card must show whole. When they do not fit the column, tighten them (CSS .tight, then .tighter).
+  function fitCurrents() {
+    currentsBox.classList.remove("tight", "tighter");
+    if (!document.body.classList.contains("tabbed") || currentsBox.offsetParent === null) return;
+    const over = () => currentsBox.scrollHeight > currentsBox.clientHeight + 1;
+    if (over()) currentsBox.classList.add("tight");
+    if (over()) currentsBox.classList.add("tighter");
+  }
+
+  // The queue column never scrolls on the kiosk: the rows that do not fit are hidden, and the last line says how many
+  // more wait, so a call is never out of sight without a word. The whole queue stays in the order shown.
+  const queueMore = element("div", "queue-more");
+
+  function fitQueue() {
+    const rows = [...queueBox.querySelectorAll(".queue-row")];
+    for (const row of rows) row.hidden = false;
+    queueMore.remove();
+    const area = queueBox.parentElement;
+    if (!document.body.classList.contains("tabbed") || area.offsetParent === null || !rows.length) return;
+    const bottom = area.getBoundingClientRect().bottom;
+    if (rows[rows.length - 1].getBoundingClientRect().bottom <= bottom) return;
+    queueBox.append(queueMore);
+    let hidden = 0;
+    for (let i = rows.length - 1; i >= 1; i--) {
+      rows[i].hidden = true;
+      hidden += 1;
+      queueMore.textContent = `+${hidden} lagi`;
+      if (queueMore.getBoundingClientRect().bottom <= bottom) break;
+    }
+  }
+  window.addEventListener("resize", () => { fitCurrents(); fitQueue(); });
 
   function machineWords(machine, writesOn) {
     if (!machine.module_online) {
@@ -1019,6 +1180,7 @@
   // buttons read the same conditions, so a button never shows without the line. The held cluster's "Cabut izin" for an
   // online holder is always there (13.8) and is not a call for anyone.
   const TRAFFIC_ACT = {
+    floorCheck: (t) => Boolean(t.floor_check),  // the station lost its traffic data (hardening plan H4)
     conflict: (t) => t.state === "conflict",
     unconfirmed: (t) => t.state === "unconfirmed",
     holderOffline: (t) => (t.state === "held" || t.state === "revoking") && t.holder_offline_s > OFFLINE_REVOKE_S,
@@ -1033,6 +1195,7 @@
     if (!t) return [];
     const holder = upper(t.holder);
     const items = [];
+    if (TRAFFIC_ACT.floorCheck(t)) items.push("data lalu lintas hilang, cek lantai");
     if (TRAFFIC_ACT.conflict(t)) items.push("konflik cluster");
     if (TRAFFIC_ACT.unconfirmed(t)) items.push(`pelepasan cluster oleh ${holder} belum terkonfirmasi`);
     if (TRAFFIC_ACT.holderOffline(t)) items.push(`${holder} tidak terhubung dan masih memegang izin cluster`);
@@ -1113,7 +1276,16 @@
       trafficBox.replaceChildren(head, element("div", "traffic-off", "Kontrol lalu lintas tidak dipakai"));
       return;
     }
-    const items = [head, clusterRow(t)];
+    const items = [head];
+    if (TRAFFIC_ACT.floorCheck(t)) {
+      const row = element("div", "traffic-row");
+      row.append(tag("Data lalu lintas hilang: tidak ada order atau izin baru sampai lantai dicek", "bad"),
+        floorAction("Lanjutkan", "Lanjutkan lalu lintas? Cek posisi kedua AGV di lantai. Pastikan AGV yang tidak " +
+          "terhubung, dan trolleynya, tidak di dalam cluster dan tidak di jalur antara home dan ATT.",
+          "/api/traffic/floor/clear"));
+      items.push(row);
+    }
+    items.push(clusterRow(t));
     if (t.starting) items.push(element("div", "traffic-note", "Stasiun baru start: izin cluster menunggu status kedua AGV"));
     if (t.queue.length) {
       items.push(element("div", "traffic-row", `Menunggu cluster: ${t.queue.map((q) =>
@@ -1216,6 +1388,105 @@
     }
   }
 
+  // The station PC's own health (docs/plans/PC-DIAG-PLAN.md). `pc` is the reply's pc: absent from a station that does
+  // not measure it, and stale when nothing on it can be trusted as now. What cannot be read is grey, never normal.
+  const PC_STALE = { stale: true };
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+  function pcWhen(stamp) {  // "2026-12-10T07:53:17" -> "10 Des 07.53"
+    return `${Number(stamp.slice(8, 10))} ${MONTHS[Number(stamp.slice(5, 7)) - 1]} ${stamp.slice(11, 16).replace(":", ".")}`;
+  }
+
+  function pcPort(item) {
+    if (!item.value) return "tidak terhubung";
+    return item.mbps ? (item.mbps >= 1000 ? `${String(item.mbps / 1000).replace(".", ",")} Gb/s` : `${item.mbps} Mb/s`)
+      : "terhubung";
+  }
+
+  const PC_CARDS = [
+    ["Suhu", [
+      ["CPU", "cpu_c", (item) => `${item.value} °C`],
+      ["SSD", "ssd_c", (item) => `${item.value} °C`],
+      ["CPU melambat", "throttled", (item) => `${item.value} kali`],
+    ]],
+    ["Penyimpanan", [
+      ["Terpakai", "disk", (item) => `${item.value} % (sisa ${item.free_gb} GB)`],
+      ["Kesehatan SSD", "ssd_ok", (item) => (item.value ? "baik" : "rusak")],
+      ["Sektor rusak", "bad_sectors", (item) => String(item.value)],
+      ["Bisa ditulis", "writable", (item) => (!item.value ? "tidak" : item.errors ? `ya, ${item.errors} error` : "ya")],
+    ]],
+    ["Beban", [
+      ["CPU", "cpu_pct", (item) => `${item.value} %`],
+      ["Memori bebas", "memory", (item) => `${String(item.value).replace(".", ",")} GB`],
+    ]],
+    ["Jaringan", [
+      ["Switch", "switch", pcPort],
+      ["PC Windows", "windows", pcPort],
+    ]],
+    ["Daya", [
+      ["Menyala sejak", "boot", (item) => pcWhen(item.value)],
+      ["Mati mendadak", "cuts", (item) => `${item.value} kali / 30 hari`],
+    ]],
+    ["Sistem", [
+      ["Jam tersinkron", "clock", (item) => (item.value ? "ya" : "tidak")],
+      ["Stasiun jalan sejak", "station", (item) => pcWhen(item.value)],
+    ]],
+  ];
+
+  function pcValue(item, words) {
+    const cell = element("dd", "");
+    if (!item || item.level === "unknown") {
+      cell.append(element("span", "unknown", "tidak terbaca"));
+      return cell;
+    }
+    cell.append(item.level === "ok" ? element("span", "", words(item)) : tag(words(item), item.level));
+    if (item.highest !== undefined && item.highest !== null) {
+      cell.append(element("span", "pc-peak", ` tertinggi ${item.highest}`));
+    }
+    if (item.limit) {  // the bar is full at the red limit
+      const bar = element("div", `pc-bar ${item.level}`);
+      const fill = element("div");
+      fill.style.width = `${Math.max(0, Math.min(100, 100 * item.value / item.limit))}%`;
+      bar.append(fill);
+      cell.append(bar);
+    }
+    return cell;
+  }
+
+  function buildPc(pc) {
+    const items = pc.items || {};
+    pcCards.replaceChildren(...PC_CARDS.map(([title, rows]) => {
+      const list = element("dl", "kv");
+      for (const [name, key, words] of rows) list.append(element("dt", "", name), pcValue(items[key], words));
+      const body = element("div", "panel-body");
+      body.append(list);
+      const card = element("div", "panel");
+      card.append(element("div", "bar", title), body);
+      return card;
+    }));
+    const alerts = pc.alerts || [];
+    const row = element("div", "banner");
+    row.append(element("span", "", `Panggil teknisi: ${alerts.join("; ")}`));  // one line: Operasi needs the room
+    pcAlerts.replaceChildren(...(alerts.length ? [row] : []));
+  }
+
+  function showPc(pc) {
+    pcButton.hidden = !pc;
+    if (!pc) {
+      delete lastBuilt.pc;
+      pcCards.replaceChildren();
+      pcAlerts.replaceChildren();
+      setBadge("pc", 0, "");
+      if (tab === "pc") showTab("operasi");
+      return;
+    }
+    const levels = Object.values(pc.items || {}).map((item) => item.level);
+    const bad = levels.filter((level) => level === "bad").length;
+    const warn = pc.stale ? 1 : levels.filter((level) => level === "warn").length;
+    setBadge("pc", bad + warn, bad ? "bad" : "warn");
+    ifChanged("pc", pc, () => buildPc(pc));
+  }
+
   function showDead(strong, words) {
     for (const key of Object.keys(lastBuilt)) delete lastBuilt[key];
     const line = element("div", "banner");
@@ -1240,7 +1511,7 @@
     recentBox.replaceChildren(element("div", "tag-bad", "Riwayat tidak diketahui"));
   }
 
-  function renderCalling(data, online, total) {
+  function renderCalling(data, online, total, pc) {
     const present = data !== undefined;
     calling.hidden = !present;
     tabsNav.hidden = !present;
@@ -1249,10 +1520,12 @@
     if (!present) return;
     if (data.core === "dead") {
       showDead("STASIUN TIDAK BERJALAN", "Panggilan tidak diproses. Restart stasiun");
+      showPc(pc);  // the PC may be why
       return;
     }
     if (deadBox.firstChild) deadBox.replaceChildren();
     showStrip(data, online, total);
+    showPc(pc);
     ifChanged("alerts", data.alerts, () => showAlerts(data.alerts));
     ifChanged("banners", data.banners, () => showBanners(data.banners));
     ifChanged("attention", data.traffic || null, () => showAttention(data));
@@ -1271,6 +1544,8 @@
       () => showCurrent(data, agv, box));
     });
     ifChanged("queue", [data.queue, data.flags, data.agvs.map((agv) => agv.not_free_reasons)], () => showQueue(data));
+    fitCurrents();
+    fitQueue();
     ifChanged("machines", [data.machines, data.flags], () => showMachines(data));
     ifChanged("recent", data.recent, () => showRecent(data.recent));
   }
@@ -1289,7 +1564,7 @@
         location.reload();
         return;
       }
-      const { modules, calling: callingData } = await reply.json();
+      const { modules, calling: callingData, pc } = await reply.json();
       for (const module of modules) {
         if (!views.has(module.ip)) views.set(module.ip, buildModule(module));
         showModule(views.get(module.ip), module.online, module.di, module.do, module.error);
@@ -1297,13 +1572,16 @@
       const online = modules.filter((module) => module.online).length;
       summary.textContent = `${online}/${modules.length}`;
       summary.classList.toggle("bad", online < modules.length);
-      renderCalling(callingData, online, modules.length);
+      renderCalling(callingData, online, modules.length, pc);
     } catch {
       // The server is gone, so nothing on screen can be trusted as live.
       for (const view of views.values()) showModule(view, false, null, null, "no server");
       summary.textContent = "NO SERVER";
       summary.classList.add("bad");
-      if (!calling.hidden) showDead("SERVER TIDAK TERHUBUNG", "Halaman tidak bisa menghubungi stasiun. Tidak ada yang live di sini");
+      if (!calling.hidden) {
+        showDead("SERVER TIDAK TERHUBUNG", "Halaman tidak bisa menghubungi stasiun. Tidak ada yang live di sini");
+        if (!pcButton.hidden) showPc(PC_STALE);
+      }
     }
     setTimeout(poll, POLL_MS);
   }

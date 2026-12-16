@@ -2,12 +2,15 @@
 
 Written 2026-12-08.
 
-**Status, 2026-12-08:**
+**Status, 2026-12-09:**
 - The owner has decided D1 to D5 (section 9).
 - The plan is built in `web/index.html`, and its tests are in `tools/tests/test_screen.py`.
-- **Not deployed.** The kiosk loads the new page through `X-Page-Version` once the file changes on the live PC.
-  There is no kiosk restart and no station restart.
-- The look on the real kiosk, at the operator's distance, is still to be checked.
+- **Live.** The station serves `web/index.html` straight from this repo's working tree, and the kiosk reloads when
+  `X-Page-Version` changes. So the tabbed page reached the kiosk when the file was written on 2026-12-08. Any later
+  save to that file reaches the kiosk at once too.
+- The look on the real kiosk was checked on 2026-12-09 from the owner's photo: the text was too small. The kiosk
+  sizes in section 10 went **live on 2026-12-09** when the owner copied them in (page version `54716e723f62`).
+  The owner checked it from 2 m on the real kiosk on 2026-12-09: readable.
 
 ## 1. Why
 
@@ -196,3 +199,57 @@ All done in one change:
   except where the operator must go to that AGV (section 2).
 - **D4. Voltage on Operasi only when low.** Yes.
 - **D5. Drop "Trolley: ada / tidak ada" and "Field: bersih" from Operasi.** Yes. They stay on Status.
+
+## 10. Kiosk sizes (owner, 2026-12-09)
+
+The owner's photo of the kiosk showed text too small to read, and half the screen empty. The kiosk is HDMI-1 at
+1024x768 on a 15 inch panel (304x228 mm, about 0.3 mm a pixel). Operators stand about 2 m away.
+
+**Size rule.** Bold capitals need about 16 arcminutes to read comfortably: about 9 mm at 2 m, or about 44 px of text
+on this panel.
+
+| Read from | Text | Size |
+|---|---|---|
+| 2 m | call state, idle title, machine, red line | 44 px (64 px for the machine, 32 px for the red line) |
+| 2 m | trolley letter | 150 px, 96 px once past the store |
+| Stepping up | the instruction, reasons, queue words | 24 to 36 px |
+| At the screen | tabs, buttons | 22 to 28 px; buttons at least 56 px tall |
+| Up close | Status, Mesin, IO, Riwayat | dense, as before, slightly larger |
+
+**Layout.**
+- **Tabs: three.** Operasi, Lalu lintas and Teknisi. Teknisi opens a second row with Status, Mesin, IO and Riwayat,
+  and carries the sum of their badges, red if any of them is red. "DIO Monitor" is gone once calling is on.
+- **Operasi fills the screen and never scrolls the page.** The call cards are on the left, and the queue is a
+  360 px column on the right.
+- **The red line** keeps its button on the right of the text. **Buka Lalu lintas** is hidden while Lalu lintas is
+  open.
+- **The step strip is a progress bar.** Only the current step shows its words, at its place in the bar. The DOM
+  still holds every step's label.
+- **The queue never scrolls.** Rows that do not fit are hidden from the end, and a last line says "+N lagi". The
+  queue keeps its order. `fitQueue` runs on every poll, since a red line coming or going changes the room.
+- **The call cards are never cut off.** When both AGVs are busy and they do not fit, `fitCurrents` tightens them one
+  step at a time:
+  - `.tight` drops the step bar, the second machine's line and the type label, and the letters get smaller.
+  - `.tighter` makes the words smaller (state 36 px, instruction 30 px).
+  - Past that, the card column scrolls. A single call is never tightened.
+- **No hover style on touch.** A tapped button no longer stays inverted.
+
+**Tests.**
+- `tools/tests/test_kiosk_fit.py` renders the worst cases at exactly 1024x768:
+  - both AGVs lost, with a red line (the photo);
+  - both busy with a pair and seven queued;
+  - the same with two red lines;
+  - single and pair pickups;
+  - Lalu lintas.
+- It checks that:
+  - the page never scrolls;
+  - no card is cut off;
+  - every queued call is shown or counted in "+N lagi";
+  - one call is never tightened;
+  - text sizes are at least what the table says.
+- It fails with the old page. It also fails with queue fitting off, or with card fitting off and the column clipped.
+- `test_screen.py` now renders in a 1024x4000 window, so that its content tests are not affected by fitting.
+
+**Not done here:**
+- the native `confirm()` dialogs (small system text; hardening plan U4);
+- the Indonesian error texts (U2).

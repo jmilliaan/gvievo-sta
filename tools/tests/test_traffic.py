@@ -659,6 +659,32 @@ def test_z1_leaving_can_be_forced_free_after_60_s_and_stays_free_for_that_order(
     assert command(rig, "z1_force", "agv1")[0] == 409
 
 
+@pytest.mark.parametrize("change,forced", [({}, False), ({"driving": True}, True), ({"operatingMode": "MANUAL"}, True)])
+def test_an_agv_loading_at_the_store_holds_z1_but_cannot_be_forced(rig, change, forced):
+    """Owner, 2026-12-10: the red line came up after 60 s of normal loading, and offered to let the other AGV go."""
+    o = press(rig, "MRU1").order_id
+    for _ in range(90):
+        feed(rig, "agv1", doc=dict(trip_doc("AT_PICKUP", o), **change))
+        feed(rig, "agv2")
+        rig.clock.advance(1)
+    rig.step()
+    z1 = {row["serial"]: row for row in cluster(rig)["z1"]}["agv1"]
+    assert z1["held"] and "Z1_HELD" in reasons(rig, "agv2")
+    assert (z1["leaving_s"] >= tr.FORCE_AFTER_S) is forced  # what the red line and the button go by
+    assert (command(rig, "z1_force", "agv1")[0] == 200) is forced
+
+
+def test_an_agv_that_goes_silent_while_loading_can_be_forced_60_s_later(rig):
+    o = press(rig, "MRU1").order_id
+    for _ in range(90):
+        feed(rig, "agv1", doc=trip_doc("AT_PICKUP", o))
+        rig.clock.advance(1)
+    rig.clock.advance(tr.FORCE_AFTER_S - 2)
+    assert command(rig, "z1_force", "agv1")[0] == 409
+    rig.clock.advance(2)
+    assert command(rig, "z1_force", "agv1")[0] == 200
+
+
 def test_z1_force_is_only_for_leaving(rig):
     assert command(rig, "z1_force", "agv1")[0] == 409  # nothing held
     o = press(rig, "MRU1").order_id
@@ -675,8 +701,7 @@ def test_a_forced_z1_survives_a_station_restart(tmp_path):
     feed(first, "agv2")
     o = press(first, "MRU1").order_id
     feed(first, "agv1", doc=trip_doc("AT_PICKUP", o))
-    first.clock.advance(tr.FORCE_AFTER_S)
-    feed(first, "agv1", doc=trip_doc("AT_PICKUP", o))
+    first.clock.advance(tr.FORCE_AFTER_S)  # silent
     assert command(first, "z1_force", "agv1")[0] == 200
     first.close()
     second = Rig(tmp_path, keep_state=True, mqtt=True, send_orders=True, edit=split)

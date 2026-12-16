@@ -2,17 +2,19 @@
 
 Written 2026-12-03.
 
-**Status, 2026-12-03:**
+**Status, 2026-12-09:**
 - **Owner decisions:** D1 yes (exit and restart on core death), D3 yes (unattended upgrades off, planned patching),
   D5 yes (UPS). The other decisions are open.
-- **M1 is built.** `python3 app.py --check` (`station/check.py`, tests in `tools/tests/test_check.py`).
-  `scripts/start-station.sh` runs it first, and `deploy/gvi-station.service` has it as `ExecStartPre`. The installed
-  unit gets it only once someone copies the file and runs `daemon-reload` (sudo).
-- **H1 is built.** `Traffic.tracked` is saved as `z1_tracked`, and `Traffic.restart_holds` is called from
+- **M1 is built, not active under systemd.** `python3 app.py --check` (`station/check.py`, tests in
+  `tools/tests/test_check.py`). `scripts/start-station.sh` runs it first. `deploy/gvi-station.service` has it as
+  `ExecStartPre`, but the installed unit does not yet: it needs someone to copy the file and run `daemon-reload`
+  (sudo).
+- **H1 is live.** `Traffic.tracked` is saved as `z1_tracked`, and `Traffic.restart_holds` is called from
   `Station.__init__`. There is a new Z1 kind, `unseen`, with an Indonesian label on the screen. Tests are at the end of
   `tools/tests/test_traffic.py`: 11 new, and 7 of them fail with H1 undone. Full `pytest`: 1110 passed.
-- **Not deployed.** The running station still runs the code from its last start. M1 and H1 take effect at its next
-  restart, which should be at a safe moment (section 8). The floor check for H1 is still to do.
+  - The station rebooted at 08:19 WIB on 2026-12-09 and has run `ac533b4` since, with H1 in it.
+  - `state/traffic.json` now holds `z1_tracked`.
+  - The floor check for H1 is still to do.
 - Nothing else is built.
 
 How this plan was made:
@@ -309,6 +311,43 @@ clock is behind, raise an alert and hold dispatch until NTP sync, or until an op
   - `next_seq` and `next_banner_id` in `calls.json`.
 
   Today a negative `poll_s`, for example, makes every module look offline.
+
+## 3a. Unexpected power loss (proposed 2026-12-10)
+
+A power cut is to be treated as normal. The last four shutdowns before 2026-12-10 were all power cuts. No damage is
+visible so far: no file system errors, and the saved state is readable. Four log files have NUL bytes in them.
+
+**What happens today:**
+- The PC, the service, the broker and the kiosk come back by themselves, in about half a minute.
+- Calls and traffic holds are loaded from `state/`. H1 holds Z1 until each AGV has reported.
+- An AGV already inside CLUSTER carries on; one outside does not enter without a link (contract 13.5). If the holder
+  left CLUSTER during the outage, its release is unconfirmed and an operator clears it after a floor check.
+- A button press during the outage is lost: the operator presses again.
+
+**Gaps, in build order:**
+
+| Step | Change | Why |
+|---|---|---|
+| PL1 | H9, plus the directory fsync (moved here from H8) | A grant can reach an AGV before it is safely on disk. The fsync is needed with it: without it, a save of the last few seconds can be undone by the cut even though it "succeeded" |
+| PL2 | H4: no grants after an unreadable or missing `traffic.json` until a floor check | A damaged file must stop traffic, not free it |
+| PL3 | H10: hold dispatch if the clock went backwards | A flat RTC battery could reuse an order id |
+| PL4 | H5, plus readers that skip NUL lines (from S7) | A damaged disk or log must not stop the core |
+| PL5 | A test that kills a simulated station at every save and publish, restarts it, and checks that no second grant and no duplicate trip results | Proves PL1 to PL3 without risk on the floor |
+
+**Outside the software (owner):**
+- **UPS (D5, S10)** for the PC and the switch, on the feed the panel switch does not cut. 5 to 10 minutes is enough.
+  After 1 minute on battery: `gvi-station` stops cleanly, then the PC shuts down. The BIOS must power on when mains
+  returns, also when that happens during the shutdown. The module supply stays on until the LEDs are off.
+- **Until then:** at the end of a shift, shut the PC down before switching the panel off.
+- **Backup (S6)**, and a cloned spare SSD: the fix for the case where a power cut does destroy the disk.
+
+**Floor test:** both AGVs at HOME and idle, then cut the power 10 times. Each time the station must come back alone with
+its calls and holds. Then once with an AGV on a trip outside CLUSTER, with a person beside it.
+
+**Status, 2026-12-10:** PL1 and PL2 are built and tested, and their files are in the live tree. They run from the next
+restart of `gvi-station`. PL3 to PL5 are not started.
+
+PL1 to PL5 are worth doing even with a UPS: batteries age and cables get pulled.
 
 ## 4. Phase 2: platform hardening (mostly sudo, by a person, at a floor stop)
 

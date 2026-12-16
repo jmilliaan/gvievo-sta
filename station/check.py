@@ -75,7 +75,7 @@ def check(path, app_dir):
     _check_folders(cc, report)
     _check_led_approval(cc, report)
     _check_calls(cc.state_dir / "calls.json", report)
-    _check_traffic(cc.state_dir / "traffic.json", report)
+    _check_traffic(cc.state_dir / "traffic.json", report, len(cc.agvs))
     return report
 
 
@@ -195,15 +195,18 @@ def _check_calls(path, report):
     report.note(f"{path.name}: {len(calls.calls)} open call(s), {len(calls.banners)} banner(s)")
 
 
-def _check_traffic(path, report):
-    doc = _read_saved(path, report, "operator holds are lost, so check HOME and the cluster on the floor")
+def _check_traffic(path, report, agvs):
+    if agvs > 1 and not path.exists() and (path.parent / "calls.json").exists():
+        report.warn(f"{path} does not exist but calls.json does: the station would hold all traffic until an operator "
+                    "confirms a floor check")
+    doc = _read_saved(path, report, "all traffic is held until an operator confirms a floor check")
     if doc is None:
         return
     try:
         Traffic.parse_saved(doc)
     except (ValueError, KeyError, TypeError, AttributeError) as error:
         report.warn(f"{path.name} is not valid traffic data ({error}). The station sets it aside at start and raises "
-                    "a banner: operator holds are lost, so check HOME and the cluster on the floor")
+                    "a banner, and holds all traffic until an operator confirms a floor check")
         return
     holder = doc.get("holder")
     report.note(f"{path.name}: CLUSTER {'held by ' + holder if holder else 'free'}, "

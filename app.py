@@ -17,8 +17,8 @@ MAX_BODY = 1024
 DRAIN_LIMIT = 65536
 # Every route there is. None switches an output. Only go makes an order leave sooner: it ends the pair wait of a
 # call that is already queued. add (owner, 2026-11-18) queues a call exactly as a button press would, with the same
-# checks; it is taken only from this PC (loopback), whatever the host setting. The three traffic routes are the
-# operator actions of contract v1.6 section 13.8; each needs {"floor_checked": true} in its body, which the screen
+# checks; it is taken only from this PC (loopback), whatever the host setting. The traffic routes are
+# operator actions (contract v1.6 section 13.8, and the floor check after lost traffic data); each needs {"floor_checked": true} in its body, which the screen
 # sends only after the operator confirms "checked on the floor".
 ROUTES = (
     ("GET", "/"),
@@ -32,6 +32,7 @@ ROUTES = (
     ("POST", "/api/traffic/cluster/revoke"),
     ("POST", "/api/traffic/z1/<serial>/force"),
     ("POST", "/api/traffic/cluster/force"),
+    ("POST", "/api/traffic/floor/clear"),
 )
 _TRAFFIC_PATHS = (
     (re.compile(r"^/api/traffic/z1/(agv[0-9]+)/clear$"), "z1_clear"),
@@ -39,6 +40,7 @@ _TRAFFIC_PATHS = (
     (re.compile(r"^/api/traffic/cluster/revoke$"), "cluster_revoke"),
     (re.compile(r"^/api/traffic/z1/(agv[0-9]+)/force$"), "z1_force"),
     (re.compile(r"^/api/traffic/cluster/force$"), "cluster_force"),
+    (re.compile(r"^/api/traffic/floor/clear$"), "floor_clear"),
 )
 _POST_PATHS = (
     (re.compile(r"^/api/calls/(\d+)/cancel$"), "cancel"),
@@ -63,7 +65,7 @@ def page_version(path=None):
     return _page_seen["version"]
 
 
-def make_handler(engine, station=None, host=None, port=None):
+def make_handler(engine, station=None, host=None, port=None, pc=None):
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path == "/":
@@ -73,6 +75,8 @@ def make_handler(engine, station=None, host=None, port=None):
                 extra = {}
                 if station is not None:  # with calling off, the monitor's reply stays exactly as it was
                     state["calling"] = station.public_calling()
+                    if pc is not None:  # beside calling, so that it is still there when the core is dead
+                        state["pc"] = pc.public()
                     extra["X-Page-Version"] = page_version()
                 self._send(json.dumps(state).encode(), "application/json", extra=extra)
             else:
@@ -231,19 +235,26 @@ def main():
     engine = Engine(config, hooks=station.hooks() if station else None)
     if station is not None:
         station.attach_engine(engine)
-    engine.start()
+    pc = None
     if station is not None:
-        station.start()
-    server = ThreadingHTTPServer((config["host"], config["port"]),
-                                 make_handler(engine, station, config["host"], config["port"]))
-    print(f"http://{config['host']}:{config['port']}", flush=True)
-    try:
+        from station.pcdiag import PcDiag
+
+        pc = PcDiag(station.cc.state_dir, station.cc.log_dir)
+        pc.start()
+    try:  # from before the first LED can light: a stop signal during the start switches them off too
+        engine.start()
+        if station is not None:
+            station.start()
+        server = ThreadingHTTPServer((config["host"], config["port"]),
+                                     make_handler(engine, station, config["host"], config["port"], pc))
+        print(f"http://{config['host']}:{config['port']}", flush=True)
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         if station is not None:
             station.stop("clean exit")
+            pc.stop()
             lock.close()
 
 

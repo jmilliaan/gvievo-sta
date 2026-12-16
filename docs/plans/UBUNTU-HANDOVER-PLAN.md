@@ -3,12 +3,26 @@
 Written 2026-11-24, after pulling `d92a861`. Every finding below was checked on this PC that day, unless it says
 otherwise.
 
-**Status, 2026-11-24 (checked on this PC):** C1 to C7 are made on branch `ubuntu-handover`. P1
-steps 1 to 4 and 6 are done: `python3-pip`, `mosquitto` and `mosquitto-clients` 2.0.11 (disabled, inactive),
-`paho-mqtt` 2.1.0 and `pytest` 9.2.0 in `~/.local`, `jsonschema` 3.2.0 from apt, the port sysctl at 502, and the time
-zone `Asia/Jakarta`. P1 step 5 (the browser) is open: the Chromium snap is installed, but its content snaps
-`gnome-core26` and `mesa-2604` are missing, so it does not start and the page tests fail. P1 step 7: see the last test
-run in section 5.1. Nothing from P2 or P3 has been done (`/etc/gvi-station` does not exist, `br0` is still `.250`).
+**Status, 2026-12-09 (checked on this PC):** the handover is done apart from the items below. This PC has been the
+live station since 2026-11-24.
+- C1 to C7 are merged: branch `contract-v1.6` contains `ubuntu-handover`.
+- **Services.** `gvi-station` and `mosquitto` are both enabled.
+  - The service runs `app.py` straight from this repo's working tree.
+  - Mosquitto listens only on `192.168.2.250:1883`. Its files are in `/etc/mosquitto/gvi/`, and the station's
+    credentials are in `/etc/gvi-station/`.
+  - The reboot at 08:19 WIB on 2026-12-09 brought the broker and the station back up without help (P3 step 9).
+- **Kiosk (P1 step 5).** Chromium (snap, 158) runs in kiosk mode on `http://127.0.0.1:8080`, started by
+  `deploy/hmi-kiosk.sh`.
+- **Broker checks (CODING-PLAN section 11.5).** B1 to B4, B7, B11 and B12 passed on this PC. B5, B6, B8, B9 and B10 are
+  not yet run. Section 7 needs them.
+- **Not checked on 2026-12-09:** these need sudo or the Windows PC.
+  - the `ufw` rules (P2 step 6);
+  - `ignore-carrier` and `stp` on `br0` (P3 step 3);
+  - Mosquitto disabled on the Windows PC (P3 step 1).
+
+The status as written on 2026-11-24, kept for the record: P1 steps 1 to 4 and 6 done (`mosquitto` 2.0.11,
+`paho-mqtt` 2.1.0 and `pytest` 9.2.0 in `~/.local`, `jsonschema` 3.2.0 from apt, the port sysctl at 502, time zone
+`Asia/Jakarta`). The Chromium snap then lacked `gnome-core26` and `mesa-2604`. Test run: section 5.1.
 
 Found on the way, not in the first findings: on Linux, closing a socket does not wake a thread blocked in `accept()`
 or `recv()` on it. The test simulator and mini broker relied on that (fixed in C6 with `shutdown()` first). The

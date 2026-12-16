@@ -72,7 +72,9 @@ def test_only_add_can_create_a_call_and_no_route_sends_an_order(server):
         ("POST", "/api/traffic/z1/<serial>/clear"), ("POST", "/api/traffic/cluster/clear"),
         ("POST", "/api/traffic/cluster/revoke"),
         # Owner, 2026-11-25: force free a hold stuck 60 s.
-        ("POST", "/api/traffic/z1/<serial>/force"), ("POST", "/api/traffic/cluster/force"))
+        ("POST", "/api/traffic/z1/<serial>/force"), ("POST", "/api/traffic/cluster/force"),
+        # Hardening plan H4: traffic goes on after a floor check, when the saved traffic data was lost.
+        ("POST", "/api/traffic/floor/clear"))
     for path in ("/api/calls", "/api/calls/1", "/api/orders", "/api/calls/new", "/api/leds", "/api/calls/1/start"):
         assert server.request("POST", path)[0] == 404, path
     assert server.station.calls.open_calls() == []

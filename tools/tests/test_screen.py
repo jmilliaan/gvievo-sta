@@ -178,6 +178,7 @@ CASES.update({
     "traffic_revoking_offline": traffic_case(state="revoking", holder="agv2", request_id="BTU5-1:CLUSTER:1",
                                              holder_offline_s=75.0),
     "traffic_unconfirmed": traffic_case(state="unconfirmed", holder="agv2", request_id="BTU5-1:CLUSTER:2"),
+    "traffic_floor_check": traffic_case(floor_check="traffic.json is missing"),
     "traffic_conflict": traffic_case(state="conflict", conflict="agv1 and agv2 both list CLUSTER as GRANTED"),
     "traffic_z1": traffic_case(z1=[{"held": True, "reason": "x", "operator": True, "kind": "ended_early",
                                     "serial": "agv1"},
@@ -218,6 +219,58 @@ CASES.update({
         dict(CALL, seq=7, machine="MRU4", type="F", state="CANCELLED", agv=None, pressed_at="2026-12-08T07:55:30")]),
 })
 
+
+def pc_doc(alerts=(), **changes):
+    """The `pc` key of /api/state (station/pcdiag.py)."""
+    items = {
+        "cpu_c": {"value": 57, "highest": 69, "limit": 95.0, "level": "ok"},
+        "ssd_c": {"value": 61, "highest": 61, "limit": 70.0, "level": "ok"},
+        "throttled": {"value": 0, "level": "ok"}, "disk": {"value": 18, "free_gb": 78, "level": "ok"},
+        "writable": {"value": True, "errors": 0, "level": "ok"}, "ssd_ok": {"value": True, "level": "ok"},
+        "bad_sectors": {"value": 0, "level": "ok"}, "cpu_pct": {"value": 12, "level": "ok"},
+        "memory": {"value": 5.9, "level": "ok"}, "switch": {"value": True, "mbps": 1000, "level": "ok"},
+        "windows": {"value": False, "mbps": None, "level": "ok"}, "clock": {"value": True, "level": "ok"},
+        "boot": {"value": "2026-12-10T07:53:04", "level": "ok"}, "cuts": {"value": 4, "level": "ok"},
+        "station": {"value": "2026-12-10T07:53:17", "level": "ok"}}
+    for key, item in changes.items():
+        items[key] = dict(items[key], **item)
+    return {"items": items, "alerts": list(alerts)}
+
+
+PC_ALERTS = ["PC stasiun terlalu panas", "Disk PC stasiun penuh", "SSD PC stasiun rusak"]
+PC_ALL_BAD = pc_doc(
+    PC_ALERTS, cpu_c={"value": 101, "highest": 104, "level": "bad"}, ssd_c={"value": 74, "highest": 76, "level": "bad"},
+    throttled={"value": 12345, "level": "warn"}, disk={"value": 100, "free_gb": 0, "level": "bad"},
+    writable={"value": True, "errors": 123, "level": "bad"}, ssd_ok={"value": False, "level": "bad"},
+    bad_sectors={"value": 12345, "level": "warn"}, cpu_pct={"value": 100}, memory={"value": 0.4, "level": "bad"},
+    switch={"value": False, "mbps": None, "level": "bad"}, clock={"value": False, "level": "warn"}, cuts={"value": 120})
+CASES.update({  # _pc is the reply's pc, not part of calling
+    "pc_ok": dict(case(), _pc=pc_doc()),
+    "pc_bad": dict(case(), _pc=PC_ALL_BAD),
+    "pc_unreadable": dict(case(), _pc=pc_doc(ssd_c={"value": None, "highest": None, "level": "unknown"},
+                                             clock={"value": None, "level": "unknown"})),
+    "pc_stale": dict(case(), _pc={"stale": True}),
+    "pc_core_dead": {"core": "dead", "_pc": pc_doc(PC_ALERTS[:1], cpu_c={"value": 96, "level": "bad"})},
+    "pc_absent": case(),
+})
+
+def glance_case():
+    """What the kiosk showed on 2026-12-10: one AGV at a machine, the other at the store, two calls queued."""
+    doc = two_agvs_case(current1={"machine": "BTU10", "type": "C", "state": "AT_SWAP"}, queue=[
+        {"seq": 232, "machine": "MRU3", "type": "F", "owner": "agv1", "pair_wait_until": "13:42"},
+        {"seq": 233, "machine": "BTU15", "type": "C", "owner": "agv1", "pair_wait_until": "13:43"}])
+    trip = [dict(CALL, seq=n, machine=m, type="A", state="AT_PICKUP", agv="agv2", order_id="BTU7+STU5-1", pair=[o])
+            for n, m, o in ((230, "BTU7", "STU5"), (231, "STU5", "BTU7"))]
+    doc["agvs"][1].update(current=trip[0], trip=trip)
+    doc["traffic"] = traffic(z1=[{"held": False, "reason": "", "operator": False, "kind": "", "serial": "agv1",
+                                  "leaving_s": None},
+                                 {"held": True, "reason": "y", "operator": False, "kind": "leaving", "serial": "agv2",
+                                  "leaving_s": 75.0}])
+    return doc
+
+
+CASES.update({"glance": glance_case(), "glance_left": case(current={"state": "TO_MACHINE", "type": "E"})})
+
 HARNESS = """
   const scenarios = %s;
   const out = {};
@@ -225,7 +278,7 @@ HARNESS = """
   window.confirm = (question) => { asked.push(question); return false; };  // answered No: nothing is posted
   for (const [name, data] of Object.entries(scenarios)) {
     showTab("operasi");
-    renderCalling(data, 2, 2);
+    renderCalling(data, 2, 2, data._pc);
     const before = asked.length;
     for (const b of document.querySelectorAll("#calling button")) if (/^(Cabut izin|Paksa)/.test(b.textContent)) b.click();
     // What each tab shows (innerText skips what is hidden). "text" is Operasi with the global zone: what the operator sees.
@@ -239,6 +292,8 @@ HARNESS = """
       questions: asked.slice(before),
       text: pages.operasi,
       pages,
+      pcTab: !pcButton.hidden,
+      pcHtml: pcCards.innerHTML,
       badges: Object.fromEntries([...document.querySelectorAll("#tabs button")].map((b) =>
         [b.dataset.tab, [b.querySelector(".badge").textContent, b.querySelector(".badge").className]])),
       strip: document.getElementById("strip").innerHTML,
@@ -276,7 +331,8 @@ def harness(tmp_path_factory):
     harness = page.replace("\r\n", "\n").replace("  poll();\n", HARNESS % json.dumps(CASES))
     path = tmp / "harness.html"
     path.write_text(harness, encoding="utf-8")
-    dom = dump_dom(path.as_uri(), tmp, budget_ms=500)
+    # Tall, so that nothing is fitted away: these tests read what the page says. test_kiosk_fit checks the fitting.
+    dom = dump_dom(path.as_uri(), tmp, budget_ms=500, window="1024,4000")
     match = re.search(r'<pre id="results">(.*?)</pre>', dom, re.DOTALL)
     assert match, dom[:2000]
     text = match.group(1).replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"')
@@ -444,7 +500,7 @@ def test_a_pair_shows_both_trolley_types_one_above_the_other(rendered):
 
 def test_trolley_tiles_e_g_orange_f_cream_rest_white(rendered):
     html = rendered["pair_pickup_ef"]["currentHtml"]
-    assert re.findall(r'<div class="trolley-type ([^"]*)">([^<]*)</div>', html) == [(" t-cream", "F"), (" t-orange", "G")]
+    assert re.findall(r'<div class="trolley-type ([^"]*)">([^<]*)</div>', html) == [(" t-cream", "F"), (" t-orange", "G")]  # to take now
     assert 't-' not in rendered["pair_pickup"]["currentHtml"].split("type-box", 1)[1]
     page = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     assert "--trolley-orange: #f39a2b" in page and "--trolley-cream: #f3e6c4" in page
@@ -520,7 +576,8 @@ def test_offline_module_says_unknown(rendered):
 
 
 def test_holds_and_faults_show_beside_the_call(rendered):
-    assert "AGV hold: field" in rendered["hold"]["text"] and "Field: terlanggar atau tidak diketahui" in rendered["hold"]["text"]
+    assert "AGV hold: field" in rendered["hold"]["text"]
+    assert "Field:" not in rendered["hold"]["text"]  # hidden for now (owner, 2026-12-10)
     assert "AGV fault: 12" in rendered["fault"]["text"]
 
 
@@ -551,7 +608,7 @@ def test_refused_start_reason_is_shown(rendered):
 
 
 def test_unknown_trolley_is_not_none(rendered):
-    assert "Trolley: tidak diketahui" in rendered["trolley_unknown"]["text"]
+    assert "Trolley: tidak diketahui" not in rendered["trolley_unknown"]["text"]  # hidden for now (owner, 2026-12-10)
     assert "Trolley: tidak ada" not in rendered["trolley_unknown"]["pages"]["status"]
     assert "Trolley: tidak ada" in rendered["ok"]["pages"]["status"]
 
@@ -640,7 +697,7 @@ def test_two_agvs_get_a_current_panel_each(rendered):
     assert [p["id"] for p in panels] == ["current", "current-agv2"]
     first, second = panels
     # Owner, 2026-12-08: a call is about its trolleys, not its AGV. An idle AGV out of contact is named: go to that one.
-    assert first["text"].splitlines()[0].lower() == "panggilan saat ini" and "MRU1" in first["text"]
+    assert first["text"].splitlines()[0].lower() == "sudah berangkat" and "MRU1" in first["text"]
     assert "frozen" not in first["cls"]
     assert second["text"].lower().startswith("panggilan saat ini: agv2") and "frozen" in second["cls"]
     assert "tidak terhubung" in second["text"] and "MRU1" not in second["text"]
@@ -693,6 +750,8 @@ def test_operator_buttons_appear_only_where_an_operator_must_act(rendered):
     assert not any("izin" in b for b in early["buttons"]) and "AGV2 tidak terhubung 30 s" in early["pages"]["lalu-lintas"]
     assert "Cabut izin" in rendered["traffic_revoking_offline"]["buttons"]  # stalled revoke: free it after 60 s
     assert "belum terkonfirmasi" in rendered["traffic_unconfirmed"]["pages"]["lalu-lintas"]
+    assert "Lanjutkan" in rendered["traffic_floor_check"]["buttons"] and "Lanjutkan" not in rendered["traffic_free"]["buttons"]
+    assert "Data lalu lintas hilang" in rendered["traffic_floor_check"]["pages"]["lalu-lintas"]
     assert {"Cabut izin AGV1", "Cabut izin AGV2"} <= set(rendered["traffic_conflict"]["buttons"])
     assert "KONFLIK CLUSTER" in rendered["traffic_conflict"]["pages"]["lalu-lintas"]
     z1 = rendered["traffic_z1"]
@@ -731,9 +790,9 @@ def test_the_traffic_panel_is_only_on_its_tab(rendered):
     assert "Kontrol lalu lintas tidak dipakai" in rendered["ok"]["pages"]["lalu-lintas"]
 
 
-# Owner, 2026-12-08 (D1): the floor-check buttons are only on Lalu lintas. A red line on every tab says when one is
-# needed. The routine "Cabut izin" of a held cluster with an online holder is not such a call.
-NEEDS_OPERATOR = {"traffic_offline", "traffic_revoking_stuck", "traffic_revoking_offline", "traffic_unconfirmed",
+NEEDS_OPERATOR = {"traffic_floor_check", "traffic_offline", "traffic_revoking_stuck", "traffic_revoking_offline",
+                  "traffic_unconfirmed", "traffic_conflict", "traffic_z1", "traffic_z1_stuck"}
+NEEDS_OPERATOR = {"traffic_floor_check", "traffic_offline", "traffic_revoking_stuck", "traffic_revoking_offline", "traffic_unconfirmed",
                   "traffic_conflict", "traffic_z1", "traffic_z1_stuck"}
 
 
@@ -748,7 +807,7 @@ def test_the_global_line_says_when_traffic_needs_an_operator(rendered, name):
     if count:
         assert kind == "badge bad"
     # Every floor-check button other than the routine revoke means the line is there.
-    floor = [b for b in result["buttons"] if b.startswith(("Bebaskan", "Paksa", "Cabut izin AGV"))]
+    floor = [b for b in result["buttons"] if b.startswith(("Bebaskan", "Paksa", "Lanjutkan", "Cabut izin AGV"))]
     if floor:
         assert name in NEEDS_OPERATOR
 
@@ -933,3 +992,96 @@ def test_the_page_returns_to_operasi_after_30_s_untouched(tmp_path):
         server.close()
     assert not re.search(r'<section id="io-view"[^>]*\bhidden\b', early) and not _tab_shown(early, "operasi")
     assert _tab_shown(late, "operasi") and re.search(r'<section id="io-view"[^>]*\bhidden\b', late)
+
+
+def test_the_pc_tab_shows_the_pcs_health(rendered):
+    page = rendered["pc_ok"]["pages"]["pc"]
+    for words in ("57 °C", "tertinggi 69", "61 °C", "18 % (sisa 78 GB)", "5,9 GB", "1 Gb/s", "tidak terhubung",
+                  "10 Des 07.53", "4 kali / 30 hari"):
+        assert words in page, words
+    assert rendered["pc_ok"]["pcTab"] and rendered["pc_ok"]["badges"]["pc"][0] == ""
+    assert "tag-" not in rendered["pc_ok"]["pcHtml"]
+    assert "57 °C" not in rendered["pc_ok"]["text"]  # not on Operasi
+
+
+def test_pc_problems_are_counted_and_the_serious_ones_are_on_every_tab(rendered):
+    case = rendered["pc_bad"]
+    assert case["badges"]["pc"] == ["10", "badge bad"]
+    for tab, text in case["pages"].items():
+        assert "Panggil teknisi: " + "; ".join(PC_ALERTS) in text, tab
+    for words in PC_ALERTS:
+        assert words not in rendered["pc_ok"]["text"]
+
+
+def test_a_pc_reading_that_failed_is_grey_never_normal(rendered):
+    case = rendered["pc_unreadable"]
+    assert case["pages"]["pc"].count("tidak terbaca") == 2 and case["badges"]["pc"][0] == ""
+    assert "57 °C" in case["pages"]["pc"]
+
+
+def test_stale_pc_readings_show_no_value(rendered):
+    case = rendered["pc_stale"]
+    assert case["pages"]["pc"].count("tidak terbaca") == 15 and "°C" not in case["pages"]["pc"]
+    assert case["badges"]["pc"] == ["1", "badge warn"]
+
+
+def test_the_pc_tab_works_with_the_core_dead(rendered):
+    case = rendered["pc_core_dead"]
+    assert "96 °C" in case["pages"]["pc"] and "STASIUN TIDAK BERJALAN" in case["pages"]["pc"]
+    assert PC_ALERTS[0] in case["text"] and case["badges"]["pc"] == ["1", "badge bad"]
+
+
+def test_no_pc_tab_when_the_station_does_not_measure_the_pc(rendered):
+    case = rendered["pc_absent"]  # right after cases that had one
+    assert not case["pcTab"] and case["badges"]["pc"][0] == "" and case["pcHtml"] == ""
+    assert PC_ALERTS[0] not in case["text"]
+
+
+def test_pc_values_go_when_the_server_goes(tmp_path):
+    """Through the real page: one good reply, then errors."""
+    replies = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/":
+                status, body, kind = 200, (ROOT / "web" / "index.html").read_bytes(), "text/html; charset=utf-8"
+            else:
+                replies.append(1)
+                status, kind = (200 if len(replies) == 1 else 500), "application/json"
+                body = json.dumps(dict(MODULES, calling=CASES["ok"], pc=pc_doc(PC_ALERTS[:1]))).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        dom = dump_dom(f"http://127.0.0.1:{httpd.server_address[1]}/#pc", tmp_path, budget_ms=2000)
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+    cards = dom.split('id="pc-cards"', 1)[1].split("</section>", 1)[0]
+    assert len(replies) > 1 and "SERVER TIDAK TERHUBUNG" in dom
+    assert cards.count("tidak terbaca") == 15 and PC_ALERTS[0] not in dom.split("<script>", 1)[0]
+
+
+# -- Owner, 2026-12-10: one glance says which trolley to take now ----------------------------------------------------
+def test_only_the_trip_at_the_store_is_bright(rendered):
+    panels = {p["id"]: p for p in rendered["glance"]["panels"]}
+    assert panels["current"]["cls"].split()[-1] == "later" and "SUDAH BERANGKAT" in panels["current"]["text"].upper()
+    hitch = panels["current-agv2"]
+    assert hitch["cls"].split()[-1] == "hitch" and "AMBIL SEKARANG" in hitch["text"].upper()
+    for name, words in (("at_pickup", "hitch"), ("to_pickup", "hitch"), ("pair_pickup", "hitch"), ("to_machine", "later"),
+                        ("pair_near_release", "later"), ("stale", "frozen"), ("ok", "current-panel")):
+        assert rendered[name]["current"].split()[-1] == words, name
+
+
+def test_a_trolley_that_is_not_to_be_taken_has_no_tile_colour(rendered):
+    assert "t-orange" not in rendered["glance_left"]["currentHtml"] and ">E<" in rendered["glance_left"]["currentHtml"]
+    page = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    assert 'element("div", "queue-type", call.type' in page  # the queue: no tile colour either

@@ -459,3 +459,23 @@ def test_writer_bug_stops_writer_and_polling_continues(tmp_path):
         assert instance.machine()["led_state"] == "stopped"
     finally:
         instance.close()
+
+
+def test_a_reading_from_before_the_stop_never_proves_the_leds_off():
+    """The LED was written on just after the newest reading: that reading says off, and the output is on."""
+    from types import SimpleNamespace
+
+    from station.core import Station
+
+    off, on = ({"online": True, "do": [value] * 16} for value in (False, True))
+    poller = SimpleNamespace(state=off)
+    station = SimpleNamespace(
+        writers={"ip": SimpleNamespace(allowed={0: "MRU1"}, set_intents=lambda intents: None)},
+        engine=SimpleNamespace(modules=[{"ip": "ip"}], pollers=[poller]), cc=SimpleNamespace(leds={"ip": {0: "MRU1"}}))
+    station._leds_read_off = lambda old: Station._leds_read_off(station, old)
+    assert Station._all_leds_off(station, 0.1) == "not confirmed"
+    assert not Station._leds_read_off(station, [off])
+    poller.state = on
+    assert not Station._leds_read_off(station, [off])
+    poller.state = dict(off)
+    assert Station._leds_read_off(station, [off])

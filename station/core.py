@@ -17,6 +17,7 @@ from .calls import CallList, CannotCancel, UnknownBanner, UnknownCall
 from .config import BTU9_16, TYPES, calls_switched_on
 from .mapping import LED_BY_STATE, map_state, refs
 from .presses import Ambiguous, Press, PressDetector, Samples, Stuck, StuckCleared, TooShort
+from .records import Records
 
 TICK_S = 0.05
 SAVE_RETRY_S = 10.0
@@ -131,12 +132,15 @@ class Station:
         self.log = AppLog(cc.log_dir)
         self.calls_path = cc.state_dir / "calls.json"
         self.cycles_path = cc.state_dir / "led_cycles.json"
+        ran_before = self.calls_path.exists()
         self.calls, problem = persist.load_json(self.calls_path, CallList.from_dict)
         self.calls = self.calls or CallList()
         self.traffic_path = cc.state_dir / "traffic.json"
         saved_traffic, traffic_problem = persist.load_json(self.traffic_path, tr.Traffic.parse_saved)
         self.save_ok = True
         self.next_save_retry = None
+        self.traffic_save_ok = True
+        self.next_traffic_retry = None
         self.outcomes = {}
         self.added = 0  # calls added from the PC (POST /api/calls/add); their Press.rise counts down from -1
         self.stuck = {}
@@ -156,8 +160,10 @@ class Station:
         self.dropped = {}
         self.logged_mode = {}
         self.logged_errors = {}
+        self.holds = {}  # serial: {(cause, code): the hold's log fields and start}
         self.next_cycle_save = None
         self.cycle_base = self._load_cycle_base()
+        self.records = Records(cc.log_dir, cc.state_dir, lambda: self.local_now(), self.log.event, cc.owner)
         self.writers = self._make_writers()
         self._hooks = {
             module["ip"]: _ModuleHooks(self, module["ip"], cc.buttons[module["ip"]], cc.leds[module["ip"]],
@@ -175,7 +181,7 @@ class Station:
             self.save()
         try:
             self.traffic = tr.Traffic(cc.agvs, self.clock(), saved_traffic, log=self.log.event)
-        except (ValueError, KeyError, TypeError) as error:
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
             traffic_problem = f"{self.traffic_path.name}: {error}"
             self.traffic = tr.Traffic(cc.agvs, self.clock(), None, log=self.log.event)
         # Hardening plan H1: until an AGV's first state, Z1 is held for it if it was leaving home or has an accepted
@@ -189,6 +195,15 @@ class Station:
             self._banner("load_bad", None, f"Data lalu lintas tersimpan tidak bisa dibaca: {traffic_problem}. "
                                            "Cek area HOME dan cluster di lantai.")
             self.save()
+        elif saved_traffic is None and ran_before and len(self.agvs) > 1:
+            traffic_problem = f"{self.traffic_path.name} is missing"
+            self._banner("load_bad", None, "Data lalu lintas tersimpan hilang. Cek area HOME dan cluster di lantai.")
+            self.save()
+        if traffic_problem and len(self.agvs) > 1:  # hardening plan H4. One AGV alone has nobody to meet
+            self.traffic.require_floor_check(traffic_problem)
+        if saved_traffic is None or traffic_problem:
+            self.traffic.dirty = True  # the file is there from the first start, so that a missing one means something
+            self._save_traffic()
 
     def _make_writers(self):
         if not self.cc.write_enabled:
@@ -266,6 +281,7 @@ class Station:
         if self.link:
             self.link.stop()
         self._save_cycles()
+        self.records.stop()
         self.log.event("stop", leds=led_result, reason=reason)
         self.close()
 
@@ -277,21 +293,23 @@ class Station:
             return "writes off"
         for writer in self.writers.values():
             writer.set_intents({channel: "off" for channel in writer.allowed})
+        # Only a reading taken from here on counts: the newest one may be from just before an LED was written on.
+        old = [poller.state for poller in self.engine.pollers] if self.engine else []
         deadline = time.monotonic() + wait_s
         while time.monotonic() < deadline:
-            if self._leds_read_off():
+            if self._leds_read_off(old):
                 return "off"
             time.sleep(0.02)
         return "not confirmed"
 
-    def _leds_read_off(self):
+    def _leds_read_off(self, old):
         if not self.engine:
             return False
-        for module, poller in zip(self.engine.modules, self.engine.pollers):
+        for module, poller, before in zip(self.engine.modules, self.engine.pollers, old):
             if module["ip"] not in self.writers:
                 continue
             state = poller.state
-            if not state.get("online"):
+            if state is before or not state.get("online"):
                 return False
             if any(state["do"][channel] for channel in self.cc.leds[module["ip"]]):
                 return False
@@ -414,7 +432,7 @@ class Station:
             return self._go_command(number)
         if kind == "add":
             return self._add_command(*number)
-        if kind in ("z1_clear", "z1_force", "cluster_clear", "cluster_revoke", "cluster_force"):
+        if kind in ("z1_clear", "z1_force", "cluster_clear", "cluster_revoke", "cluster_force", "floor_clear"):
             return self._traffic_command(kind, number)
         return 404, {"ok": False, "error": "unknown command"}
 
@@ -426,6 +444,8 @@ class Station:
             ok, error = self.traffic.clear_z1(serial)
         elif kind == "z1_force":
             ok, error = self.traffic.force_clear_z1(serial, self.clock())
+        elif kind == "floor_clear":
+            ok, error = self.traffic.clear_floor_check(self.clock())
         elif kind == "cluster_clear":
             ok, error = self.traffic.clear_cluster()
         elif kind == "cluster_force":
@@ -545,6 +565,7 @@ class Station:
                 self._dropped(topic, problem)
                 return
             self._on_state(self.views[serial], doc, t)
+            self.records.on_state(serial, doc, self.calls)
         else:
             self._dropped(topic, "unexpected topic")
 
@@ -555,6 +576,7 @@ class Station:
         view.last_header_id = doc["headerId"]
         self.log.state(doc, t)
         self._log_agv_changes(view, doc)
+        self._log_holds(view.serial, doc, t)
         self._zone_responses(view.serial, doc, t)
         if doc["operatingMode"] == "STARTUP":
             return
@@ -578,11 +600,14 @@ class Station:
     def _zone_responses(self, serial, doc, t):
         """Contract v1.6 section 13: answers the CLUSTER requests listed in this state."""
         items = self.traffic.on_state(serial, doc, t, self._can_send())
+        # Saved before it is sent (hardening plan H9): a power cut in between must not leave an AGV with a grant that
+        # the station has forgotten. While it cannot be saved the AGV waits; its next state asks again.
+        if not self._save_traffic():
+            items = [(request_id, tr.QUEUED if grant == tr.GRANTED else grant) for request_id, grant in items]
         if items:
             message = tr.build_responses(self.agvs[serial], items, datetime.now(timezone.utc))
             if not self.link.publish(serial, "responses", message):
                 self.log.event("zone_response_not_sent", serial=serial, responses=items)
-        self._save_traffic()
 
     def _orders_out(self):
         """{serial: orderId} formed for that AGV and not shown yet: sent, being resent, or about to be. Z1 holds it
@@ -595,18 +620,27 @@ class Station:
 
     def _not_free(self, view, open_calls, now):
         """Every reason this AGV takes no order now: the contract's checks, then Z1, 13.9 and 13.10 (v1.6)."""
-        return (dispatch.agv_free(view, open_calls, now)
+        unsaved = [] if self.save_ok and self.traffic_save_ok else ["NOT_SAVED"]
+        return (dispatch.agv_free(view, open_calls, now) + unsaved
                 + self.traffic.dispatch_holds(view.serial, now, self._orders_out()))
 
     def _save_traffic(self):
+        """True when everything is on disk."""
         if not self.traffic.dirty:
-            return
+            return True
+        if self.next_traffic_retry is not None and self.clock() < self.next_traffic_retry:
+            return False
         try:
             persist.save_json(self.traffic_path, self.traffic.to_dict())
         except OSError as error:
             self.log.event("save_failed", path=str(self.traffic_path), error=str(error))
-        else:
-            self.traffic.dirty = False
+            self.traffic_save_ok = False
+            self.next_traffic_retry = self.clock() + SAVE_RETRY_S
+            return False
+        self.traffic.dirty = False
+        self.traffic_save_ok = True
+        self.next_traffic_retry = None
+        return True
 
     def _log_agv_changes(self, view, doc):
         serial = view.serial
@@ -617,6 +651,23 @@ class Station:
         if self.logged_errors.get(serial) != errors:
             self.logged_errors[serial] = errors
             self.log.event("agv_errors", serial=serial, value=errors)
+
+    def _log_holds(self, serial, doc, t):
+        """One agv_hold and one agv_hold_end for each hold: what stopped the AGV, where, and for how long."""
+        listed = set()
+        for error in doc["errors"]:
+            if error.get("errorType") == "AGV_HOLD":
+                cause = ", ".join(str(x) for x in refs(error, "holdCause")) or "unknown"
+                listed.add((cause, ", ".join(str(x) for x in refs(error, "code"))))
+        held = self.holds.setdefault(serial, {})
+        for key in [key for key in held if key not in listed]:
+            fields, since = held.pop(key)
+            self.log.event("agv_hold_end", **fields, seconds=round(t - since, 1))
+        for cause, code in sorted(listed - set(held)):
+            fields = {"serial": serial, "cause": cause, "code": code, "order_id": doc["orderId"],
+                      "last_node": doc["lastNodeId"]}
+            held[(cause, code)] = (fields, t)
+            self.log.event("agv_hold", **fields)
 
     def _mark_shown(self, call):
         """Saved before any other effect: contract 6.1 depends on it across a restart."""
@@ -787,6 +838,7 @@ class Station:
         self._set_led_intents()
         if self.writers:
             self._periodic_cycle_save(now)
+        self.records.tick(now, self.calls, {s: self._link_name(v, now) == "fresh" for s, v in self.views.items()})
         self.snapshot = self._build_snapshot(now)
 
     def _dispatch(self, now):
@@ -815,6 +867,8 @@ class Station:
                     x.agv, x.order_id = serial, order_id
                 self.calls.remember_order_id(order_id)
                 self.save()
+                if not self.save_ok:
+                    continue  # sent only once it is saved: after a power cut the trip would be sent a second time
                 self.log.event("trip_formed", order_id=order_id, machines=machines, seqs=[x.seq for x in trip],
                                waited_s=round(self._waited(head, now), 1))
             sent = self.last_send.get(head.order_id)
@@ -1074,6 +1128,8 @@ class Station:
         alerts = []
         if not self.save_ok:
             alerts.append("daftar panggilan tidak tersimpan")
+        if not self.traffic_save_ok:
+            alerts.append("data lalu lintas tidak tersimpan")
         for ip, channels in self.unmapped.items():
             if channels:
                 names = ", ".join(f"DO{channel:X}" for channel in channels)

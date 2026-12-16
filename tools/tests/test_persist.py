@@ -94,7 +94,7 @@ def test_permission_error_retries_then_banner(tmp_path, monkeypatch):
     attempts = {"n": 0}
 
     def locked(src, dst):
-        attempts["n"] += 1
+        attempts["n"] += os.path.basename(dst) == "calls.json"  # records.json is saved at a press too
         raise PermissionError("a virus scanner holds the file")
 
     rig = Rig(tmp_path)

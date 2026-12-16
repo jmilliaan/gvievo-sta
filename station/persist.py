@@ -10,7 +10,8 @@ RETRY_S = 0.1
 
 
 def save_json(path, data):
-    """Write beside the target, fsync, then replace. Raises OSError if it still fails after retries."""
+    """Write beside the target, fsync, replace, then fsync the folder. Raises OSError if it still fails after retries.
+    Without the last step a power cut could still undo the replace, seconds after this returned."""
     path = Path(path)
     temporary = path.with_name(path.name + ".tmp")
     with open(temporary, "w", encoding="utf-8", newline="\n") as file:
@@ -20,11 +21,17 @@ def save_json(path, data):
     for attempt in range(ATTEMPTS):
         try:
             os.replace(temporary, path)
-            return
+            break
         except PermissionError:  # a virus scanner or an editor holds the file
             if attempt == ATTEMPTS - 1:
                 raise
             time.sleep(RETRY_S)
+    if os.name != "nt":  # Windows cannot open a folder
+        folder = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(folder)
+        finally:
+            os.close(folder)
 
 
 def load_json(path, parse):

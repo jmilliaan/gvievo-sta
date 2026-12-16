@@ -21,6 +21,7 @@ GRANTED, QUEUED, REJECTED, REVOKED = "GRANTED", "QUEUED", "REJECTED", "REVOKED"
 Z1_HELD = "Z1_HELD"
 OTHER_NOT_ZONE_CAPABLE = "OTHER_AGV_NOT_ZONE_CAPABLE"
 ZONE_CONFLICT = "ZONE_CONFLICT"
+FLOOR_CHECK = "FLOOR_CHECK"
 
 # Owner, 2026-11-25: a hold the departing AGV never ends by itself (a revoked holder that keeps listing GRANTED, or Z1
 # "leaving" that never reaches ATT FINISHED) can be forced free by an operator once it has lasted this long. A station
@@ -40,6 +41,12 @@ def _action_status(doc, action_id):
         if action.get("actionId") == action_id:
             return action.get("actionStatus")
     return None
+
+
+def _loading(doc, att):
+    """Standing at ATT in AUTO, for its trolleys and START. Owner, 2026-12-10: that is no reason to force Z1 free,
+    however long it takes. Z1 stays held all the same."""
+    return att == "RUNNING" and not doc["driving"] and doc["operatingMode"] == "AUTOMATIC"
 
 
 def _has_error(doc, kind, order_id):
@@ -111,6 +118,8 @@ class Traffic:
         # (H1), so that after a station restart an AGV that was leaving home still holds Z1, and one that restarted
         # meanwhile still raises the "restarted" operator hold.
         self.tracked = {}
+        # Why nothing is granted or dispatched until an operator has checked the floor, or None (hardening plan H4).
+        self.floor_check = None
         # Not saved.
         self.unseen = {}       # serial: why Z1 is held for an AGV with no state since start (H1, see restart_holds)
         self.link_broken = False
@@ -123,7 +132,7 @@ class Traffic:
         self.connection = {}   # serial: newest connectionState
         self.offline_since = {}  # serial: when it stopped being ONLINE
         self.finished_at = {}  # (serial, orderId): first state showing <orderId>:ATT FINISHED
-        self.leaving_since = {}  # (serial, orderId): first state showing it on its way out, ATT not FINISHED
+        self.leaving_since = {}  # (serial, orderId): on its way out (ATT not FINISHED) since, not counting loading
         self.revoked_at = {}   # (serial, requestId): when REVOKED was decided; a restart counts from start_t
         self.start_t = start_t
         self.seen = set()
@@ -147,6 +156,7 @@ class Traffic:
             "z1_cleared": dict(self.z1_cleared),
             "z1_forced": dict(self.z1_forced),
             "z1_tracked": {serial: list(item) for serial, item in self.tracked.items()},
+            "floor_check": self.floor_check,
         }
 
     def _load(self, doc):
@@ -172,6 +182,15 @@ class Traffic:
                 raise ValueError(f"z1_tracked {serial}: {item!r}")
             if serial in self.homes:
                 self.tracked[serial] = tuple(item)
+        self.floor_check = doc.get("floor_check")  # absent in a file saved before H4
+
+    def require_floor_check(self, reason):
+        """H4: the saved traffic data is lost, so who held CLUSTER, and which holds an operator had still to clear, is
+        not known. Nothing new is granted or dispatched until an operator clears it. Saved, so that a further restart
+        does not forget it. Releases, and an AGV that lists GRANTED, are still followed."""
+        self.floor_check = reason
+        self._changed()
+        self.log("floor_check_required", reason=reason)
 
     def restart_holds(self, trips):
         """H1 of the hardening plan: Z1 after a station restart, before an AGV has sent its first state. Without this,
@@ -203,6 +222,21 @@ class Traffic:
         for key in ("holder", "request_id", "unconfirmed", "revoked", "z1_holds", "z1_cleared"):
             if key not in doc:
                 raise KeyError(key)
+        # What would otherwise raise later, on station-core.
+        text = lambda value: isinstance(value, str)
+        if doc["holder"] is not None and not (text(doc["holder"]) and text(doc["request_id"])):
+            raise ValueError(f"holder {doc['holder']!r} with request_id {doc['request_id']!r}")
+        if not isinstance(doc["revoked"], list) or not all(
+                isinstance(item, list) and len(item) == 2 and all(map(text, item)) for item in doc["revoked"]):
+            raise ValueError(f"revoked is {doc['revoked']!r}")
+        for serial, hold in doc["z1_holds"].items():
+            if not isinstance(hold, dict) or not text(hold["order_id"]) or not text(hold["reason"]):
+                raise ValueError(f"z1_holds {serial}: {hold!r}")
+        for key in ("z1_cleared", "z1_forced"):
+            if not all(map(text, doc.get(key, {}).values())):
+                raise ValueError(f"{key} is {doc[key]!r}")
+        if doc.get("floor_check") is not None and not text(doc["floor_check"]):
+            raise ValueError(f"floor_check is {doc['floor_check']!r}")
         return doc
 
     def _changed(self):
@@ -341,7 +375,7 @@ class Traffic:
     def _decide(self, serial, request_id, t, can_send):
         if self.holder == serial and self.request_id == request_id:
             return GRANTED
-        if not can_send or not self.cluster_free() or self.starting(t) or self.mixed_hold(serial):
+        if not can_send or not self.cluster_free() or self.starting(t) or self.mixed_hold(serial) or self.floor_check:
             return QUEUED
         if self._next_in_line(t) != request_id:
             return QUEUED
@@ -456,7 +490,10 @@ class Traffic:
                 self._hold_z1(serial, order_id, "ended_early", f"{serial}'s trip ended early before it left ATT: it "
                                                                "may stand anywhere between its bay and ATT")
             if machines and active and att != "FINISHED":
-                self.leaving_since.setdefault((serial, order_id), t)
+                if _loading(doc, att):
+                    self.leaving_since[(serial, order_id)] = t  # the time to force starts when it stops loading
+                else:
+                    self.leaving_since.setdefault((serial, order_id), t)
             now_tracked = (order_id, att, active and bool(machines))
             if self.tracked.get(serial) != now_tracked:  # saved (H1), but only when it changes: not at every state
                 self.tracked[serial] = now_tracked
@@ -510,6 +547,8 @@ class Traffic:
     def dispatch_holds(self, serial, now, orders_out):
         """Extra reasons this AGV is not free (section 8 plus v1.6). `orders_out`: {serial: orderId or None}."""
         reasons = []
+        if self.floor_check:
+            reasons.append(FLOOR_CHECK)
         if self.conflict:
             reasons.append(ZONE_CONFLICT)
         for other in self.serials:
@@ -534,6 +573,18 @@ class Traffic:
         self.z1_cleared[serial] = hold["order_id"]
         self._changed()
         self.log("z1_cleared", serial=serial, order_id=hold["order_id"], reason=hold["reason"])
+        return True, ""
+
+    def clear_floor_check(self, now):
+        """H4: an operator has checked where both AGVs are. Not before the startup wait is over, so that an AGV that
+        lists GRANTED is the holder first."""
+        if self.floor_check is None:
+            return False, "no floor check is waiting"
+        if self.starting(now):
+            return False, "the station has just started: try again in a few seconds"
+        self.log("floor_check_cleared", reason=self.floor_check)
+        self.floor_check = None
+        self._changed()
         return True, ""
 
     def clear_cluster(self):
@@ -660,6 +711,7 @@ class Traffic:
             "force_after_s": FORCE_AFTER_S,
             "conflict": self.conflict,
             "starting": self.starting(now),
+            "floor_check": self.floor_check,
             "queue": [{"serial": r.serial, "request_id": request_id, "waiting_s": round(now - r.first_t, 1),
                        "home_bound": r.home_bound}
                       for request_id, r in sorted(self.requests.items(), key=lambda item: item[1].first_t)],
