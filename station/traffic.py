@@ -103,6 +103,7 @@ class Traffic:
     def __init__(self, agvs, start_t, saved=None, log=None):
         """`agvs`: the configured AGV entries. `saved`: a to_dict() from an earlier run, or None."""
         self.homes = {agv["serial"]: agv["home_node"] for agv in agvs}
+        self.attach = {agv["serial"]: agv["attach_node"] for agv in agvs}
         self.serials = list(self.homes)
         self.log = log or (lambda name, **fields: None)
         self.dirty = False
@@ -120,7 +121,12 @@ class Traffic:
         self.tracked = {}
         # Why nothing is granted or dispatched until an operator has checked the floor, or None (hardening plan H4).
         self.floor_check = None
+        # serial: {"request_id", "dropped"}: an AGV at HOME whose trolleys are not confirmed off yet, and which another
+        # AGV leaving ATT has been let past (see _may_pass). At most one, and only while that other one holds CLUSTER:
+        # when it lets go, this one is the holder again. "dropped": it released meanwhile, on a broken link.
+        self.parked = {}
         # Not saved.
+        self.parked_broken = False
         self.unseen = {}       # serial: why Z1 is held for an AGV with no state since start (H1, see restart_holds)
         self.link_broken = False
         self.requests = {}     # requestId: _Request, for entries listed REQUESTED
@@ -140,6 +146,7 @@ class Traffic:
         self.conflict = None
         if saved:
             self._load(saved)
+            self.parked_broken = True
             self.link_broken = True  # this is a new MQTT session: a release now cannot be confirmed (13.9)
             if self.holder:
                 self.log("cluster_link_broken", holder=self.holder, why="station restarted")
@@ -158,6 +165,7 @@ class Traffic:
             "z1_forced": dict(self.z1_forced),
             "z1_tracked": {serial: list(item) for serial, item in self.tracked.items()},
             "floor_check": self.floor_check,
+            "parked": {serial: dict(item) for serial, item in self.parked.items()},
         }
 
     def _load(self, doc):
@@ -184,6 +192,10 @@ class Traffic:
             if serial in self.homes:
                 self.tracked[serial] = tuple(item)
         self.floor_check = doc.get("floor_check")  # absent in a file saved before H4
+        parked = doc.get("parked", {})
+        if parked and (len(parked) > 1 or self.holder is None or set(parked) - set(self.homes) or self.holder in parked):
+            raise ValueError(f"parked is {parked!r} with holder {self.holder!r}")
+        self.parked = {serial: dict(item) for serial, item in parked.items()}
 
     def require_floor_check(self, reason):
         """H4: the saved traffic data is lost, so who held CLUSTER, and which holds an operator had still to clear, is
@@ -236,6 +248,9 @@ class Traffic:
         for key in ("z1_cleared", "z1_forced"):
             if not all(map(text, doc.get(key, {}).values())):
                 raise ValueError(f"{key} is {doc[key]!r}")
+        for serial, item in doc.get("parked", {}).items():
+            if not isinstance(item, dict) or not text(item["request_id"]) or not isinstance(item["dropped"], bool):
+                raise ValueError(f"parked {serial}: {item!r}")
         if doc.get("floor_check") is not None and not text(doc["floor_check"]):
             raise ValueError(f"floor_check is {doc['floor_check']!r}")
         return doc
@@ -246,6 +261,7 @@ class Traffic:
     # -- what comes in -------------------------------------------------------
     def on_mqtt_connected(self):
         """Rule 1 of 13.5: the station's own MQTT client reconnected."""
+        self.parked_broken = True
         if self.holder and not self.link_broken:
             self.link_broken = True
             self.log("cluster_link_broken", holder=self.holder, why="station reconnected")
@@ -321,7 +337,8 @@ class Traffic:
         """Rules 2 and 3 of 13.5, for the holder. Connection messages alone never break the link."""
         before_header, before_t = self.header.get(serial), self.state_t.get(serial)
         self.header[serial] = doc["headerId"]
-        if serial != self.holder or self.link_broken:
+        parked = serial in self.parked
+        if self.parked_broken if parked else serial != self.holder or self.link_broken:
             return
         why = None
         if before_header is not None and doc["headerId"] <= before_header:
@@ -329,7 +346,10 @@ class Traffic:
         elif before_t is not None and t - before_t > contract.LINK_GAP_S:
             why = f"no state for {round(t - before_t)} s"
         if why:
-            self.link_broken = True
+            if parked:
+                self.parked_broken = True
+            else:
+                self.link_broken = True
             self.log("cluster_link_broken", holder=serial, why=why)
 
     def _register(self, serial, request_id, doc, t):
@@ -362,6 +382,23 @@ class Traffic:
 
     def _release_check(self, serial, listed):
         """13.5: the holder releases by dropping its entry."""
+        parked = self.parked.get(serial)
+        if parked and parked["dropped"] and listed.get(parked["request_id"]) == "GRANTED":
+            parked["dropped"] = False  # it never let go: the AGV has restarted and lists the grant again
+            self._changed()
+        elif parked and not parked["dropped"] and parked["request_id"] not in listed:
+            starting = self.docs[serial]["operatingMode"] == "STARTUP"  # never a release, as for a holder below
+            revoked = (serial, parked["request_id"]) in self.revoked
+            if not (starting and revoked):
+                if starting:
+                    self.parked_broken = True
+                if self.parked_broken and not revoked:
+                    parked["dropped"] = True  # unconfirmed, as for a holder: an operator clears it when it is one again
+                else:
+                    del self.parked[serial]
+                self.log("cluster_parked_released", serial=serial, request_id=parked["request_id"],
+                         confirmed=not parked["dropped"])
+                self._changed()
         if serial != self.holder or self.request_id in listed or self.unconfirmed:
             return
         if self.docs[serial]["operatingMode"] == "STARTUP":
@@ -392,12 +429,42 @@ class Traffic:
     def _decide(self, serial, request_id, t, can_send):
         if self.holder == serial and self.request_id == request_id:
             return GRANTED
-        if not can_send or not self.cluster_free() or self.starting(t) or self.mixed_hold(serial) or self.floor_check:
+        if not can_send or self.conflict or self.starting(t) or self.mixed_hold(serial) or self.floor_check:
+            return QUEUED
+        if self._may_pass(serial, request_id, t):
+            holder, parked, broken = self.holder, {"request_id": self.request_id, "dropped": False}, self.link_broken
+            self._take_holder(serial, request_id, f"leaving ATT past {holder} at HOME")
+            self.parked, self.parked_broken = {holder: parked}, broken
+            return GRANTED
+        if not self.cluster_free():
             return QUEUED
         if self._next_in_line(t) != request_id:
             return QUEUED
         self._take_holder(serial, request_id, "granted")
         return GRANTED
+
+    def _may_pass(self, serial, request_id, now):
+        """Owner, 2026-12-10: an AGV that is to leave ATT need not wait for the trolleys of an AGV parked at HOME to be
+        confirmed off. Its way out is the lower lane; the parked train stands in the bay lanes, which only a home-bound
+        AGV drives. So this is for the request of an AGV standing at ATT and no other, and the holder must be in
+        contact, stopped at HOME, with its trip Closed."""
+        doc, other = self.docs.get(serial), self.docs.get(self.holder)
+        if self.holder in (None, serial) or self.unconfirmed or self.parked or not doc or not other:
+            return False
+        if (self.holder, self.request_id) in self.revoked:
+            return False
+        order_id = doc["orderId"]
+        at_att = (request_id.startswith(f"{order_id}:") and _action_status(doc, f"{order_id}:ATT") == "RUNNING"
+                  and doc["lastNodeId"] == self.attach[serial] and not doc["driving"])
+        if not at_att or not self.fresh(self.holder, now) or self.connection.get(self.holder) != "ONLINE":
+            return False
+        machines = orders.machines_of(other["orderId"])
+        reasons = [r.get("referenceValue") for e in other.get("errors") or [] for r in e.get("errorReferences") or []]
+        return bool(machines and self.idle_at_home(self.holder) and not other["driving"]
+                    and other["operatingMode"] == "AUTOMATIC" and "NOT_AT_HOME" not in reasons
+                    and other["lastNodeSequenceId"] == orders.final_seq(machines)
+                    and any(e.get("requestId") == self.request_id and e.get("requestStatus") == "GRANTED"
+                            for e in _entries(other)))
 
     def _next_in_line(self, now):
         """The request to grant now, or None. Oldest first by when the station first saw it; a home-bound request
@@ -427,6 +494,11 @@ class Traffic:
         self.holder = self.request_id = None
         self.unconfirmed = False
         self.link_broken = False
+        if self.parked:  # the AGV it was let past still has its trolleys on: CLUSTER is its again
+            self.holder, parked = self.parked.popitem()
+            self.request_id, self.unconfirmed = parked["request_id"], parked["dropped"]
+            self.link_broken = self.parked_broken
+            self.log("cluster_returned", holder=self.holder, request_id=self.request_id, unconfirmed=self.unconfirmed)
         self._changed()
 
     def _rate_limited(self, serial, out, t):
@@ -446,6 +518,7 @@ class Traffic:
         for serial, doc in self.docs.items():
             for entry in _entries(doc):
                 if (entry.get("requestStatus") == "GRANTED" and not request_problem(entry)
+                        and self.parked.get(serial, {}).get("request_id") != entry["requestId"]
                         and (serial, entry["requestId"]) not in self.revoked):
                     found.append(serial)
                     break
@@ -751,6 +824,7 @@ class Traffic:
             "force_after_s": FORCE_AFTER_S,
             "conflict": self.conflict,
             "starting": self.starting(now),
+            "parked": sorted(self.parked),
             "floor_check": self.floor_check,
             "queue": [{"serial": r.serial, "request_id": request_id, "waiting_s": round(now - r.first_t, 1),
                        "home_bound": r.home_bound}

@@ -1489,18 +1489,21 @@
       row.append(tag("Cluster: kosong", "ok"));
       return row;
     }
+    // Let past an AGV parked at HOME: CLUSTER goes back to that one, so it is not free after these buttons.
+    const stillParked = (t.parked || []).length
+      ? ` Setelah itu cluster kembali dipegang ${t.parked.map(upper).join(", ")} sampai trolleynya dilepas.` : "";
     if (TRAFFIC_ACT.holderUnknown(t)) {
       row.append(tag(`Cluster: ${holder} belum selesai start atau tidak terhubung. Mungkin masih memegang izin cluster`, "bad"));
       if (t.holder_unknown_s >= t.force_after_s) {
         row.append(floorAction("Paksa bebaskan cluster",
           `Paksa bebaskan cluster? ${holder} tidak bisa melapor. Pastikan ${holder} dan trolleynya benar-benar di luar ` +
-          `cluster. AGV lain baru bisa masuk setelah ${holder} dimatikan atau selesai start.`, "/api/traffic/cluster/force"));
+          `cluster. AGV lain baru bisa masuk setelah ${holder} dimatikan atau selesai start.${stillParked}`, "/api/traffic/cluster/force"));
       }
       return row;
     }
     if (t.state === "unconfirmed") {
       row.append(tag(`Cluster: ${holder} sudah melepas izin, tapi koneksi sempat putus: pelepasan belum terkonfirmasi`, "bad"),
-        floorAction("Bebaskan cluster", `Bebaskan cluster? Pastikan ${holder} dan trolleynya sudah keluar dari cluster.`,
+        floorAction("Bebaskan cluster", `Bebaskan cluster? Pastikan ${holder} dan trolleynya sudah keluar dari cluster.${stillParked}`,
           "/api/traffic/cluster/clear"));
       return row;
     }
@@ -1516,11 +1519,12 @@
         row.append(floorAction("Paksa bebaskan cluster",
           `Paksa bebaskan cluster? ${holder} belum melepas izinnya ${duration(t.revoking_s)} setelah dicabut. ` +
           `Pastikan ${holder} dan trolleynya sudah keluar dari cluster, dan ${holder} berhenti (bukan jalan). ` +
-          `AGV lain akan diberi izin masuk cluster.`, "/api/traffic/cluster/force"));
+          (stillParked || "AGV lain akan diberi izin masuk cluster."), "/api/traffic/cluster/force"));
       }
       return row;
     }
     row.append(tag(`Cluster: dipakai ${holder} (${way})`, "warn"));
+    for (const serial of t.parked || []) row.append(element("span", "", `${upper(serial)} di home: menunggu trolley dilepas`));
     if (t.waiting_for_trolleys_off) row.append(element("span", "", `${holder} di home: menunggu trolley dilepas`));
     if (t.holder_offline_s > 0) row.append(offline());
     row.append(revoke());  // 13.8: a holder that lists GRANTED, or one offline (freed at once after 60 s)
