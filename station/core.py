@@ -429,6 +429,8 @@ class Station:
             return self._cancel_command(number)
         if kind == "cancel_all":
             return self._cancel_all_command()
+        if kind in ("pause", "resume"):
+            return self._pause_command(kind == "pause")
         if kind == "end_trip":
             return self._end_trip_command(*number)
         if kind == "ack":
@@ -534,6 +536,16 @@ class Station:
         if cancelled or cancelling:
             self.save()
         return 200, {"ok": True, "cancelled": len(cancelled), "cancelling": len(cancelling)}
+
+    def _pause_command(self, paused):
+        """Jeda order / Lanjutkan order on Operasi (owner, 2026-12-17). Only the forming of new trips stops: an order
+        already formed is still sent, and traffic and the trips under way carry on. Saved, so a restart stays paused."""
+        if self.calls.paused != paused:
+            self.calls.paused = paused
+            self.save()
+            self.log.event("orders_paused" if paused else "orders_resumed",
+                           waiting=sum(x.state == c.QUEUED and not x.order_id for x in self.calls.open_calls()))
+        return 200, {"ok": True, "paused": paused}
 
     # -- ending a trip under way (owner, 2026-12-16; docs/agv/agv-prompt-end-trip.md) --
     def _end_trip_block(self, serial, now):
@@ -948,6 +960,8 @@ class Station:
                         and not x.send_stop and not x.adopted and self._for_agv(x, serial)),
                        key=lambda x: x.seq, default=None)
             if head is None:
+                if self.calls.paused:
+                    continue  # Jeda order: no new trip. One formed before the pause is still sent, below
                 trip = self._trip_calls(serial, now)
                 if trip is None:
                     continue  # no group ready: each waits for a second call of its own group
@@ -1261,6 +1275,7 @@ class Station:
             "enabled": True,
             "core_tick_t": now,
             "flags": self._flags(),
+            "paused": self.calls.paused,
             "agvs": [self._agv_row(serial, now) for serial in self.agvs],
             "current": current and self._call_row(current),
             "trip": [self._call_row(x) for x in trip],

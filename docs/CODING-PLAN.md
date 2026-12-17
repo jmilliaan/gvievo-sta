@@ -1344,6 +1344,7 @@ calling off there is no header, so the monitor's reply stays exactly as it was (
 | `GET /api/state` | Exactly as today | Adds `calling` | | JSON |
 | `POST /api/calls/<seq>/cancel` | 501, as today | Queues a cancel command | `{}` | 200 `{"ok":true,"result":"cancelled"\|"cancelling"}`; 404 unknown seq; 409 not `QUEUED` or already cancelling |
 | `POST /api/calls/cancel-all` | 501, as today | Cancels every `QUEUED` call (Hapus semua order, Teknisi tabs). Calls past `QUEUED` carry on | `{}` | 200 `{"ok":true,"cancelled":n,"cancelling":n}` |
+| `POST /api/orders/pause`, `/api/orders/resume` | 501, as today | Jeda order, Lanjutkan order (Operasi): while paused no new trip is formed. An order already formed is still sent, trips under way and traffic carry on, presses still queue. Saved in `calls.json` | `{}` | 200 `{"ok":true,"paused":true\|false}` |
 | `POST /api/agvs/<serial>/end-trip` | 501, as today | Asks an AGV that stands still to end its order (`docs/agv/agv-prompt-end-trip.md`) | `{"order_id": "..."}` | 200 `{"ok":true,"result":"asked"}`; 404 unknown AGV; 409 `offline`, `no_order`, `moving`, `asked` or `other_order` |
 | `POST /api/banners/<id>/ack` | 501, as today | Clears one banner, and on a sending-stopped banner the call's stop (14.4) | `{}` | 200; 404 unknown |
 

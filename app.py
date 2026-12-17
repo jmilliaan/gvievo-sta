@@ -26,6 +26,8 @@ ROUTES = (
     ("POST", "/api/calls/add"),
     ("POST", "/api/calls/<seq>/cancel"),
     ("POST", "/api/calls/cancel-all"),
+    ("POST", "/api/orders/pause"),
+    ("POST", "/api/orders/resume"),
     ("POST", "/api/agvs/<serial>/end-trip"),
     ("POST", "/api/calls/<seq>/go"),
     ("POST", "/api/banners/<id>/ack"),
@@ -50,7 +52,11 @@ _POST_PATHS = (
     (re.compile(r"^/api/banners/(\d+)/ack$"), "ack"),
 )
 ADD_PATH = "/api/calls/add"
-CANCEL_ALL_PATH = "/api/calls/cancel-all"
+_PLAIN_PATHS = {  # no number and no body
+    "/api/calls/cancel-all": "cancel_all",
+    "/api/orders/pause": "pause",
+    "/api/orders/resume": "resume",
+}
 _END_TRIP_PATH = re.compile(r"^/api/agvs/(agv[0-9]+)/end-trip$")
 
 
@@ -123,9 +129,9 @@ def make_handler(engine, station=None, host=None, port=None, pc=None):
                 return 415, {"ok": False, "error": "needs application/json"}
             if self.path == ADD_PATH:
                 return self._add()
-            if self.path == CANCEL_ALL_PATH:
+            if self.path in _PLAIN_PATHS:
                 try:
-                    return station.command("cancel_all", None)
+                    return station.command(_PLAIN_PATHS[self.path], None)
                 except queue.Empty:
                     return 503, {"ok": False, "error": "the station did not answer"}
             match = _END_TRIP_PATH.match(self.path)

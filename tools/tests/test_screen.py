@@ -116,7 +116,6 @@ CASES = {
     "pair_far_take": pair_case("AWAY", "AT_ATTACH"),
     "pair_near_take": pair_case("AT_ATTACH", "RETURNING"),
     "pair_waiting": case(queue=[{"pair_wait_until": "08:21"}]),
-    "pair_queued": case(queue=[{"pair": ["MRU1"]}, {"seq": 18, "machine": "MRU1", "type": "A", "pair": ["MRU3"]}]),
 }
 
 
@@ -309,6 +308,37 @@ CASES.update({"end_trip": end_trip_case(), "end_asked": end_trip_case("asked", "
               "end_moving": end_trip_case(block="moving"), "end_refused": end_trip_case("refused"),
               "end_done": end_trip_case("finished", "no_order", order_id="")})
 
+
+
+def lap_case(near, far, near_state, far_state):
+    """A two-machine trip, closer machine first."""
+    trip = [dict(CALL, seq=n, machine=m, type=t, state=s, order_id="X", pair=[o]) for n, m, t, s, o in (
+        (21, near, "A", near_state, far), (20, far, "C", far_state, near))]
+    return case(current=trip[0], trip=trip)
+
+
+# Every machine kind against what the page says of it (2026-12-17: STU1-6 had the words of an MRU).
+CASES.update({f"one_{m}_{s}": case(current={"machine": m, "state": s}) for m, s in (
+    ("STU1", "AT_PICKUP"), ("STU6", "AT_SWAP"), ("BTU8", "AT_SWAP"), ("STU7", "AT_RELEASE"), ("STU10", "AT_ATTACH"))})
+CASES.update({
+    "row3_store": lap_case("STU1", "BTU1", "AT_PICKUP", "AT_PICKUP"),
+    "row3_near": lap_case("STU1", "BTU1", "AT_SWAP", "TO_MACHINE"),
+    "row3_far": lap_case("STU1", "BTU1", "RETURNING", "AT_SWAP"),
+    "row3_btu_first": lap_case("BTU3", "STU2", "RETURNING", "TO_MACHINE"),
+    "row3_home": lap_case("STU4", "STU1", "RETURNING", "RETURNING"),
+    "btu_facing": lap_case("BTU16", "BTU17", "AT_SWAP", "TO_MACHINE"),
+    "btu_one_stop": lap_case("BTU15", "BTU24", "AT_SWAP", "AT_SWAP"),
+    "stu_pair_back": lap_case("STU7", "STU9", "AWAY", "RETURNING"),
+    "stu_pair_last": lap_case("STU7", "STU9", "AT_ATTACH", "RETURNING"),
+})
+
+WAITING = {"seq": 30, "machine": "MRU2", "type": "A", "owner": "agv1", "order_id": None, "pair_wait_until": "08:21"}
+CASES.update({
+    "paused": dict(two_agvs_case(current1={"machine": "BTU9", "state": "TO_MACHINE"}, queue=[
+        WAITING, {"seq": 31, "machine": "STU7", "owner": "agv2", "order_id": "STU7-20261217T100000"}]), paused=True),
+    "not_paused": dict(two_agvs_case(queue=[WAITING]), paused=False),
+})
+
 HARNESS = """
   const scenarios = %s;
   const out = {};
@@ -337,8 +367,10 @@ HARNESS = """
       strip: document.getElementById("strip").innerHTML,
       current: document.getElementById("current").className,
       currentHtml: document.getElementById("current").innerHTML,
-      buttons: [...document.querySelectorAll('#calling .page:not([data-tab="order"]) button, #global button')].map((b) => b.textContent),
+      buttons: [...document.querySelectorAll('#calling .page:not([data-tab="order"]) button, #global button')].filter((b) => !["queue-more", "pause"].includes(b.id)).map((b) => b.textContent),
       panels: [...document.querySelectorAll(".current-panel")].map((b) => ({id: b.id, cls: b.className, text: b.innerText})),
+      queueStopped: [...document.querySelectorAll(".queue-row.stopped .queue-who")].map((r) => r.textContent),
+      queueDisabled: [...document.querySelectorAll(".queue-row button")].map((b) => b.disabled),
       queueRows: [...document.querySelectorAll(".queue-row")].map((r) => r.innerText),
       banners: [...document.querySelectorAll(".banner")].length,
       power: [...document.querySelectorAll("#traffic .traffic-power > span")].map((c) => [c.textContent, c.className]),
@@ -354,6 +386,26 @@ HARNESS = """
   guardUntil = 0;
   document.querySelector("#queue button").click();
   guard.after = asked.length === guardBefore + 1;
+  // Jeda order: pauses at one tap, and asks before it goes on.
+  const pausing = {};
+  const realFetch = window.fetch;
+  for (const answer of [false, true]) {
+    for (const name of ["not_paused", "paused"]) {
+      const sent = [];
+      let questions = 0;
+      window.confirm = () => { questions += 1; return answer; };
+      window.fetch = (path) => { sent.push(path); return Promise.resolve({ ok: true }); };
+      renderCalling(scenarios[name], 2, 2);
+      pauseButton.click();
+      pausing[`${name} ${answer}`] = { words: pauseButton.textContent, questions, sent };
+    }
+  }
+  window.fetch = realFetch;
+  renderCalling(scenarios.ok, 2, 2);
+  pausing.oldStation = pauseButton.hidden && pausedLine.hidden;
+  renderCalling(scenarios.paused, 2, 2);
+  renderCalling(scenarios.dead, 2, 2);
+  pausing.dead = pauseButton.hidden && pausedLine.hidden;
   // Hapus semua order: asks once, and only when a call still waits.
   const all = document.getElementById("cancel-all");
   const clearAll = {};
@@ -436,7 +488,7 @@ HARNESS = """
 
   const results = document.createElement("pre");
   results.id = "results";
-  results.textContent = JSON.stringify({ cases: out, guard, cancelAll: clearAll, order: orderResult });
+  results.textContent = JSON.stringify({ cases: out, guard, cancelAll: clearAll, order: orderResult, pausing });
   document.body.append(results);
 """
 
@@ -520,10 +572,8 @@ def test_a_frozen_call_shows_no_old_facts(rendered):
     assert "Field: bersih" in rendered["at_pickup"]["pages"]["status"]
 
 
-def test_only_the_next_call_repeats_why_the_agv_is_not_free(rendered):
-    text = rendered["two_waiting"]["text"]
-    # Once in the idle panel, once on the next call's row, and not on the row behind it.
-    assert text.count("tidak ada pesan baru dari AGV") == 2 and "menunggu giliran" in text
+def test_why_the_agv_is_not_free_is_said_once(rendered):
+    assert rendered["two_waiting"]["text"].count("tidak ada pesan baru dari AGV") == 1
 
 
 def test_a_bare_not_ready_label_is_dropped_beside_its_reasons(rendered):
@@ -705,14 +755,22 @@ def test_banners_and_alerts_are_red(rendered):
     assert rendered["alert_red"]["buttons"] == []
 
 
-def test_send_stop_marks_the_row_and_those_behind(rendered):
-    text = rendered["send_stop"]["text"]
-    assert "tidak dikirim: lihat banner" in text and "menunggu di belakang MRU3" in text
+def test_a_stopped_call_is_marked_and_can_be_cancelled(rendered):
+    assert rendered["send_stop"]["queueStopped"] == ["MRU3"]
     assert rendered["send_stop"]["buttons"].count("Batal") == 2
 
 
-def test_cancelling_row_has_no_button(rendered):
-    assert "membatalkan..." in rendered["cancelling"]["text"] and rendered["cancelling"]["buttons"] == []
+def test_a_queue_row_is_the_type_the_machine_and_batal(rendered):
+    """Owner, 2026-12-17: no explanation, no number, no Kirim sekarang."""
+    for name, rows in {
+            "pair_waiting": [["C", "MRU3", "Batal"]], "cancelling": [["C", "MRU3", "Batal"]],
+            "paused": [["A", "MRU2", "Batal"], ["C", "STU7", "Batal"]],
+            "send_stop": [["C", "MRU3", "Batal"], ["A", "MRU1", "Batal"]]}.items():
+        assert [row.split() for row in rendered[name]["queueRows"]] == rows, name
+
+
+def test_a_call_being_cancelled_cannot_be_cancelled_again(rendered):
+    assert rendered["cancelling"]["queueDisabled"] == [True] and rendered["send_stop"]["queueDisabled"] == [False, False]
 
 
 def test_adopted_call_says_type_unknown(rendered):
@@ -828,8 +886,7 @@ def test_only_the_order_tab_can_start_anything():
     # The global traffic line's button only opens the Lalu lintas tab, where the floor-check buttons are.
     assert 'goto.onclick = () => showTab("lalu-lintas");' in page
     assert page.count("/api/calls/add") == 1 and "orderAdd.onclick = addOrder;" in page
-    assert set(re.findall(r"post\(`([^`]+)`\)", page)) == {"/api/banners/${item.id}/ack", "/api/calls/${call.seq}/cancel",
-                                                              "/api/calls/${call.seq}/go"}
+    assert set(re.findall(r"post\(`([^`]+)`\)", page)) == {"/api/banners/${item.id}/ack", "/api/calls/${call.seq}/cancel"}
 
 
 def test_a_pair_says_how_to_hitch_both_trolleys(rendered):
@@ -859,10 +916,52 @@ def test_the_pair_stepper_marks_the_stop(rendered, name, step):
                      rendered[name]["currentHtml"])
 
 
-def test_the_queue_says_when_a_lone_call_goes_alone(rendered):
-    assert "menunggu panggilan MRU kedua sampai 08:21, lalu jalan sendiri" in rendered["pair_waiting"]["text"]
-    queued = rendered["pair_queued"]["text"]
-    assert "mengirim order bersama MRU1" in queued and "jalan bersama MRU3" in queued
+def test_stu1_to_6_are_swap_machines_and_stu7_to_10_are_not(rendered):
+    for name in ("one_STU6_AT_SWAP", "one_BTU8_AT_SWAP"):
+        assert "Tukar trolley (type" in rendered[name]["text"]
+        assert re.search(r'class="step\s+now"[^>]*>Tukar<', rendered[name]["currentHtml"])
+    assert "kosong" not in rendered["one_STU1_AT_PICKUP"]["text"]
+    assert "Lepas trolley kosong" in rendered["one_STU7_AT_RELEASE"]["text"]
+    assert "Pasang trolley penuh" in rendered["one_STU10_AT_ATTACH"]["text"]
+
+
+def test_a_row_3_pair_is_two_swap_stops(rendered):
+    assert "Pasang 2 trolley berurutan" in rendered["row3_store"]["text"]
+    near, far = rendered["row3_near"], rendered["row3_far"]
+    assert "Tukar trolley STU1 saja (type A). Trolley BTU1 tetap terpasang." in near["text"]
+    assert "Tukar trolley BTU1 (type C), lalu tekan START." in far["text"]
+    assert "STU1 (type A): Sudah ditukar" in far["text"]
+    assert re.search(r'class="step\s+now"[^>]*>BTU1 tukar<', far["currentHtml"])
+    assert "Menuju STU2" in rendered["row3_btu_first"]["text"]
+    assert "Kembali ke home pos" in rendered["row3_home"]["text"]
+    assert not any("satu stop" in rendered[n]["text"] for n in rendered if n.startswith("row3"))
+    assert "satu stop" not in rendered["btu_facing"]["text"]
+    assert "satu stop (R2-1)" in rendered["btu_one_stop"]["text"]
+
+
+def test_a_pair_on_its_way_to_the_last_take_is_not_going_home(rendered):
+    back = rendered["stu_pair_back"]
+    assert "Menuju STU7" in back["text"] and "AGV ke STU7 untuk mengambil trolley penuh." in back["text"]
+    assert re.search(r'class="step\s+now"[^>]*>STU7 ambil<', back["currentHtml"])
+    for name in ("stu_pair_back", "stu_pair_last"):
+        assert "STU9 (type C): Trolley penuh sudah terpasang" in rendered[name]["text"]
+        assert "Kembali ke home" not in rendered[name]["text"]
+
+
+def test_pausing_is_one_tap_and_going_on_asks(harness):
+    result = harness["pausing"]
+    for answer in ("false", "true"):
+        assert result[f"not_paused {answer}"] == {"words": "Jeda order", "questions": 0, "sent": ["/api/orders/pause"]}
+    assert result["paused false"] == {"words": "Lanjutkan order", "questions": 1, "sent": []}
+    assert result["paused true"] == {"words": "Lanjutkan order", "questions": 1, "sent": ["/api/orders/resume"]}
+    assert result["oldStation"] and result["dead"]  # no button where it cannot work
+
+
+def test_a_pause_is_said_on_every_tab(rendered):
+    paused = rendered["paused"]
+    assert all("ORDER DIJEDA" in text for text in paused["pages"].values())
+    assert "AGV siap, order dijeda" in paused["text"] and "Menuju BTU9" in paused["text"]
+    assert "dijeda" not in rendered["not_paused"]["text"].lower()
 
 
 def test_two_agvs_get_a_current_panel_each(rendered):
@@ -876,12 +975,9 @@ def test_two_agvs_get_a_current_panel_each(rendered):
     assert "tidak terhubung" in second["text"] and "MRU1" not in second["text"]
 
 
-def test_each_agv_has_its_own_queue(rendered):
+def test_the_queue_names_no_agv(rendered):
     rows = rendered["two_agvs_queue"]["queueRows"]
-    mru3, mru4, mru1 = rows
-    assert "tidak dikirim" in mru3
-    assert "menunggu di belakang MRU3" in mru4
-    assert "mengirim order" in mru1 and "belakang" not in mru1  # agv2's stopped call is not agv1's
+    assert len(rows) == 3 and rendered["two_agvs_queue"]["queueStopped"] == ["MRU3"]
     assert not any("AGV1" in row or "AGV2" in row for row in rows)  # owner, 2026-12-08: no AGV names in the queue
 
 

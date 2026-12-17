@@ -39,7 +39,7 @@ The operator stands at the store and home position, hitching trolleys and pressi
 | Q1 | Does anything need me *now*? | the global zone: banners (OK), alerts, "Lalu lintas perlu tindakan", station dead or no server |
 | Q2 | What do I do right now? | the current panel: machine, state, instruction, **trolley type tiles** |
 | Q3 | Why is the AGV not going? | the idle block's reasons; the abnormal facts (E-stop, holds, faults, unknown trolley, field) |
-| Q4 | What comes next, and which trolleys do I prepare? | the queue: type tile, machine, why it waits, Batal, Kirim sekarang |
+| Q4 | What comes next, and which trolleys do I prepare? | the queue: type tile, machine, Batal. Nothing else (owner, 2026-12-17): why a call waits and its number are in the log |
 | Q6 | Does an AGV need charging? | a voltage chip on Operasi, only when low |
 
 **Q5, "can I trust the screen?", is not the operator's question** (owner, 2026-12-08). It covers the status strip:
@@ -225,8 +225,13 @@ on this panel.
   open.
 - **The step strip is a progress bar.** Only the current step shows its words, at its place in the bar. The DOM
   still holds every step's label.
-- **The queue never scrolls.** Rows that do not fit are hidden from the end, and a last line says "+N lagi". The
-  queue keeps its order. `fitQueue` runs on every poll, since a red line coming or going changes the room.
+- **The queue scrolls inside its own column** (owner, 2026-12-17; before, rows that did not fit were hidden), so that
+  the operator can see every trolley still to prepare. The page itself still does not scroll.
+  - A button under the list says "+N lagi ▼" for the calls below the edge and pages down. At the end it says
+    "▲ Ke atas". It shows only when the queue does not fit.
+  - A refresh keeps the calls being read in place. After 30 s without a touch the list goes back to the top, with the
+    same 1 s tap guard as the return to Operasi.
+  - `fitQueue` runs on every poll, since a red line coming or going changes the room.
 - **The call cards are never cut off.** When both AGVs are busy and they do not fit, `fitCurrents` tightens them one
   step at a time:
   - `.tight` drops the step bar, the second machine's line and the type label, and the letters get smaller.
@@ -244,7 +249,7 @@ on this panel.
 - It checks that:
   - the page never scrolls;
   - no card is cut off;
-  - every queued call is shown or counted in "+N lagi";
+  - every queued call is in view or counted in "+N lagi", and can be reached with the button;
   - one call is never tightened;
   - text sizes are at least what the table says.
 - It fails with the old page. It also fails with queue fitting off, or with card fitting off and the column clipped.

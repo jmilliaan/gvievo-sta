@@ -88,6 +88,7 @@ class CallList:
         self.recent_order_ids = []
         self.banners = []
         self.next_banner_id = 1
+        self.paused = False  # Jeda order: no new trip is formed for any AGV until Lanjutkan order
 
     # -- reading -------------------------------------------------------------
     def open_calls(self):
@@ -248,6 +249,7 @@ class CallList:
             "recent_order_ids": list(self.recent_order_ids),
             "next_banner_id": self.next_banner_id,
             "banners": [dict(banner) for banner in self.banners],
+            "paused": self.paused,
         }
 
     @classmethod
@@ -261,6 +263,7 @@ class CallList:
         calls.recent_order_ids = list(doc["recent_order_ids"])
         calls.next_banner_id = doc["next_banner_id"]
         calls.banners = [dict(banner) for banner in doc["banners"]]
+        calls.paused = bool(doc.get("paused"))  # absent in a file saved before 2026-12-17
         for call in calls.calls:
             if call.state not in OPEN_STATES:
                 raise ValueError(f"call {call.seq}: {call.state} is not an open state")

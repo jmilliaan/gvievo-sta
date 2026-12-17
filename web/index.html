@@ -66,7 +66,9 @@
   .tab-row { display: flex; flex-wrap: wrap; gap: 6px; }
   .tab-row[hidden] { display: none; }
   #tabs .tab-row.main button { min-height: 64px; padding: 4px 24px; font: 700 28px var(--head); }
-  #tabs .tab-row.main button[data-group] { margin-left: auto; }
+  /* The clock stands left of Teknisi, at the right end of the row */
+  #clock { margin-left: auto; align-self: center; padding: 0 10px; white-space: nowrap; font: 700 44px/1 var(--mono); }
+  #clock small { font-size: 24px; color: var(--ink-2); }
   #tabs .tab-row.sub button { min-height: 52px; padding: 4px 20px; font: 700 22px var(--head); }
   #tabs button { text-transform: uppercase; }
   #tabs button[aria-selected="true"] { background: var(--ink); color: #fff; }
@@ -228,6 +230,15 @@
      bright: it goes on top with the largest letters. A trip that has left, and every queued call, has grey letters. */
   .currents .hitch { order: -1; border: 6px solid var(--ok-ink); }
   .currents .hitch .bar { background: var(--ok-ink); font-size: 34px; }
+  /* Owner, 2026-12-17: while the AGV waits at the store, the frame and the bar blink, 1 s green and 1 s amber. The
+     letters never do. The colours change on the column: a redrawn card keeps the beat, and two cards blink together. */
+  .currents:has(.hitch[data-waiting]) { animation: store-wait 2s infinite; }
+  .currents .hitch[data-waiting] { border-color: var(--wait-bg, var(--ok-ink)); }
+  .currents .hitch[data-waiting] .bar { background: var(--wait-bg, var(--ok-ink)); color: var(--wait-ink, #fff); }
+  @keyframes store-wait {
+    0%, 50% { --wait-bg: var(--ok-ink); --wait-ink: #fff; }
+    50.01%, 100% { --wait-bg: var(--do); --wait-ink: #000; }
+  }
   .currents .hitch .type-box { min-width: 190px; border-width: 5px; }
   .currents .hitch .trolley-type { font-size: 190px; line-height: 1; }
   .currents.tight .hitch .trolley-type { font-size: 160px; line-height: 1; }
@@ -270,29 +281,27 @@
   .reason-list li + li { margin-top: 3px; }
 
   /* queue */
-  .queue-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; padding: 8px 0; }
-  /* One row: the type tile and the machine; under them its words; then its buttons, side by side */
-  #queue .queue-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; }
-  #queue .queue-row > div:nth-child(2) { display: contents; }
-  #queue .queue-row .queue-who { grid-column: 2 / -1; }
-  #queue .queue-row .queue-words { grid-column: 1 / -1; }
-  #queue .queue-row button { grid-column: span 2; }
-  #queue .queue-row button:last-child:not(:first-of-type) { grid-column: auto; }
-  #queue .queue-row button { min-height: 56px; padding: 2px 10px; font-size: 22px; }
+  /* One line per call: the type tile, the machine, Batal (owner, 2026-12-17) */
+  .queue-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 8px 0; }
+  #queue .queue-row button { min-height: 56px; padding: 2px 8px; font-size: 24px; }
   #queue .queue-type { font-size: 52px; min-width: 68px; }
   #queue .queue-who { font-size: 40px; line-height: 1.05; }
-  #queue .queue-seq { font-size: 22px; }
-  #queue .queue-words { font-size: 24px; line-height: 1.2; }
   #queue .empty { font-size: 36px; }
   .side > .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .side .panel-body { flex: 1; min-height: 0; overflow: hidden; }
-  .queue-more { font: 700 30px var(--head); color: var(--ink-2); padding-top: 6px; border-top: 2px solid var(--line); }
+  /* No scroll bar: it would take width from the calls, and the button under the list says that there is more */
+  .side .panel-body { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; overflow-anchor: none;
+    scrollbar-width: none; touch-action: pan-y; }
+  /* Jeda order: in the title of the queue that it holds */
+  .queue-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 4px; }
+  #pause { min-height: 56px; padding: 2px 10px; font: 700 24px var(--head); text-transform: none; letter-spacing: 0; }
+  #pause.paused { background: var(--do); color: #000; border-color: var(--do); }
+  #paused { background: var(--do); color: #000; font: 700 34px/1.15 var(--head); padding: 6px 12px; margin-bottom: 8px; }
+  #queue-more { flex: none; width: 100%; border-width: 3px 0 0; font: 700 30px var(--head); }
   .queue-row + .queue-row { border-top: 2px solid var(--line); }
   .queue-type { font: 700 34px/1 var(--mono); border: 2px solid var(--ink); min-width: 48px; padding: 4px 6px; text-align: center; color: #000; background: #fff; }
   .queue-who { font: 700 19px var(--head); }
   .queue-seq { font: 600 14px var(--mono); color: var(--ink-2); margin-right: 8px; }
-  .queue-words { font-size: 15px; font-weight: 600; color: var(--ink-2); }
-  .queue-row.stopped .queue-words { color: var(--bad); font-weight: 700; }
+  .queue-row.stopped .queue-who { color: var(--bad); }  /* not sent: the banner says why */
   .empty { font-size: 16px; color: var(--ink-2); padding: 4px 0; }
   #post-note { color: var(--bad); font-weight: 700; font-size: 30px; }
   #post-note:not(:empty) { margin-top: 8px; }
@@ -374,8 +383,6 @@
     .trolley-type { font-size: 96px; }
     .current-grid { grid-template-columns: minmax(0, 1fr); }
     .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .queue-row { grid-template-columns: auto minmax(0, 1fr); }
-    .queue-row button { grid-column: 1 / -1; }
     .recent-row { grid-template-columns: auto minmax(0, 1fr) auto; }
   }
 </style>
@@ -388,6 +395,7 @@
     <div class="tab-row main">
       <button data-tab="operasi">Operasi<span class="badge"></span></button>
       <button data-tab="lalu-lintas">Lalu lintas<span class="badge"></span></button>
+      <div id="clock"><span></span> <small>WIB</small></div>
       <button data-group="teknisi">Teknisi<span class="badge"></span></button>
     </div>
     <div class="tab-row sub" hidden>
@@ -409,6 +417,7 @@
     <div id="pc-alerts"></div>
     <div id="banners"></div>
     <div id="attention"></div>
+    <div id="paused" hidden>ORDER DIJEDA: AGV tidak akan berangkat</div>
     <div id="post-note"></div>
   </div>
   <section class="page" data-tab="operasi">
@@ -417,8 +426,9 @@
       <div id="currents" class="currents"><div id="current" class="panel current-panel"></div></div>
       <div class="side">
         <div class="panel">
-          <div class="bar">Antrian</div>
-          <div class="panel-body"><div id="queue"></div></div>
+          <div class="bar queue-bar"><span>Antrian</span><button id="pause" hidden></button></div>
+          <div class="panel-body" id="queue-area"><div id="queue"></div></div>
+          <button id="queue-more" hidden></button>
         </div>
       </div>
     </div>
@@ -588,6 +598,7 @@
     // In the address, so that the reload after a page change (X-Page-Version) stays on this tab.
     history.replaceState(null, "", location.pathname + location.search + (name === "operasi" ? "" : `#${name}`));
     applyTab();
+    if (name === "operasi") queueToTop();  // the next call first
     if (auto) guardUntil = performance.now() + TAP_GUARD_MS;
   }
 
@@ -616,8 +627,16 @@
     }
   }, true);
   setInterval(() => {
-    if (!tabsNav.hidden && tab !== "operasi" && performance.now() - lastTouch >= IDLE_RETURN_MS) showTab("operasi", true);
+    if (tabsNav.hidden || performance.now() - lastTouch < IDLE_RETURN_MS) return;
+    if (tab !== "operasi" || queueArea.scrollTop > 0) showTab("operasi", true);
   }, 1000);
+
+  // Owner, 2026-12-17: the time in WIB (always UTC+7), whatever zone the PC is set to.
+  const wibTime = (ms) => new Date(ms + 7 * 3600000).toISOString().slice(11, 16);
+  const clockText = document.querySelector("#clock span");
+  const showClock = () => { clockText.textContent = wibTime(Date.now()); };
+  showClock();
+  setInterval(showClock, 1000);
 
   const STATE_LABEL = {
     QUEUED: () => "Menunggu",
@@ -645,7 +664,8 @@
     AWAY: () => "AGV melayani mesin lain. AGV kembali ke sini untuk trolley penuh.",
   };
   // A BTU lap (contract v1.3): ATT, one swap stop per BTU, home. No U-turn. The type is the trolley to bring.
-  const isBtu = (machine) => /^BTU/.test(machine || "");
+  // STU1-6 are AGV 2's row 3 with BTU1-8 (contract v1.6): the same swap lap. STU7-10 go as MRU1-4: release, then take.
+  const isSwap = (machine) => /^(BTU\d+|STU[1-6])$/.test(machine || "");
   const BTU_INSTRUCTION = {
     TO_PICKUP: () => "Klakson, lalu AGV jalan ke titik pasang trolley.",
     AT_PICKUP: (t) => `Pasang trolley type ${t}, lalu tekan START di AGV.`,
@@ -661,7 +681,7 @@
       : `Tukar trolley ${me.machine} (type ${me.type || "?"}), lalu tekan START.`,
   };
   const BTU_STEPS = [
-    ["TO_PICKUP", "Ke store"], ["AT_PICKUP", "Di store"], ["TO_MACHINE", "Ke BTU"], ["AT_SWAP", "Tukar"],
+    ["TO_PICKUP", "Ke store"], ["AT_PICKUP", "Di store"], ["TO_MACHINE", "Ke mesin"], ["AT_SWAP", "Tukar"],
     ["RETURNING", "Home pos"],
   ];
   // A pair trip (owner, 2026-11-11): the closer machine is released first and taken last.
@@ -868,6 +888,9 @@
   // Contract v1.5: R2-0 is BTU16 alone. R2-k is BTU(25-k) and BTU(16-k), k 1 to 7. R2-8 is BTU17 alone.
   const btuStop = (machine) => { const n = Number((machine || "").slice(3)); return n >= 17 ? 25 - n : 16 - n; };
 
+  // Only BTU9-24 face each other. In row 3 every machine has its own stop (STU1 and BTU1 too).
+  const sharedStop = (a, b) => [a, b].every((m) => /^BTU(9|1\d|2[0-4])$/.test(m)) && btuStop(a) === btuStop(b);
+
   // Two BTUs facing each other: one stop, both trolleys swapped, one START. Both calls move together.
   function btuSharedStopBlock(trip) {
     const [near, far] = trip;
@@ -890,17 +913,18 @@
 
   function btuPairBlock(trip) {
     const [near, far] = trip;
-    if (btuStop(near.machine) === btuStop(far.machine)) return btuSharedStopBlock(trip);
+    if (sharedStop(near.machine, far.machine)) return btuSharedStopBlock(trip);
     const now = near.state === "RETURNING" ? far : near;
     const other = now === near ? far : near;
     const block = element("div");
-    block.append(element("div", "pair-head", `BTU lap: ${near.machine} lalu ${far.machine}`));
+    block.append(element("div", "pair-head", `${trip.every((x) => /^BTU/.test(x.machine)) ? "BTU lap" : "Trip berpasangan"}: ${near.machine} lalu ${far.machine}`));
     const pick = BTU_PAIR_INSTRUCTION[now.state];
     const shared = now.state === "TO_PICKUP" || now.state === "AT_PICKUP";
     const words = pick ? pick(shared ? near : now, shared ? far : other, now === near) : null;
     const main = callBlock(now, words, false);
-    main.append(element("div", "pair-line",
-      `${other.machine} (type ${other.type || "?"}): ${STATE_LABEL[other.state](other.machine)}`));
+    // Served first is not home yet: the AGV still goes to the far one.
+    const otherState = other === near && far.state !== "RETURNING" ? "Sudah ditukar" : STATE_LABEL[other.state](other.machine);
+    main.append(element("div", "pair-line", `${other.machine} (type ${other.type || "?"}): ${otherState}`));
     main.append(btuPairStepper(near, far));
     block.append(main);
     return block;
@@ -908,38 +932,42 @@
 
   // The call the AGV is serving now: the near one, except while it is AWAY.
   function pairBlock(trip) {
-    if (isBtu(trip[0].machine)) return btuPairBlock(trip);
+    if (isSwap(trip[0].machine)) return btuPairBlock(trip);
     const [near, far] = trip;
-    const now = near.state === "AWAY" ? far : near;
+    // The far one taken, the near one not yet: the AGV goes to the near one, not home.
+    const toNear = near.state === "AWAY" && far.state === "RETURNING";
+    const now = near.state === "AWAY" && !toNear ? far : near;
     const other = now === near ? far : near;
     const block = element("div");
     block.append(element("div", "pair-head", `Trip berpasangan: ${near.machine} lalu ${far.machine}`));
     const pick = PAIR_INSTRUCTION[now.state];
     const shared = now.state === "TO_PICKUP" || now.state === "AT_PICKUP";
-    const words = pick ? pick(shared ? near : now, shared ? far : other, now === near) : null;
-    const main = callBlock(now, words, false);
-    main.append(element("div", "pair-line",
-      `${other.machine} (type ${other.type || "?"}): ${STATE_LABEL[other.state](other.machine)}`));
+    const words = toNear ? `AGV ke ${near.machine} untuk mengambil trolley penuh.`
+      : pick ? pick(shared ? near : now, shared ? far : other, now === near) : null;
+    const main = callBlock(now, words, false, toNear ? STATE_LABEL.TO_MACHINE(near.machine) : null);
+    const otherState = other === far && far.state === "RETURNING" && near.state !== "RETURNING"
+      ? "Trolley penuh sudah terpasang" : STATE_LABEL[other.state](other.machine);
+    main.append(element("div", "pair-line", `${other.machine} (type ${other.type || "?"}): ${otherState}`));
     main.append(pairStepper(near, far));
     block.append(main);
     return block;
   }
 
-  function callBlock(call, instructionText, withSteps = true) {
+  function callBlock(call, instructionText, withSteps = true, stateText = null) {
     const block = element("div");
     const machine = call.machine || "Mesin tidak diketahui";
     const top = element("div", "call-top");
     const info = element("div", "call-info");
     info.append(element("div", "call-machine", machine));
-    info.append(element("div", "call-state", STATE_LABEL[call.state](machine)));
-    const words = isBtu(call.machine) ? BTU_INSTRUCTION : INSTRUCTION;
+    info.append(element("div", "call-state", stateText || STATE_LABEL[call.state](machine)));
+    const words = isSwap(call.machine) ? BTU_INSTRUCTION : INSTRUCTION;
     const instruction = instructionText
       || (call.type ? (words[call.state] || (() => ""))(call.type) : "Type tidak diketahui: tanya ke mesin");
     info.append(element("div", "call-instruction", instruction));
     if (!call.machine) info.append(element("div", "call-order", `Order ${call.order_id}`));
     top.append(info);
     block.append(top);
-    if (withSteps) block.append(stepper(call.state, isBtu(call.machine) ? BTU_STEPS : STEPS));
+    if (withSteps) block.append(stepper(call.state, isSwap(call.machine) ? BTU_STEPS : STEPS));
     return block;
   }
 
@@ -963,6 +991,8 @@
           element("ul", "reason-list").appendChild(element("li", "", `${stopped.machine} tidak dikirim: lihat banner`)).parentNode);
       } else if (!data.flags.send_orders) {
         block.append(element("div", "idle-title blocked", "AGV bebas, order nonaktif"));
+      } else if (data.paused) {
+        block.append(element("div", "idle-title blocked", "AGV siap, order dijeda"));
       } else {
         block.append(element("div", "idle-title ready", "AGV siap menerima order"));
       }
@@ -1048,6 +1078,7 @@
     const status = agv ? agvStatus(agv) : { live: true };
     const hitch = Boolean(call) && (trip && trip.length ? trip : [call]).some(isHitch);
     box.className = `panel current-panel${!status.live ? " frozen" : !call ? "" : hitch ? " hitch" : " later"}`;
+    box.toggleAttribute("data-waiting", hitch && (trip && trip.length ? trip : [call]).some((x) => x.state === "AT_PICKUP"));
     const body = element("div", "panel-body");
     const pair = trip && trip.length === 2 && trip.every((x) => x.machine);
     if (call) {
@@ -1066,21 +1097,6 @@
     box.replaceChildren(element("div", "bar", currentTitle(data, agv, call, status, hitch)), body);
   }
 
-  function queueInstruction(call, stoppedAhead, isNext, data, agv) {
-    if (call.cancelling) return "membatalkan...";
-    if (call.send_stop) return "tidak dikirim: lihat banner";
-    if (stoppedAhead) return `menunggu di belakang ${stoppedAhead}`;
-    if (!data.flags.mqtt) return "AGV tidak terhubung: MQTT off";
-    if (!data.flags.send_orders) return "order nonaktif";
-    const mates = call.pair || [];
-    const group = isBtu(call.machine) ? "BTU" : "MRU";
-    // Each group waits for its own second call, so this shows on any call alone in its group (B2, 2026-11-13).
-    if (call.pair_wait_until) return `menunggu panggilan ${group} kedua sampai ${call.pair_wait_until}, lalu jalan sendiri`;
-    if (!isNext) return mates.length ? `jalan bersama ${mates.join(", ")}` : "menunggu giliran";
-    if (agv && agv.not_free_reasons.length) return `AGV tidak bebas: ${notFreeReasons(agv).map(reasonText).join("; ")}`;
-    return mates.length ? `mengirim order bersama ${mates.join(", ")}` : "mengirim order";
-  }
-
   // Owner, 2026-12-16: one button on the Order tab cancels every waiting call. It asks once.
   const cancelAll = document.getElementById("cancel-all");
   cancelAll.onclick = () => {
@@ -1088,6 +1104,22 @@
       post("/api/calls/cancel-all");
     }
   };
+
+  // Owner, 2026-12-17: Jeda order holds every new trip. An AGV under way finishes its own. Only going on is asked about:
+  // an AGV may then leave home at once.
+  const pauseButton = document.getElementById("pause");
+  const pausedLine = document.getElementById("paused");
+  pauseButton.onclick = () => {
+    if (!pauseButton.classList.contains("paused")) return post("/api/orders/pause");
+    if (confirm("Lanjutkan order?\n\nAGV bisa langsung berangkat.")) post("/api/orders/resume");
+  };
+  function showPause(data) {
+    pauseButton.hidden = data.paused === undefined;  // the running station is older than this page
+    pauseButton.classList.toggle("paused", Boolean(data.paused));
+    const words = data.paused ? "Lanjutkan order" : "Jeda order";
+    if (pauseButton.textContent !== words) pauseButton.textContent = words;
+    pausedLine.hidden = !data.paused;
+  }
 
   // The Order tab: a call made at the station instead of at the machine. It is a real call with the same checks and the
   // same wait for a second machine as a press. The buttons are built once and only change state, so that none moves or
@@ -1143,6 +1175,7 @@
     } else if (row.pair_wait_s > 0) {
       words.push(`Menunggu mesin kedua, paling lama ${Math.round(row.pair_wait_s / 60)} menit.`);
     }
+    if (data.paused) return "Order dijeda: masuk antrian, jalan setelah Lanjutkan order.";
     const agv = data.agvs.find((item) => item.serial === row.agv);
     if (agv && !agv.free) words.push(`${name} belum bebas: order menunggu, lalu jalan otomatis begitu ${name} bebas.`);
     else words.push(`${name} yang jalan.`);
@@ -1277,47 +1310,19 @@
 
   function showQueue(data) {
     cancelAll.disabled = !data.queue.some((call) => !call.cancelling);
-    // Each AGV has its own queue: its own next call, and a stopped call holds only its own AGV's calls.
-    const many = data.agvs.length > 1;
-    const agvOf = (call) => data.agvs.find((agv) => agv.serial === call.owner) || data.agvs[0];
-    const stoppedAheadOf = {};
-    const nextOf = {};
-    for (const call of data.queue) {
-      const key = many ? call.owner : "";
-      if (!call.cancelling && !(key in nextOf)) nextOf[key] = call;
-    }
+    // Owner, 2026-12-17: only the type, the machine and Batal. Why a call waits, and its number, are in the log.
     const rows = data.queue.map((call) => {
-      const key = many ? call.owner : "";
-      const agv = agvOf(call);
-      const stoppedAhead = stoppedAheadOf[key] || null;
-      const next = nextOf[key];
       const row = element("div", `queue-row ${call.send_stop ? "stopped" : ""}`);
-      const text = element("div");
-      const who = element("div", "queue-who");
-      who.append(element("span", "queue-seq", `#${call.seq}`), call.machine);
-      const words = queueInstruction(call, stoppedAhead, call === next, data, agv)
-        + (call.note && !call.cancelling ? ` (${reasonText(call.note)})` : "");
-      text.append(who, element("div", "queue-words", words));
-      row.append(element("div", "queue-type", call.type || "?"), text);
-      row.title = `Type trolley ${call.type || "tidak diketahui"}`;
-      if (call.pair_wait_until && !call.cancelling) {
-        const go = element("button", "go-now", "Kirim sekarang");
-        go.title = `Jangan tunggu panggilan ${isBtu(call.machine) ? "BTU" : "MRU"} kedua: jalan sendiri begitu AGV bebas`;
-        go.onclick = () => post(`/api/calls/${call.seq}/go`);
-        row.append(go);
-      }
-      if (!call.cancelling) {
-        const cancel = element("button", "", "Batal");
-        cancel.onclick = () => {
-          if (confirm(`Batalkan panggilan #${call.seq} dari ${call.machine}?`)) post(`/api/calls/${call.seq}/cancel`);
-        };
-        row.append(cancel);
-      }
-      if (call.send_stop && !stoppedAhead) stoppedAheadOf[key] = call.machine;
+      row.dataset.seq = call.seq;
+      const cancel = element("button", "", "Batal");
+      cancel.disabled = call.cancelling;
+      cancel.onclick = () => {
+        if (confirm(`Batalkan panggilan dari ${call.machine}?`)) post(`/api/calls/${call.seq}/cancel`);
+      };
+      row.append(element("div", "queue-type", call.type || "?"), element("div", "queue-who", call.machine), cancel);
       return row;
     });
-    queueBox.replaceChildren(...(rows.length ? rows : [element("div", "empty", "Tidak ada antrian")]));
-    fitQueue();
+    replaceQueue(rows.length ? rows : [element("div", "empty", "Tidak ada antrian")]);
   }
 
   // Every call card must show whole. When they do not fit the column, tighten them (CSS .tight, then .tighter).
@@ -1329,26 +1334,52 @@
     if (over()) currentsBox.classList.add("tighter");
   }
 
-  // The queue column never scrolls on the kiosk: the rows that do not fit are hidden, and the last line says how many
-  // more wait, so a call is never out of sight without a word. The whole queue stays in the order shown.
-  const queueMore = element("div", "queue-more");
+  // Owner, 2026-12-17: the queue scrolls, so that the operator can see every trolley still to prepare. The button under
+  // it counts the calls below the edge (one cut in half counts) and pages down to them; at the end it goes back up.
+  const queueArea = document.getElementById("queue-area");
+  const queueMore = document.getElementById("queue-more");
+
+  function callsBelow() {
+    const bottom = queueArea.getBoundingClientRect().bottom + 1;
+    return [...queueBox.querySelectorAll(".queue-row")].filter((row) => row.getBoundingClientRect().bottom > bottom);
+  }
 
   function fitQueue() {
-    const rows = [...queueBox.querySelectorAll(".queue-row")];
-    for (const row of rows) row.hidden = false;
-    queueMore.remove();
-    const area = queueBox.parentElement;
-    if (!document.body.classList.contains("tabbed") || area.offsetParent === null || !rows.length) return;
-    const bottom = area.getBoundingClientRect().bottom;
-    if (rows[rows.length - 1].getBoundingClientRect().bottom <= bottom) return;
-    queueBox.append(queueMore);
-    let hidden = 0;
-    for (let i = rows.length - 1; i >= 1; i--) {
-      rows[i].hidden = true;
-      hidden += 1;
-      queueMore.textContent = `+${hidden} lagi`;
-      if (queueMore.getBoundingClientRect().bottom <= bottom) break;
+    if (queueArea.offsetParent === null) return;
+    // Measured as if the button were away, and it is not taken away to measure: that would move a list read at its end.
+    const room = queueArea.clientHeight + queueMore.offsetHeight;
+    queueMore.hidden = !document.body.classList.contains("tabbed") || queueArea.scrollHeight <= room + 1;
+    const below = callsBelow().length;
+    queueMore.textContent = below ? `+${below} lagi \u25bc` : "\u25b2 Ke atas";
+  }
+
+  function queueToTop() {
+    queueArea.scrollTop = 0;
+    fitQueue();
+  }
+
+  queueMore.onclick = () => {
+    const next = callsBelow()[0];
+    if (!next) return queueToTop();
+    const step = next.getBoundingClientRect().top - queueArea.getBoundingClientRect().top;
+    queueArea.scrollTop += step > 1 ? step : queueArea.clientHeight;  // a call taller than the list: go on through it
+    fitQueue();
+  };
+  queueArea.addEventListener("scroll", fitQueue, { passive: true });
+
+  // A new queue is drawn with the calls being read still in place: the first one in view that is still queued stays put.
+  function replaceQueue(nodes) {
+    const top = queueArea.getBoundingClientRect().top;
+    const seen = queueArea.scrollTop > 0 ? [...queueBox.querySelectorAll(".queue-row")]
+      .map((row) => [row.dataset.seq, row.getBoundingClientRect()]).filter(([, box]) => box.bottom > top) : [];
+    queueBox.replaceChildren(...nodes);
+    for (const [seq, box] of seen) {
+      const row = nodes.find((node) => node.dataset.seq === seq);
+      if (!row) continue;
+      queueArea.scrollTop += row.getBoundingClientRect().top - box.top;
+      break;
     }
+    fitQueue();
   }
   window.addEventListener("resize", () => { fitCurrents(); fitQueue(); });
 
@@ -1760,6 +1791,7 @@
     alertsBox.replaceChildren();
     bannersBox.replaceChildren();
     attentionBox.replaceChildren();
+    pauseButton.hidden = pausedLine.hidden = true;
     powerLowBox.replaceChildren();
     for (const name of TABS) setBadge(name, 0, "");
     // nothing here is live
@@ -1770,7 +1802,7 @@
     const body = element("div", "panel-body");
     body.append(element("div", "link-note tag-bad", words));
     currentBox.replaceChildren(element("div", "bar", "Panggilan saat ini"), body);
-    queueBox.replaceChildren(element("div", "tag-bad", "Antrian tidak diketahui"));
+    replaceQueue([element("div", "tag-bad", "Antrian tidak diketahui")]);
     cancelAll.disabled = true;
     showOrder(null);
     machinesBox.replaceChildren(element("div", "tag-bad", "Semua tidak diketahui"));
@@ -1793,6 +1825,7 @@
     // Hidden while the running station is older than this page and does not say which machine belongs to which group.
     orderTab.hidden = !Object.values(data.machines).some((machine) => machine.group);
     if (orderTab.hidden && tab === "order") showTab("operasi");
+    showPause(data);
     showOrder(data);
     showStrip(data, online, total);
     showPc(pc);
@@ -1809,11 +1842,11 @@
       const box = panelFor(index, agv);
       ifChanged(`current-${index}`, [currentOf(data, agv), agv && agv.serial, agv && agvStatus(agv), agv && agv.trolley,
         agv && agv.field_violation, agv && agv.emergency_stop, agv && agv.errors, agv && agv.free,
-        agv && agv.not_free_reasons, data.agvs.length, data.flags,
+        agv && agv.not_free_reasons, data.agvs.length, data.flags, data.paused,
         data.queue.map((call) => [call.machine, call.owner, call.send_stop])],
       () => showCurrent(data, agv, box));
     });
-    ifChanged("queue", [data.queue, data.flags, data.agvs.map((agv) => agv.not_free_reasons)], () => showQueue(data));
+    ifChanged("queue", data.queue, () => showQueue(data));
     fitCurrents();
     fitQueue();
     ifChanged("machines", [data.machines, data.flags], () => showMachines(data));
