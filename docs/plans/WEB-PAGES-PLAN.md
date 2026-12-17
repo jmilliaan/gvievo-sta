@@ -39,7 +39,7 @@ The operator stands at the store and home position, hitching trolleys and pressi
 | Q1 | Does anything need me *now*? | the global zone: banners (OK), alerts, "Lalu lintas perlu tindakan", station dead or no server |
 | Q2 | What do I do right now? | the current panel: machine, state, instruction, **trolley type tiles** |
 | Q3 | Why is the AGV not going? | the idle block's reasons; the abnormal facts (E-stop, holds, faults, unknown trolley, field) |
-| Q4 | What comes next, and which trolleys do I prepare? | the queue: type tile, machine, Batal. Nothing else (owner, 2026-12-17): why a call waits and its number are in the log |
+| Q4 | What comes next, and which trolleys do I prepare? | the queue: type tile, machine, Batal, and Kirim sekarang on a call waiting for a second machine. Nothing else (owner, 2026-12-17): why a call waits and its number are in the log |
 | Q6 | Does an AGV need charging? | a voltage chip on Operasi, only when low |
 
 **Q5, "can I trust the screen?", is not the operator's question** (owner, 2026-12-08). It covers the status strip:

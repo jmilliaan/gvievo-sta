@@ -284,6 +284,7 @@
   /* One line per call: the type tile, the machine, Batal (owner, 2026-12-17) */
   .queue-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 8px 0; }
   #queue .queue-row button { min-height: 56px; padding: 2px 8px; font-size: 24px; }
+  #queue .queue-row .go-now { grid-column: 1 / -1; }  /* under its call, the full width */
   #queue .queue-type { font-size: 52px; min-width: 68px; }
   #queue .queue-who { font-size: 40px; line-height: 1.05; }
   #queue .empty { font-size: 36px; }
@@ -1310,7 +1311,7 @@
 
   function showQueue(data) {
     cancelAll.disabled = !data.queue.some((call) => !call.cancelling);
-    // Owner, 2026-12-17: only the type, the machine and Batal. Why a call waits, and its number, are in the log.
+    // Owner, 2026-12-17: only the type, the machine and Batal, and Kirim sekarang on a call that waits for a second one. Why a call waits, and its number, are in the log.
     const rows = data.queue.map((call) => {
       const row = element("div", `queue-row ${call.send_stop ? "stopped" : ""}`);
       row.dataset.seq = call.seq;
@@ -1320,6 +1321,11 @@
         if (confirm(`Batalkan panggilan dari ${call.machine}?`)) post(`/api/calls/${call.seq}/cancel`);
       };
       row.append(element("div", "queue-type", call.type || "?"), element("div", "queue-who", call.machine), cancel);
+      if (call.pair_wait_until && !call.cancelling && !data.paused) {  // a pause holds it all the same
+        const go = element("button", "go-now", "Kirim sekarang");
+        go.onclick = () => post(`/api/calls/${call.seq}/go`);
+        row.append(go);
+      }
       return row;
     });
     replaceQueue(rows.length ? rows : [element("div", "empty", "Tidak ada antrian")]);
@@ -1846,7 +1852,7 @@
         data.queue.map((call) => [call.machine, call.owner, call.send_stop])],
       () => showCurrent(data, agv, box));
     });
-    ifChanged("queue", data.queue, () => showQueue(data));
+    ifChanged("queue", [data.queue, data.paused], () => showQueue(data));
     fitCurrents();
     fitQueue();
     ifChanged("machines", [data.machines, data.flags], () => showMachines(data));

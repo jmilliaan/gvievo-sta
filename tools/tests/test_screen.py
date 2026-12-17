@@ -761,9 +761,9 @@ def test_a_stopped_call_is_marked_and_can_be_cancelled(rendered):
 
 
 def test_a_queue_row_is_the_type_the_machine_and_batal(rendered):
-    """Owner, 2026-12-17: no explanation, no number, no Kirim sekarang."""
+    """Owner, 2026-12-17: no explanation and no number. Kirim sekarang only while a call waits for a second one."""
     for name, rows in {
-            "pair_waiting": [["C", "MRU3", "Batal"]], "cancelling": [["C", "MRU3", "Batal"]],
+            "pair_waiting": [["C", "MRU3", "Batal", "Kirim", "sekarang"]], "cancelling": [["C", "MRU3", "Batal"]],
             "paused": [["A", "MRU2", "Batal"], ["C", "STU7", "Batal"]],
             "send_stop": [["C", "MRU3", "Batal"], ["A", "MRU1", "Batal"]]}.items():
         assert [row.split() for row in rendered[name]["queueRows"]] == rows, name
@@ -886,7 +886,8 @@ def test_only_the_order_tab_can_start_anything():
     # The global traffic line's button only opens the Lalu lintas tab, where the floor-check buttons are.
     assert 'goto.onclick = () => showTab("lalu-lintas");' in page
     assert page.count("/api/calls/add") == 1 and "orderAdd.onclick = addOrder;" in page
-    assert set(re.findall(r"post\(`([^`]+)`\)", page)) == {"/api/banners/${item.id}/ack", "/api/calls/${call.seq}/cancel"}
+    assert set(re.findall(r"post\(`([^`]+)`\)", page)) == {"/api/banners/${item.id}/ack", "/api/calls/${call.seq}/cancel",
+                                                              "/api/calls/${call.seq}/go"}
 
 
 def test_a_pair_says_how_to_hitch_both_trolleys(rendered):
