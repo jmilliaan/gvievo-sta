@@ -7,14 +7,20 @@
 # The hardware tools in tools/ need the station stopped: sudo systemctl stop gvi-station, and start it again after.
 [Unit]
 Description=GVI AGV station (gvievo-sta)
-# Restart after a crash, but stop trying after 5 failures in 5 minutes: then something needs a person.
+# Restart after a crash, but stop trying after 5 failures in 5 minutes: then something needs a person. To start it again
+# after that: sudo systemctl reset-failed gvi-station && sudo systemctl start gvi-station
 StartLimitIntervalSec=300
 StartLimitBurst=5
 Wants=mosquitto.service network-online.target
 After=mosquitto.service network-online.target
 
 [Service]
-Type=simple
+# The station says when it has started, and station-core says that it still runs (station/sdnotify.py, hardening plan H3).
+# No word for WatchdogSec: it hangs, so systemd ends it and starts it again. Needs station code from 2026-12-22 or later:
+# with older code, which never says that it has started, put Type=simple back and remove WatchdogSec.
+Type=notify
+NotifyAccess=main
+WatchdogSec=30
 User=gvipc-evo-sta
 WorkingDirectory=/home/gvipc-evo-sta/gvievo-sta
 # The config check (hardening plan M1): a bad config stops here with a readable message in the journal, instead of a
@@ -25,7 +31,7 @@ ExecStart=/usr/bin/python3 -u /home/gvipc-evo-sta/gvievo-sta/app.py
 # handover, so this only makes the intent plain.
 KillSignal=SIGINT
 TimeoutStopSec=15
-# Restarted after a crash (owner, 2026-11-24). Calls are saved in state/, so a restart picks them up. A clean stop
+# Restarted after a crash (owner, 2026-11-24), a dead core or a hang (owner, 2026-12-03). Calls are saved in state/, so a restart picks them up. A clean stop
 # (systemctl stop, exit 0) is never restarted.
 Restart=on-failure
 RestartSec=5

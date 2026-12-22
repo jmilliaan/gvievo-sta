@@ -34,6 +34,31 @@ def save_json(path, data):
             os.close(folder)
 
 
+def repair_tail(path):
+    """Before adding lines to a log or CSV file. A power cut can leave its end as NUL bytes or half a line, and the next
+    line would then be glued to it. Drops the NULs and ends the half line. Raises OSError, but not for a missing file."""
+    try:
+        file = open(path, "r+b")
+    except FileNotFoundError:
+        return
+    with file:
+        before = os.fstat(file.fileno())
+        size = end = file.seek(0, os.SEEK_END)
+        last = b""
+        while end and not last:
+            start = max(0, end - 4096)
+            file.seek(start)
+            kept = file.read(end - start).rstrip(b"\0")
+            end, last = start + len(kept), kept[-1:]
+        if end == size and last in (b"", b"\n"):
+            return
+        file.truncate(end)
+        if last not in (b"", b"\n"):
+            file.seek(end)
+            file.write(b"\n")
+    os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))  # the log's midnight rotation goes by this time
+
+
 def load_json(path, parse):
     """(parsed value, None); (None, None) when there is no file; (None, problem) when it was unreadable,
     in which case the file has been kept aside under a calls.bad-<time>.json style name."""

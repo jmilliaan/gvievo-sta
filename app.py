@@ -1,8 +1,10 @@
 """Web page showing live IO, and station calls when enabled. Run: python3 app.py [config.json]
 Check the config and the saved state without starting anything: python3 app.py --check [config.json]"""
+import faulthandler
 import hashlib
 import ipaddress
 import json
+import os
 import queue
 import re
 import sys
@@ -233,15 +235,24 @@ def _start_station(config):
         lock = acquire_lock(cc.state_dir)  # before any poller: two stations would turn one press into two trips
     except AlreadyRunning as error:
         sys.exit(str(error))
+    except OSError as error:
+        sys.exit(_disk_problem(error))
     try:
         station = Station(config, cc)
     except station_config.WriteNotApproved as error:
         sys.exit(str(error))
+    except OSError as error:
+        sys.exit(_disk_problem(error))
     host = config["host"]
     if not _is_loopback(host):
         print(f"WARNING: host is {host}. Anyone who can reach it can cancel a queued call. "
               "Adding a call is taken only from this PC.", flush=True)
     return station, lock
+
+
+def _disk_problem(error):
+    return (f"The station cannot start: its state or log files cannot be used ({error}). Is the disk read-only or damaged? "
+            "Check with: findmnt -no OPTIONS / and journalctl -k")
 
 
 def _is_loopback(host):
@@ -264,12 +275,19 @@ def main():
         from station.stopsignals import on_stop_signals
 
         on_stop_signals()  # a closed window or terminal, or systemctl stop: the LEDs go off first
+        faulthandler.enable()  # a hung station is ended by systemd with SIGABRT: where it hung goes to the journal
     engine = Engine(config, hooks=station.hooks() if station else None)
     if station is not None:
         station.attach_engine(engine)
-    pc = None
+    pc = notifier = None
     if station is not None:
         from station.pcdiag import PcDiag
+        from station.sdnotify import Notifier
+
+        # Hardening plan H3 (owner, 2026-12-03, D1): a station whose core has died or hangs is started again.
+        notifier = Notifier()
+        station.on_tick = notifier.alive
+        station.on_death = lambda: os._exit(1)  # not sys.exit: that would end only the core's thread
 
         pc = PcDiag(station.cc.state_dir, station.cc.log_dir)
         pc.start()
@@ -280,6 +298,8 @@ def main():
         server = ThreadingHTTPServer((config["host"], config["port"]),
                                      make_handler(engine, station, config["host"], config["port"], pc))
         print(f"http://{config['host']}:{config['port']}", flush=True)
+        if notifier is not None:
+            notifier.ready()
         server.serve_forever()
     except KeyboardInterrupt:
         pass

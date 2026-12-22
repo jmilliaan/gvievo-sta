@@ -1442,6 +1442,8 @@ one JSON object per line with `t` (UTC stamp), `event` and fields. Console outpu
 | `fault` | agv, type, level, code, description, order id, last node, mode, voltage | An AGV error appears, except `NOT_READY` and a `traffic` hold |
 | `records_failed` | exception, traceback | `station/records.py` failed. Its CSV files stop until the next start; the station carries on |
 | `stop` | LED result, reason | Clean exit |
+| `state_log_resumed` | | A `state` could be stored again after a `save_failed` for `state-*.jsonl` |
+| `exit` | LED result, reason | After `core_died`: the process ends, and systemd starts it again (hardening plan H3) |
 | `core_died` | exception, traceback | `station-core` ended on an exception (section 3.4) |
 
 **Records for people** (`station/records.py`): `calls-`, `faults-` and `agv-time-YYYY-MM.csv` in `logs/`, local time, for
@@ -1455,6 +1457,10 @@ ignoring `headerId`, `timestamp`, plus one heartbeat per minute, for each AGV. V
 For real stops, read `agv_hold`. A trip can then be replayed through `mapping.py`
 afterwards. `tests/replay_state_log.py` does that. Passwords, the credentials file and full config secrets are never
 logged. `test_log_contains_no_password` checks a run's output.
+
+**A full or damaged disk** never stops the station through its logs (hardening plan PL4): the screen says "log tidak
+tersimpan", states are tried again every 10 s, and what falls in between is not logged. Before a log or CSV file is added to,
+the NUL bytes or half line that a power cut left at its end are repaired (`persist.repair_tail`).
 
 ## 17. Test plan
 

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from . import contract, orders
 
 SCHEMA = 1
-REQUEST_RE = re.compile(r"^(?P<order>[^:]+):CLUSTER:(?P<n>[1-9][0-9]*)$")
+REQUEST_RE = re.compile(r"^(?P<order>[^:]+):CLUSTER:(?P<n>[1-9][0-9]{0,5})$")
 GRANTED, QUEUED, REJECTED, REVOKED = "GRANTED", "QUEUED", "REJECTED", "REVOKED"
 
 # Reasons an order is held, as the screen shows them (like the AGV-free reasons in dispatch.py).

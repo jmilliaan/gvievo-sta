@@ -15,7 +15,13 @@ Written 2026-12-03.
   - The station rebooted at 08:19 WIB on 2026-12-09 and has run `ac533b4` since, with H1 in it.
   - `state/traffic.json` now holds `z1_tracked`.
   - The floor check for H1 is still to do.
-- Nothing else is built.
+
+**Status, 2026-12-22** (checked against the code; sections 3 and 3a carry the details):
+- **Live:** H1, H4 (PL2), H9 (PL1), H5 (PL4, since the 09:30 restart on 2026-12-22), and the directory fsync from H8.
+- **Live since the 09:46 restart on 2026-12-22:** H2, H3 and M1's `ExecStartPre`, with the new unit installed. The floor check for H3 (section 8, `kill -9` with both AGVs at HOME) is still to do.
+- **Not built:** H6, H7, H10 (changed, see PL3) and the rest of H8.
+- D7 and U7 (adding a call from the screen) are done: the Order tab, 2026-12-16.
+- Line numbers in this plan are from 2026-12-03 and no longer match the code.
 
 How this plan was made:
 - Four read-only reviews of the live tree, made while the station ran as `gvi-station`:
@@ -183,6 +189,11 @@ starts in 3 operating days and 59 `CONNECTION_BROKEN` events on 25 Nov, so both 
 
 ### H2. One malformed AGV message kills the core (S)
 
+**Built 2026-12-22, not as written below.** Skipping a bad entry would be unsafe: an AGV releases CLUSTER by no longer
+listing its entry, so a skipped one would look like a release. The whole message is dropped instead
+(`dispatch.state_problem`), and the zone stays held. None of 137,385 logged states would have been dropped. The fuzz test
+(`tools/tests/test_bad_messages.py`) found four more ways to stop the core, fixed with it.
+
 **Found, checked by hand:** a `zoneRequests` entry with status `REQUESTED` and a non-string `requestId` (a list or a
 dict):
 - is marked `"malformed requestId"` correctly;
@@ -198,6 +209,10 @@ Nothing before `traffic.py` validates `zoneRequests`.
 - This is how ground rule 4 is met: input cannot raise, so an exception means a real bug, and H3 restarts the process.
 
 ### H3. Core death leaves a zombie process, and a hang is never detected (S-M, needs D1 and D2)
+
+**Built 2026-12-22** as below (`station/sdnotify.py`, `tools/tests/test_core_death.py`, tested with a real systemd). The
+restart after a core death works with the old unit too; the restart after a hang needs the new one. New unit with older
+station code does not start: put the old unit back first.
 
 **Found:**
 - `core.py:296-303` logs `core_died` and the thread ends. The HTTP server and the pollers keep the process alive, so
@@ -227,6 +242,8 @@ production code.
 
 ### H4. A bad `traffic.json` does not stop grants (S)
 
+**Live (PL2).**
+
 **Found:**
 - When `traffic.json` will not load, `core.py:176-187` raises a banner, but arbitration carries on.
 - If the former holder is silent, CLUSTER goes to the other AGV after 3 s.
@@ -244,6 +261,9 @@ production code.
 - If saving traffic keeps failing, no new grants are made. An alert alone breaks ground rule 2.
 
 ### H5. A full or read-only disk kills the core (S)
+
+**2026-12-22: built as PL4, section 3a.** It logs again by itself once the disk takes writes. The `_last_state` fix was
+already in.
 
 **Found:** `AppLog.state()` (`station/applog.py:42`) writes without catching `OSError`, and it runs on the core thread
 before each AGV state is handled. After an I/O error, ext4 remounts read-only.
@@ -282,6 +302,8 @@ module's LEDs can stay stuck "solid".
 
 ### H9. Save a grant before publishing it (S)
 
+**Live (PL1).**
+
 **Found, checked by hand:** `_zone_responses` publishes (`core.py:578`), then saves (`core.py:580`). A power cut in
 between leaves an AGV holding a GRANTED that `traffic.json` doesn't know about.
 
@@ -289,6 +311,8 @@ between leaves an AGV holding a GRANTED that `traffic.json` doesn't know about.
 (`traffic.py:304`).
 
 ### H10. Clock sanity at boot (S)
+
+**2026-12-22: replaced by PL3 in section 3a. The dispatch hold below is not to be built.**
 
 **Found:**
 - Order ids come from the wall clock (`orders.py:114-124`). Uniqueness is checked only against `recent`.
@@ -312,9 +336,9 @@ clock is behind, raise an alert and hold dispatch until NTP sync, or until an op
 
   Today a negative `poll_s`, for example, makes every module look offline.
 
-## 3a. Unexpected power loss (proposed 2026-12-10)
+## 3a. Unexpected power loss (proposed 2026-12-10, revised 2026-12-22)
 
-A power cut is to be treated as normal. The last four shutdowns before 2026-12-10 were all power cuts. No damage is
+A power cut is to be treated as normal: `state/pc.json` counts 14 sudden power-offs from 10 to 22 December. The last four shutdowns before 2026-12-10 were all power cuts. No damage is
 visible so far: no file system errors, and the saved state is readable. Four log files have NUL bytes in them.
 
 **What happens today:**
@@ -326,13 +350,25 @@ visible so far: no file system errors, and the saved state is readable. Four log
 
 **Gaps, in build order:**
 
-| Step | Change | Why |
-|---|---|---|
-| PL1 | H9, plus the directory fsync (moved here from H8) | A grant can reach an AGV before it is safely on disk. The fsync is needed with it: without it, a save of the last few seconds can be undone by the cut even though it "succeeded" |
-| PL2 | H4: no grants after an unreadable or missing `traffic.json` until a floor check | A damaged file must stop traffic, not free it |
-| PL3 | H10: hold dispatch if the clock went backwards | A flat RTC battery could reuse an order id |
-| PL4 | H5, plus readers that skip NUL lines (from S7) | A damaged disk or log must not stop the core |
-| PL5 | A test that kills a simulated station at every save and publish, restarts it, and checks that no second grant and no duplicate trip results | Proves PL1 to PL3 without risk on the floor |
+| Step | Change | Why | Status, 2026-12-22 |
+|---|---|---|---|
+| PL1 | H9, plus the directory fsync (moved here from H8) | A grant can reach an AGV before it is safely on disk. The fsync is needed with it: without it, a save of the last few seconds can be undone by the cut even though it "succeeded" | **Live** |
+| PL2 | H4: no grants after an unreadable or missing `traffic.json` until a floor check | A damaged file must stop traffic, not free it | **Live** |
+| PL4 | H5: a failed log write never stops the core, and shows on the screen. One clear line when the station starts on a read-only disk. NUL bytes or half a line at the end of a log or CSV file are repaired before anything is added, and the replay tool skips them | A damaged disk or log must not stop the core. A failed `state-*.jsonl` write killed it (reproduced 2026-12-22) | **Live** since the 09:30 restart on 2026-12-22 |
+| PL5 | A test that cuts the power of a simulated station at every save and every publish, restarts it, and checks: no second grant, no duplicate trip, no lost call. Scope below | Proves PL1 to PL4 without risk on the floor | Next. `test_power_loss.py` already covers what is on disk when a grant or an order is sent |
+| PL3 | **Changed.** Each new order id is later than every id the station remembers (`recent_order_ids`, and those in `traffic.json`). No dispatch hold | See below | After PL5 |
+
+**PL5 must also cover what was added after this plan was written:**
+- passing an AGV parked at HOME (`parked` in `traffic.json`);
+- Hentikan order AGV (the request itself is not saved, on purpose);
+- Jeda order (`paused` in `calls.json`);
+- a cut between the save of `calls.json` and that of `traffic.json`.
+
+**Why PL3 no longer holds dispatch:**
+- `new_order_id` already checks the last 50 ids. A repeat would need the same machines at the same second.
+- A hold until NTP sync could stop orders for a whole shift. No sync was logged at all on 18 and 21 December, and on
+  22 December the first came 65 minutes after boot.
+- Ids that only go up close the gap with nothing for an operator to do.
 
 **Outside the software (owner):**
 - **UPS (D5, S10)** for the PC and the switch, on the feed the panel switch does not cut. 5 to 10 minutes is enough.
@@ -343,9 +379,6 @@ visible so far: no file system errors, and the saved state is readable. Four log
 
 **Floor test:** both AGVs at HOME and idle, then cut the power 10 times. Each time the station must come back alone with
 its calls and holds. Then once with an AGV on a trip outside CLUSTER, with a person beside it.
-
-**Status, 2026-12-10:** PL1 and PL2 are built and tested, and their files are in the live tree. They run from the next
-restart of `gvi-station`. PL3 to PL5 are not started.
 
 PL1 to PL5 are worth doing even with a UPS: batteries age and cables get pulled.
 

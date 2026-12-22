@@ -52,7 +52,7 @@ def activity(doc, fresh):
     if "AGV_HOLD" in kinds:
         causes = [cause for error in doc["errors"] if error.get("errorType") == "AGV_HOLD"
                   for cause in refs(error, "holdCause")]
-        return "hold_traffic" if causes and set(causes) == {"traffic"} else "hold_other"
+        return "hold_traffic" if causes and all(x == "traffic" for x in causes) else "hold_other"
     if doc["driving"]:
         return "driving"
     if doc["nodeStates"]:
@@ -257,6 +257,7 @@ class Records:
         try:
             text = io.StringIO()
             writer = csv.DictWriter(text, columns)
+            persist.repair_tail(path)
             self._widen(path, columns)
             with open(path, "a", encoding="utf-8", newline="") as file:
                 if file.tell() == 0:
@@ -264,7 +265,7 @@ class Records:
                     writer.writeheader()
                 writer.writerow(row)
                 file.write(text.getvalue())
-        except OSError as error:
+        except (OSError, csv.Error, UnicodeError) as error:  # or text from an AGV that no CSV can hold
             self.log("save_failed", path=str(path), error=str(error), row=row)  # the row is at least in the log
 
     @staticmethod

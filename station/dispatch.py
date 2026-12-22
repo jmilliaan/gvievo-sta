@@ -44,6 +44,10 @@ def _header_problem(doc, required, manufacturer, serial):
     return None
 
 
+def _text(value):
+    return value is None or isinstance(value, str)
+
+
 def state_problem(doc, manufacturer, serial):
     """Why a state message must be dropped, or None. A dropped message does not refresh freshness."""
     problem = _header_problem(doc, REQUIRED_STATE, manufacturer, serial)
@@ -56,6 +60,16 @@ def state_problem(doc, manufacturer, serial):
         references = error.get("errorReferences", [])
         if not isinstance(references, list) or any(not isinstance(item, dict) for item in references):
             return "errorReferences is not a list of objects"
+        if not _text(error.get("errorType")) or not all(_text(item.get("referenceKey")) for item in references):
+            return "errorType or referenceKey is not text"
+    for action in doc["actionStates"] + doc["instantActionStates"]:
+        if not _text(action.get("actionId")) or not _text(action.get("actionStatus")):
+            return "actionId or actionStatus is not text"
+    # Hardening plan H2. Skipping only the bad entry would be unsafe: an AGV releases CLUSTER by no longer listing its
+    # entry, so an entry that cannot be read must not look like a release. Dropping the message keeps the zone held.
+    zones = doc.get("zoneRequests", [])  # absent before contract v1.6
+    if not isinstance(zones, list) or not all(isinstance(z, dict) and isinstance(z.get("requestId"), str) for z in zones):
+        return "zoneRequests is not a list of objects with a requestId"
     if not isinstance(doc["orderId"], str) or not isinstance(doc["operatingMode"], str):
         return "orderId or operatingMode is not text"
     if not isinstance(doc["lastNodeSequenceId"], int):
@@ -64,7 +78,10 @@ def state_problem(doc, manufacturer, serial):
 
 
 def connection_problem(doc, manufacturer, serial):
-    return _header_problem(doc, REQUIRED_CONNECTION, manufacturer, serial)
+    problem = _header_problem(doc, REQUIRED_CONNECTION, manufacturer, serial)
+    if not problem and not isinstance(doc["connectionState"], str):
+        return "connectionState is not text"
+    return problem
 
 
 def agv_free(view, calls, now):

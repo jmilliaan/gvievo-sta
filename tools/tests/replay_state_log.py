@@ -16,9 +16,10 @@ def replay(path, order_id):
     shown = False
     results = []
     for line in Path(path).read_text(encoding="utf-8").splitlines():
-        if not line.strip():
+        try:
+            state = json.loads(line.strip("\0 "))  # a power cut leaves NUL bytes, or half a line
+        except ValueError:
             continue
-        state = json.loads(line)
         if state["operatingMode"] == "STARTUP":
             continue
         shown = shown or state["orderId"] == order_id

@@ -128,6 +128,10 @@ class Station:
         self.queue = queue.Queue()
         self.thread = None
         self.stopping = threading.Event()
+        # Set by app.py (hardening plan H3). on_tick: called after each tick. on_death: ends the process when the core
+        # has died, so that systemd starts it again from the saved state. Without it the page says "dead".
+        self.on_tick = None
+        self.on_death = None
         cc.state_dir.mkdir(parents=True, exist_ok=True)
         self.log = AppLog(cc.log_dir)
         self.calls_path = cc.state_dir / "calls.json"
@@ -321,9 +325,17 @@ class Station:
             while not self.stopping.is_set():
                 self._drain(TICK_S)
                 self._tick(self.clock())
+                if self.on_tick:
+                    self.on_tick()
         except Exception as error:
-            self.log.event("core_died", exception=repr(error), traceback=traceback.format_exc())
-            print(f"station-core died: {error!r}", flush=True)
+            try:
+                self.log.event("core_died", exception=repr(error), traceback=traceback.format_exc())
+                print(f"station-core died: {error!r}", flush=True)
+                if self.on_death and not self.stopping.is_set():  # when stopping, stop() is doing all this
+                    self.log.event("exit", leds=self._all_leds_off(LED_OFF_WAIT_S), reason="core_died")
+            finally:
+                if self.on_death and not self.stopping.is_set():
+                    self.on_death()
 
     def step(self):
         """One pass of the loop, for tests."""
@@ -644,7 +656,7 @@ class Station:
         agv = self.agvs[serial]
         try:
             doc = json.loads(payload)
-        except (ValueError, UnicodeDecodeError):
+        except (ValueError, RecursionError):
             self._dropped(topic, "not valid JSON")
             return
         if name == "connection":
@@ -1250,6 +1262,8 @@ class Station:
             alerts.append("daftar panggilan tidak tersimpan")
         if not self.traffic_save_ok:
             alerts.append("data lalu lintas tidak tersimpan")
+        if not self.log.ok:
+            alerts.append("log tidak tersimpan, cek disk PC stasiun")
         for ip, channels in self.unmapped.items():
             if channels:
                 names = ", ".join(f"DO{channel:X}" for channel in channels)

@@ -342,10 +342,10 @@ class PcDiag:
     def _write_row(self, items):
         now = self.wall()
         path = self.log_dir / f"pc-{now:%Y-%m}.csv"
-        new = not path.exists()
+        persist.repair_tail(path)
         with open(path, "a", encoding="utf-8", newline="") as file:
             out = csv.writer(file)
-            if new:
+            if file.tell() == 0:
                 out.writerow(COLUMNS)
             out.writerow([_stamp(now), items["cpu_c"]["value"], _round(self._row_highest), items["ssd_c"]["value"],
                           items["cpu_pct"]["value"], items["memory"]["value"], items["disk"]["value"],
