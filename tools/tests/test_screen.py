@@ -222,6 +222,50 @@ CASES.update({
 })
 
 
+def lost_case(age, trip=False, calls=None, z1=False, agv=None, **changes):
+    """agv2 out of contact for `age` seconds; `changes` go to the traffic block."""
+    doc = dict(two_agvs_case(queue=calls), traffic=traffic(**changes))
+    doc["agvs"][1].update({"link": "stale", "connection": "CONNECTION_BROKEN", "state_age_s": age, "supply_v": None,
+                           "supply_reason": "link", "free": False, "not_free_reasons": ["CONNECTION_NOT_ONLINE"]}, **(agv or {}))
+    if trip:
+        call = dict(CALL, machine="STU7", state="TO_MACHINE", agv="agv2")
+        doc["agvs"][1].update(current=call, trip=[call])
+    if z1:
+        doc["traffic"]["z1"][1].update(held=True, kind="leaving", leaving_s=age)
+    return doc
+
+
+HOLDS = {"state": "held", "holder": "agv2", "request_id": "STU7-1:CLUSTER:1"}
+WAITS = {"queue": [{"serial": "agv2", "request_id": "STU7-1:CLUSTER:2", "waiting_s": 5.0, "home_bound": True}]}
+FAULT = {"errors": [{"type": "AGV_FAULT", "level": "CRITICAL", "refs": {}, "text": ""}]}
+FIELD = {"errors": [{"type": "AGV_HOLD", "level": "WARNING", "refs": {"holdCause": ["field"]}, "text": ""}]}
+CALLS_AGV2 = [{"seq": 40, "machine": "STU8", "owner": "agv2"}]
+LOST = {  # name: (calling data, red)
+    "lost_away_300": (lost_case(300.0, trip=True), False),
+    "lost_away_301": (lost_case(301.0, trip=True), True),
+    "lost_cluster_60": (lost_case(60.0, trip=True, holder_offline_s=60.0, **HOLDS), False),
+    "lost_cluster_61": (lost_case(61.0, trip=True, holder_offline_s=61.0, **HOLDS), True),
+    "lost_waits_30": (lost_case(30.0, trip=True, **WAITS), False),
+    "lost_waits_31": (lost_case(31.0, trip=True, **WAITS), True),
+    "lost_leaving_30": (lost_case(30.0, trip=True, z1=True), False),
+    "lost_leaving_31": (lost_case(31.0, trip=True, z1=True), True),
+    "lost_idle_all_night": (lost_case(40000.0), False),
+    "lost_idle_estop": (lost_case(40000.0, agv={"emergency_stop": "MANUAL", "operating_mode": "STARTUP"}), False),
+    "lost_calls_60": (lost_case(60.0, calls=CALLS_AGV2), False),
+    "lost_calls_61": (lost_case(61.0, calls=CALLS_AGV2), True),
+    "lost_calls_of_the_other": (lost_case(600.0, calls=[dict(CALLS_AGV2[0], owner="agv1")]), False),
+    "lost_fault_10": (lost_case(10.0, trip=True, agv=FAULT), False),
+    "lost_fault_11": (lost_case(11.0, trip=True, agv=FAULT), True),
+    "lost_estop_11": (lost_case(11.0, trip=True, agv={"emergency_stop": "MANUAL"}), True),
+    "lost_manual_11": (lost_case(11.0, trip=True, agv={"operating_mode": "MANUAL"}), True),
+    "lost_field_hold_is_no_fault": (lost_case(11.0, trip=True, agv={**FIELD, "emergency_stop": None}), False),
+    "lost_never_heard_idle": (lost_case(None, agv={"link": "no_state", "operating_mode": None}), False),
+    "lost_never_heard_calls": (lost_case(None, calls=CALLS_AGV2, agv={"link": "no_state", "operating_mode": None}), True),
+    "lost_station": (lost_case(1.0, agv={"link": "broker_down"}), True),
+}
+CASES.update({name: doc for name, (doc, _red) in LOST.items()})
+
+
 def pc_doc(alerts=(), **changes):
     """The `pc` key of /api/state (station/pcdiag.py)."""
     items = {
@@ -368,11 +412,13 @@ HARNESS = """
       current: document.getElementById("current").className,
       currentHtml: document.getElementById("current").innerHTML,
       buttons: [...document.querySelectorAll('#calling .page:not([data-tab="order"]) button, #global button')].filter((b) => !["queue-more", "pause"].includes(b.id)).map((b) => b.textContent),
-      panels: [...document.querySelectorAll(".current-panel")].map((b) => ({id: b.id, cls: b.className, text: b.innerText})),
+      panels: [...document.querySelectorAll(".current-panel")].map((b) => ({id: b.id, cls: b.className, text: b.innerText,
+        wifi: b.querySelector(".wifi") && b.querySelector(".wifi").className})),
       queueStopped: [...document.querySelectorAll(".queue-row.stopped .queue-who")].map((r) => r.textContent),
       queueDisabled: [...document.querySelectorAll(".queue-row button")].map((b) => b.disabled),
       queueRows: [...document.querySelectorAll(".queue-row")].map((r) => r.innerText),
       banners: [...document.querySelectorAll(".banner")].length,
+      headPower: [...document.querySelectorAll("#head-power > div")].map((c) => [c.textContent, c.className]),
       power: [...document.querySelectorAll("#traffic .traffic-power > span")].map((c) => [c.textContent, c.className]),
     };
   }
@@ -617,15 +663,27 @@ def test_the_real_station_renders_through_the_real_page(tmp_path):
         world.close()
     assert "Pasang trolley kosong type C, lalu tekan START di AGV." in dom
     assert 'class="trolley-type ">C<' in dom and ">AGV1: ONLINE, AUTOMATIC<" in dom
-    assert re.search(r'class="step\s+now"[^>]*>Di store<', dom)
+    assert 'class="call-machine">MRU3<' in dom and 'class="call-state">Di store boiacca<' in dom
     assert "Module 2/2" in dom and "Trolley: tidak ada" in dom and "LED akan solid" in dom
 
 
-def test_steps_mark_where_the_trip_is(rendered):
-    html = rendered["at_pickup"]["currentHtml"]
-    assert re.search(r'class="step\s+now"[^>]*aria-current="step"[^>]*>Di store<', html)
-    assert re.search(r'class="step done\s*">Ke store<', html)
-    assert 'class="steps"' not in rendered["ok"]["currentHtml"]
+ROW = re.compile(r'<div class="trip-row( now)?"><div class="call-machine[^"]*">([^<]*)</div><div class="trolley-type [^"]*">([^<]*)</div></div>')
+
+
+def rows_of(result):
+    """[(machine, type, the AGV is at or going to it now)] of the first card's strips."""
+    return [(machine, kind, bool(now)) for now, machine, kind in ROW.findall(result["currentHtml"])]
+
+
+def test_a_trip_is_one_strip_per_trolley_and_one_small_line(rendered):
+    """Owner, 2026-12-23: the machine with its trolley type, no other headings."""
+    assert rows_of(rendered["at_pickup"]) == [("MRU3", "C", True)]
+    for name in ("at_pickup", "pair_pickup", "pair_near_release", "row3_far", "btu_one_stop"):
+        result = rendered[name]
+        assert result["currentHtml"].count('class="call-line"') == 1, name
+        for gone in ("Type trolley", "2 trolley<", "Trip berpasangan", "BTU lap", 'class="step'):
+            assert gone not in result["currentHtml"], (name, gone)
+    assert rows_of(rendered["ok"]) == []
 
 
 def test_page_loads_nothing_from_outside():
@@ -662,14 +720,14 @@ def test_type_shown_large_in_pickup(rendered):
 def test_a_pair_shows_both_trolley_types_one_above_the_other(rendered):
     html = rendered["pair_pickup"]["currentHtml"]
     assert re.findall(r'<div class="trolley-type ">([^<]*)</div>', html) == ["A", "C"]
-    assert '<div class="type-label">2 trolley</div>' in html
+    assert [row[:2] for row in rows_of(rendered["pair_pickup"])] == [("MRU1", "A"), ("MRU3", "C")]
     assert len(re.findall(r'class="trolley-type', rendered["at_pickup"]["currentHtml"])) == 1
 
 
 def test_trolley_tiles_e_g_orange_f_cream_rest_white(rendered):
     html = rendered["pair_pickup_ef"]["currentHtml"]
     assert re.findall(r'<div class="trolley-type ([^"]*)">([^<]*)</div>', html) == [(" t-cream", "F"), (" t-orange", "G")]  # to take now
-    assert 't-' not in rendered["pair_pickup"]["currentHtml"].split("type-box", 1)[1]
+    assert 't-' not in rendered["pair_pickup"]["currentHtml"]
     page = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     assert "--trolley-orange: #f39a2b" in page and "--trolley-cream: #f3e6c4" in page
     assert 'TILE = { E: "orange", F: "cream", G: "orange" }' in page
@@ -677,8 +735,8 @@ def test_trolley_tiles_e_g_orange_f_cream_rest_white(rendered):
 
 @pytest.mark.parametrize("name,words,kind", [
     ("broker_down", "AGV1 tidak terhubung selama 0 s: broker mati, bad credentials", "bad"),
-    ("not_online", "AGV1 tidak terhubung selama 0 s: CONNECTION_BROKEN", "bad"),
-    ("stale", "AGV1 tidak terhubung selama 7 s", "bad"),
+    ("not_online", "AGV1 tidak terhubung selama 0 s: CONNECTION_BROKEN", "away"),
+    ("stale", "AGV1 tidak terhubung selama 7 s", "away"),
     ("mqtt_off", "MQTT off", "warn"),
     ("startup", "AGV1 sedang start", "warn"),
     ("manual", "AGV1 tidak di AUTO", "warn"),
@@ -686,33 +744,37 @@ def test_trolley_tiles_e_g_orange_f_cream_rest_white(rendered):
     ("flags_off", "Order nonaktif", "warn"),
     ("ok", "Tulis LED nonaktif", "warn"),
 ])
-def test_stale_is_red_never_normal(rendered, name, words, kind):
+def test_stale_never_reads_as_normal(rendered, name, words, kind):
     assert re.search(rf'tag-{kind}">{re.escape(words)}', rendered[name]["strip"]), rendered[name]["strip"]
 
 
 @pytest.mark.parametrize("name,words", [
-    ("broker_down", "Kontak terputus"), ("not_online", "Kontak terputus"), ("stale", "Kontak terputus selama 7 s"),
+    ("broker_down", "Terakhir"), ("not_online", "Terakhir"), ("stale", "Terakhir"),
     ("startup", "AGV sedang start"), ("waiting", "belum terkonfirmasi"), ("mqtt_off", "AGV tidak terhubung: MQTT off"),
 ])
 def test_a_frozen_call_never_looks_live(rendered, name, words):
     assert "frozen" in rendered[name]["current"], name
-    assert words in rendered[name]["text"]
+    if words == "Terakhir":  # only the crossed icon: out of contact is normal there (owner, 2026-12-23)
+        icon = "wifi off fatal" if name == "broker_down" else "wifi off"
+        assert f'class="{icon}"' in rendered[name]["currentHtml"] and "link-note" not in rendered[name]["currentHtml"]
+    else:
+        assert words in rendered[name]["text"]
 
 
-@pytest.mark.parametrize("name,strip,call", [
-    ("lost_minutes", "AGV1 tidak terhubung selama 4 mnt 05 s: CONNECTION_BROKEN", "Kontak terputus selama 4 mnt 05 s. AGV tetap berjalan."),
-    ("lost_hours", "AGV1 tidak terhubung selama 2 jam 03 mnt: CONNECTION_BROKEN", "Kontak terputus selama 2 jam 03 mnt. AGV tetap berjalan."),
-    ("broker_lost_minutes", "AGV1 tidak terhubung selama 1 mnt 05 s: broker mati", "Kontak terputus selama 1 mnt 05 s. AGV tetap berjalan."),
+@pytest.mark.parametrize("name,strip,kind", [
+    ("lost_minutes", "AGV1 tidak terhubung selama 4 mnt 05 s: CONNECTION_BROKEN", "away"),
+    ("lost_hours", "AGV1 tidak terhubung selama 2 jam 03 mnt: CONNECTION_BROKEN", "bad"),
+    ("broker_lost_minutes", "AGV1 tidak terhubung selama 1 mnt 05 s: broker mati", "bad"),
 ])
-def test_the_timer_keeps_counting_after_the_last_will_arrives(rendered, name, strip, call):
-    assert re.search(rf'tag-bad">{re.escape(strip)}<', rendered[name]["strip"]), rendered[name]["strip"]
-    assert call in rendered[name]["text"] and "frozen" in rendered[name]["current"]
+def test_the_timer_keeps_counting_after_the_last_will_arrives(rendered, name, strip, kind):
+    assert re.search(rf'tag-{kind}">{re.escape(strip)}<', rendered[name]["strip"]), rendered[name]["strip"]
+    assert "frozen" in rendered[name]["current"]
 
 
 def test_no_timer_is_invented_when_no_state_has_arrived(rendered):
     text = rendered["lost_no_state_yet"]["text"]
     assert "AGV1 tidak terhubung: CONNECTION_BROKEN" in rendered["lost_no_state_yet"]["pages"]["status"]
-    assert "Kontak terputus. AGV tetap berjalan." in text
+    assert "terputus" not in text and 'class="wifi off fatal"' in rendered["lost_no_state_yet"]["currentHtml"]
     for page in rendered["lost_no_state_yet"]["pages"].values():
         assert "tidak terhubung selama" not in page and "terputus selama" not in page
 
@@ -722,15 +784,27 @@ def test_a_live_link_shows_no_timer(rendered):
 
 
 def test_with_no_call_the_panel_says_not_reachable_not_out_of_contact(rendered):
-    text = rendered["idle_lost"]["text"]
-    assert "AGV tidak terhubung selama 12 s" in text and "Kontak terputus" not in text
+    assert "Kontak terputus" not in rendered["idle_lost"]["text"] and 'class="wifi off"' in rendered["idle_lost"]["currentHtml"]
 
 
 def test_a_trip_out_of_contact_never_reads_failed_or_finished(rendered):
     text = rendered["lost_minutes"]["text"].lower()
-    assert "kontak terputus" in text
+    assert "di luar jangkauan" not in text
     for word in ("gagal", "selesai", "terhenti", "dibatalkan", "failed", "finished", "aborted", "closed"):
         assert word not in text, word
+
+
+@pytest.mark.parametrize("name", LOST)
+def test_a_lost_link_is_red_only_where_or_when_it_matters(rendered, name):
+    """Owner, 2026-12-23: grey up to the limit, red after it, on the card, the strip and the top row alike."""
+    red = LOST[name][1]
+    panel = rendered[name]["panels"][1]
+    assert "frozen" in panel["cls"] and ("lost" in panel["cls"].split()) == red, panel
+    assert re.search(rf'tag-{"bad" if red else "away"}">AGV2 tidak terhubung', rendered[name]["strip"]), rendered[name]["strip"]
+    assert rendered[name]["headPower"][1] == ["AGV2 -- V", "bad" if red else "away"]
+    assert panel["wifi"] == ("wifi off fatal" if red else "wifi off")
+    assert not any(words in panel["text"] for words in ("terputus", "tidak terhubung", "Cek AGV")), panel  # the icon alone
+    assert rendered[name]["panels"][0]["wifi"] == "wifi"  # agv1 is in contact
 
 
 def test_manual_mode_shows_the_real_state_not_frozen(rendered):
@@ -892,15 +966,14 @@ def test_only_the_order_tab_can_start_anything():
 
 def test_a_pair_says_how_to_hitch_both_trolleys(rendered):
     text = rendered["pair_pickup"]["text"]
-    assert "Trip berpasangan: MRU1 lalu MRU3" in text
-    assert "Pasang 2 trolley kosong berurutan, urutan bebas: MRU1 type A, MRU3 type C." in text
+    assert "Pasang 2 trolley kosong, urutan bebas, lalu tekan START di AGV." in text
 
 
 def test_a_pair_names_the_trolley_to_unhitch_and_the_one_that_stays(rendered):
     assert "Lepas trolley MRU1 saja (type A). Trolley MRU3 tetap terpasang." in rendered["pair_near_release"]["text"]
     far = rendered["pair_far_release"]
     assert "Lepas trolley kosong terakhir" in far["text"]
-    assert "MRU1 (type A): Sudah dilepas, AGV di mesin lain" in far["text"]
+    assert rows_of(far) == [("MRU1", "A", False), ("MRU3", "C", True)]
 
 
 def test_a_pair_take_puts_the_full_trolleys_in_a_row(rendered):
@@ -908,44 +981,42 @@ def test_a_pair_take_puts_the_full_trolleys_in_a_row(rendered):
     assert "Pasang trolley penuh MRU1 berurutan dengan trolley MRU3" in rendered["pair_near_take"]["text"]
 
 
-@pytest.mark.parametrize("name,step", [
-    ("pair_pickup", "Di store"), ("pair_near_release", "MRU1 lepas"), ("pair_far_release", "MRU3 lepas"),
-    ("pair_far_take", "MRU3 ambil"), ("pair_near_take", "MRU1 ambil"),
+@pytest.mark.parametrize("name,machine,state", [
+    ("pair_near_release", "MRU1", "Di MRU1, lepas trolley"), ("pair_far_release", "MRU3", "Di MRU3, lepas trolley"),
+    ("pair_far_take", "MRU3", "Di MRU3, ambil trolley"), ("pair_near_take", "MRU1", "Di MRU1, ambil trolley"),
 ])
-def test_the_pair_stepper_marks_the_stop(rendered, name, step):
-    assert re.search(r'class="step\s+now"[^>]*aria-current="step"[^>]*>' + re.escape(step) + "<",
-                     rendered[name]["currentHtml"])
+def test_a_pair_marks_the_machine_the_agv_is_at(rendered, name, machine, state):
+    assert [row[0] for row in rows_of(rendered[name]) if row[2]] == [machine]
+    assert f'class="call-state">{state}<' in rendered[name]["currentHtml"]
 
 
 def test_stu1_to_6_are_swap_machines_and_stu7_to_10_are_not(rendered):
     for name in ("one_STU6_AT_SWAP", "one_BTU8_AT_SWAP"):
         assert "Tukar trolley (type" in rendered[name]["text"]
-        assert re.search(r'class="step\s+now"[^>]*>Tukar<', rendered[name]["currentHtml"])
+        assert "tukar trolley" in rendered[name]["text"]
     assert "kosong" not in rendered["one_STU1_AT_PICKUP"]["text"]
     assert "Lepas trolley kosong" in rendered["one_STU7_AT_RELEASE"]["text"]
     assert "Pasang trolley penuh" in rendered["one_STU10_AT_ATTACH"]["text"]
 
 
 def test_a_row_3_pair_is_two_swap_stops(rendered):
-    assert "Pasang 2 trolley berurutan" in rendered["row3_store"]["text"]
+    assert "Pasang 2 trolley, urutan bebas" in rendered["row3_store"]["text"]
     near, far = rendered["row3_near"], rendered["row3_far"]
     assert "Tukar trolley STU1 saja (type A). Trolley BTU1 tetap terpasang." in near["text"]
     assert "Tukar trolley BTU1 (type C), lalu tekan START." in far["text"]
-    assert "STU1 (type A): Sudah ditukar" in far["text"]
-    assert re.search(r'class="step\s+now"[^>]*>BTU1 tukar<', far["currentHtml"])
+    assert rows_of(far) == [("STU1", "A", False), ("BTU1", "C", True)]
     assert "Menuju STU2" in rendered["row3_btu_first"]["text"]
     assert "Kembali ke home pos" in rendered["row3_home"]["text"]
-    assert not any("satu stop" in rendered[n]["text"] for n in rendered if n.startswith("row3"))
-    assert "satu stop" not in rendered["btu_facing"]["text"]
-    assert "satu stop (R2-1)" in rendered["btu_one_stop"]["text"]
+    assert [row[2] for row in rows_of(rendered["btu_one_stop"])] == [True, True]  # facing each other: one stop
+    assert [row[2] for row in rows_of(rendered["btu_facing"])] != [True, True]
 
 
 def test_a_pair_on_its_way_to_the_last_take_is_not_going_home(rendered):
     back = rendered["stu_pair_back"]
     assert "Menuju STU7" in back["text"] and "AGV ke STU7 untuk mengambil trolley penuh." in back["text"]
-    assert re.search(r'class="step\s+now"[^>]*>STU7 ambil<', back["currentHtml"])
+    assert [row[0] for row in rows_of(back) if row[2]] == ["STU7"]
     for name in ("stu_pair_back", "stu_pair_last"):
-        assert "STU9 (type C): Trolley penuh sudah terpasang" in rendered[name]["text"]
+        assert ("STU9", "C", False) in rows_of(rendered[name])
         assert "Kembali ke home" not in rendered[name]["text"]
 
 
@@ -969,11 +1040,10 @@ def test_two_agvs_get_a_current_panel_each(rendered):
     panels = rendered["two_agvs"]["panels"]
     assert [p["id"] for p in panels] == ["current", "current-agv2"]
     first, second = panels
-    # Owner, 2026-12-08: a call is about its trolleys, not its AGV. An idle AGV out of contact is named: go to that one.
-    assert first["text"].splitlines()[0].lower() == "sudah berangkat" and "MRU1" in first["text"]
+    assert first["text"].splitlines()[0].lower() == "agv1: sudah berangkat" and "MRU1" in first["text"]
     assert "frozen" not in first["cls"]
-    assert second["text"].lower().startswith("panggilan saat ini: agv2") and "frozen" in second["cls"]
-    assert "tidak terhubung" in second["text"] and "MRU1" not in second["text"]
+    assert second["text"].lower().startswith("agv2: panggilan saat ini") and "frozen" in second["cls"]
+    assert second["wifi"] == "wifi off" and "MRU1" not in second["text"]
 
 
 def test_the_queue_names_no_agv(rendered):
@@ -1115,7 +1185,7 @@ def test_a_driving_agvs_sag_is_not_called_low(rendered):
 
 
 def test_an_agv_out_of_contact_never_shows_an_old_voltage(rendered):
-    assert rendered["power_driving_and_link"]["power"][1] == ["AGV2 -- V", "tag-bad"]
+    assert rendered["power_driving_and_link"]["power"][1] == ["AGV2 -- V", "tag-away"]
     assert rendered["power_bad_value"]["power"][0] == ["AGV1 -- V (nilai salah)", "tag-bad"]
 
 
@@ -1191,7 +1261,7 @@ def test_operasi_never_shows_the_station_status(rendered):
 def test_the_status_badge_counts_what_is_wrong(rendered):
     assert rendered["ok"]["badges"]["status"] == ["1", "badge warn"]  # LED writes off
     assert rendered["flags_off"]["badges"]["status"] == ["2", "badge warn"]
-    assert rendered["stale"]["badges"]["status"] == ["2", "badge bad"]
+    assert rendered["stale"]["badges"]["status"] == ["1", "badge warn"]  # out of range is not a fault
     assert rendered["ok"]["badges"]["operasi"][0] == ""
 
 
@@ -1203,16 +1273,21 @@ def test_operasi_shows_no_normal_facts(rendered):
     assert 'class="facts"' not in rendered["at_pickup"]["currentHtml"]  # nothing wrong: no row at all
 
 
-def test_operasi_never_names_the_agv_of_a_call(rendered):
-    for name in ("at_pickup", "pair_pickup", "two_agvs", "two_agvs_queue", "traffic_held"):
-        for panel in rendered[name]["panels"]:
-            if "MRU" in panel["text"]:
-                assert "AGV1" not in panel["text"] and "AGV2" not in panel["text"], name
+def test_every_card_names_its_agv_when_there_are_two(rendered):
+    """Owner, 2026-12-23: the card to hitch now moves to the top, so its place does not tell which AGV it is."""
+    for name in ("two_agvs", "two_agvs_queue", "traffic_held", "traffic_reasons"):
+        titles = [p["text"].splitlines()[0].lower() for p in rendered[name]["panels"]]
+        assert [title.split(": ")[0] for title in titles] == ["agv1", "agv2"], name
+    assert [p["text"].splitlines()[0].lower() for p in rendered["traffic_reasons"]["panels"]] == [
+        "agv1: panggilan saat ini", "agv2: panggilan saat ini"]
 
 
-def test_an_idle_agv_that_is_not_free_is_named(rendered):
-    titles = [p["text"].splitlines()[0].lower() for p in rendered["traffic_reasons"]["panels"]]
-    assert titles == ["panggilan saat ini", "panggilan saat ini: agv2"]
+def test_the_top_row_always_shows_both_voltages(rendered):
+    """Owner, 2026-12-23: left of the clock, on every tab. Low colours only at rest, and never an old voltage."""
+    assert rendered["power_ok_and_low"]["headPower"] == [["AGV1 49.1 V", ""], ["AGV2 47.6 V", "low"]]
+    assert rendered["power_trip_and_absent"]["headPower"] == [["AGV1 45.8 V", "bad"], ["AGV2 -- V", "bad"]]
+    assert rendered["power_driving_and_link"]["headPower"] == [["AGV1 45.8 V", ""], ["AGV2 -- V", "away"]]
+    assert rendered["power_changed_only"]["headPower"][0] == ["AGV1 49.0 V", ""]
 
 
 def test_a_banner_shows_on_every_tab(rendered):
@@ -1222,8 +1297,8 @@ def test_a_banner_shows_on_every_tab(rendered):
         assert "daftar panggilan tidak tersimpan" in text, tab
 
 
-def test_operasi_shows_a_voltage_only_when_low_at_rest(rendered):
-    assert "AGV2 47.6 V rendah" in rendered["power_ok_and_low"]["text"]
+def test_operasi_has_a_voltage_line_only_when_too_low_to_start(rendered):
+    assert "AGV2 47.6 V" not in rendered["power_ok_and_low"]["text"]
     assert "AGV1 49.1 V" not in rendered["power_ok_and_low"]["text"]
     assert "AGV1 45.8 V: isi baterai, tidak bisa start" in rendered["power_trip_and_absent"]["text"]
     assert "-- V" not in rendered["power_trip_and_absent"]["text"]

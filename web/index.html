@@ -65,10 +65,17 @@
   #tabs { display: flex; flex-direction: column; gap: 4px; flex: 1; }
   .tab-row { display: flex; flex-wrap: wrap; gap: 6px; }
   .tab-row[hidden] { display: none; }
-  #tabs .tab-row.main button { min-height: 64px; padding: 4px 24px; font: 700 28px var(--head); }
+  #tabs .tab-row.main button { min-height: 64px; padding: 4px 10px; font: 700 28px var(--head); }
+  #tabs .tab-row.main .badge { margin-left: 6px; padding: 1px 5px; }
   /* The clock stands left of Teknisi, at the right end of the row */
-  #clock { margin-left: auto; align-self: center; padding: 0 10px; white-space: nowrap; font: 700 44px/1 var(--mono); }
-  #clock small { font-size: 24px; color: var(--ink-2); }
+  #clock { align-self: center; padding: 0 6px; white-space: nowrap; font: 700 32px/1 var(--mono); }
+  #clock small { font-size: 22px; color: var(--ink-2); }
+  /* Both AGVs' voltages, on every tab, left of the clock (owner, 2026-12-23) */
+  #head-power { margin-left: auto; align-self: center; white-space: nowrap; font: 700 22px/1.25 var(--mono); }
+  #head-power div { padding: 0 6px; }
+  #head-power .low { background: var(--do); color: #000; }
+  #head-power .bad { background: var(--bad); color: #fff; }
+  #head-power .away { color: var(--muted); }
   #tabs .tab-row.sub button { min-height: 52px; padding: 4px 20px; font: 700 22px var(--head); }
   #tabs button { text-transform: uppercase; }
   #tabs button[aria-selected="true"] { background: var(--ink); color: #fff; }
@@ -164,6 +171,7 @@
   .traffic-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
   .traffic-power { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-left: auto; font-size: 28px; }
   .tag-plain { display: inline-block; padding: 3px 9px; border: 2px solid var(--ink); font-weight: 700; }
+  .tag-away { display: inline-block; padding: 3px 9px; border: 2px solid var(--muted); font-weight: 700; color: var(--ink-2); }
 
   button {
     min-height: 64px; padding: 4px 22px;
@@ -188,42 +196,28 @@
   .currents { display: grid; gap: 8px; min-width: 0; min-height: 0; align-content: start; overflow-y: auto; }
   .current-panel.frozen, .current-panel.dead { border: 3px dashed var(--muted); }
   .current-panel.frozen .bar, .current-panel.dead .bar { background: var(--muted); }
-  .current-panel.frozen .call-machine, .current-panel.frozen .call-state,
-  .current-panel.frozen .call-instruction, .current-panel.frozen .trolley-type { color: var(--muted); }
-  .current-panel.frozen .call-state::before { content: "Last known: "; }
-  .call-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 20px; }
-  .call-info { flex: 1 1 280px; min-width: 0; }
-  .call-machine { font: 700 64px/1 var(--head); }
-  .call-state { font: 700 44px/1.1 var(--head); color: var(--route); margin-top: 6px; }
-  .call-instruction { font-size: 36px; font-weight: 700; line-height: 1.2; margin-top: 8px; }
-  /* The trolleys of the whole trip, one above the other (owner, 2026-11-18): the type is what the store needs */
-  .current-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 14px; align-items: start; }
-  .type-box {
-    display: flex; flex-direction: column; align-items: center;
-    border: 3px solid var(--ink); min-width: 160px; background: #fff;
-  }
-  .type-label {
-    font: 700 22px var(--mono); color: var(--ink-2); text-transform: uppercase; padding: 4px 10px;
-    width: 100%; text-align: center; border-bottom: 3px solid var(--ink);
-  }
-  .trolley-type { font: 700 150px/1.02 var(--mono); width: 100%; text-align: center; color: #000; background: #fff; }
-  .trolley-type + .trolley-type { border-top: 3px solid var(--ink); }
-  .trolley-type.t-orange, .queue-type.t-orange { background: var(--trolley-orange); color: #000; }
-  .trolley-type.t-cream, .queue-type.t-cream { background: var(--trolley-cream); color: #000; }
-  .trolley-type.small { font-size: 96px; line-height: 1.08; }
+  /* Out of contact where or for so long that someone must look (owner, 2026-12-23) */
+  .current-panel.frozen.lost { border: 3px solid var(--bad); }
+  .current-panel.frozen.lost .bar { background: var(--bad); }
+  .current-panel.frozen .call-machine, .current-panel.frozen .trolley-type { color: var(--muted); }
+  .current-panel.frozen .call-state::before { content: "Terakhir: "; }
+  /* Owner, 2026-12-23: a trip is one strip per trolley, the machine and its trolley type at the same size (--big), both
+     machines of a pair alike. What to do is one small plain line: the operators do this every day. */
+  .currents { --big: 120px; }
+  .trip-row { display: grid; grid-template-columns: minmax(0, 1fr) 1.05em; font-size: var(--big); border: 4px solid var(--ink); }
+  .trip-row + .trip-row { margin-top: 8px; }
+  .call-machine, .trolley-type { font-weight: 700; font-size: 1em; line-height: 1.1; color: #000; background: #fff; white-space: nowrap; }
+  .call-machine { font-family: var(--head); padding-left: 12px; letter-spacing: -.02em; }
+  .call-machine.unknown { font-size: 40px; align-self: center; white-space: normal; }
+  .trolley-type { font-family: var(--mono); text-align: center; border-left: 4px solid var(--ink); }
+  .t-orange { background: var(--trolley-orange); color: #000; }
+  .t-cream { background: var(--trolley-cream); color: #000; }
+  .call-line { font-size: 24px; font-weight: 400; line-height: 1.25; color: var(--ink-2); margin-top: 8px; }
+  .call-instruction::before { content: " \00b7  "; }
 
-  /* When the call cards do not fit (both AGVs busy, banners up), fitCurrents tightens them one step at a time instead
-     of cutting one off: first the step bar and the second machine's line go, then the words get smaller. */
-  .currents.tight .steps, .currents.tight .pair-line, .currents.tight .type-label { display: none; }
-  .currents.tight .trolley-type { font-size: 96px; line-height: 1.05; }
-  .currents.tight .trolley-type.small { font-size: 72px; }
-  .currents.tighter .call-machine { font-size: 48px; }
-  .currents.tighter .call-state, .currents.tighter .idle-title { font-size: 36px; }
-  .currents.tighter .call-instruction { font-size: 30px; }
-  .currents.tighter .pair-head { display: none; }
-  .currents.tighter .trolley-type { font-size: 72px; }
-  .currents.tighter .trolley-type.small { font-size: 56px; }
-  .currents.tighter .type-box { min-width: 110px; }
+  /* When the call cards do not fit (both AGVs busy, banners up), fitCurrents makes the strips lower, 4 px at a time,
+     instead of cutting one off. Past the smallest, .tighter. */
+  .currents.tighter .idle-title { font-size: 36px; }
   .currents.tighter .reason-list { font-size: 26px; }
 
   /* Owner, 2026-12-10: one glance must say which trolley to take. Only the trip at (or on its way to) the store is
@@ -239,40 +233,34 @@
     0%, 50% { --wait-bg: var(--ok-ink); --wait-ink: #fff; }
     50.01%, 100% { --wait-bg: var(--do); --wait-ink: #000; }
   }
-  .currents .hitch .type-box { min-width: 190px; border-width: 5px; }
-  .currents .hitch .trolley-type { font-size: 190px; line-height: 1; }
-  .currents.tight .hitch .trolley-type { font-size: 160px; line-height: 1; }
-  .currents.tighter .hitch .trolley-type { font-size: 150px; }
   .currents .later .bar { background: var(--muted); }
-  .currents .later .call-state { color: var(--ink-2); }
-  .later .type-box, #queue .queue-type { border-color: var(--line); }
-  .later .type-label { border-color: var(--line); color: var(--muted); }
-  .later .trolley-type, #queue .queue-type { color: #8d95a3; background: #f1f3f6; }
-  .later .trolley-type + .trolley-type { border-color: var(--line); }
-  .currents .later .trolley-type { font-size: 72px; }
-  .currents:has(.hitch) .later .steps, .currents:has(.hitch) .later .type-label, .currents:has(.hitch) .later .pair-head,
-  .currents:has(.hitch) .later .pair-line, .currents:has(.hitch) .later .call-instruction { display: none; }
-  .currents:has(.hitch) .later .call-machine { font-size: 48px; }
-  .currents:has(.hitch) .later .call-state { font-size: 36px; }
-  .currents:has(.hitch) .later .trolley-type { font-size: 56px; }
-  .currents:has(.hitch) .later .type-box { min-width: 110px; flex-direction: row; }
-  .currents:has(.hitch) .later .trolley-type + .trolley-type { border-top: 0; border-left: 3px solid var(--line); }
-  .steps { display: flex; align-items: center; gap: 4px; margin-top: 10px; }
-  .step {
-    flex: 1 1 0; min-width: 12px; height: 16px; font-size: 0; overflow: hidden;
-    border: 2px solid var(--line); color: var(--muted);
-  }
-  .step.now { flex: 0 1 auto; height: auto; padding: 2px 12px; font: 700 28px var(--head); white-space: nowrap; }
-  .step.done { background: var(--line); border-color: var(--line); color: var(--ink-2); }
-  .step.now { background: var(--route); border-color: var(--route); color: #fff; }
+  .later .trip-row, .later .trolley-type, #queue .queue-type { border-color: var(--line); }
+  .later .call-machine, .later .trolley-type, #queue .queue-type { color: #8d95a3; background: #f1f3f6; }
+  .later .trip-row.now .call-machine { color: var(--ink); }  /* where the AGV goes or stands now */
+  .currents:has(.hitch) .later { --big: 64px; }
+  .currents:has(.hitch) .later .call-instruction { display: none; }
 
   .facts { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 10px; font-size: 15px; }
   .page[data-tab="operasi"] .facts { font-size: 28px; }
   .fact { display: inline-block; padding: 3px 9px; border: 2px solid var(--line); font-weight: 700; }
   .call-order { font: 600 15px var(--mono); margin-top: 8px; overflow-wrap: anywhere; }
-  .pair-head { font: 700 30px var(--head); margin-bottom: 6px; }
-  .pair-line { font-size: 30px; font-weight: 600; color: var(--ink-2); margin-top: 8px; }
   .link-note { margin-top: 10px; font-size: 36px; }
+  /* The AGV's link, at the right of its title (owner, 2026-12-23): crossed out of contact, blinking red and white when
+     someone must look. The blink runs on the grid: a card redrawn every second keeps the beat. */
+  .current-panel .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .wifi { flex: none; display: flex; padding: 1px 8px; }
+  .wifi svg { width: 36px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+  .wifi .dot { fill: currentColor; stroke: none; }
+  .wifi .cross { display: none; }
+  .wifi.off .cross { display: inline; stroke-width: 3; }
+  .wifi.off .wave { opacity: .55; }
+  .wifi.fatal { background: var(--link-bg, #fff); color: var(--link-ink, var(--bad)); }
+  .wifi.fatal .wave { opacity: 1; }
+  .call-grid:has(.wifi.fatal) { animation: link-lost 1s infinite; }
+  @keyframes link-lost {
+    0%, 50% { --link-bg: #fff; --link-ink: var(--bad); }
+    50.01%, 100% { --link-bg: var(--bad); --link-ink: #fff; }
+  }
 
   .idle-title { font: 700 44px/1.1 var(--head); }
   .idle-title.ready { color: var(--ok-ink); }
@@ -282,18 +270,19 @@
 
   /* queue */
   /* One line per call: the type tile, the machine, Batal (owner, 2026-12-17) */
-  .queue-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 8px 0; }
-  #queue .queue-row button { min-height: 56px; padding: 2px 8px; font-size: 24px; }
+  /* Small and plain (owner, 2026-12-23): what counts now is in the AGV cards. The buttons stay a finger high. */
+  .queue-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 5px 0; }
+  #queue .queue-row button { min-height: 52px; min-width: 80px; padding: 2px 8px; font-size: 22px; font-weight: 400; border-width: 2px; }
   #queue .queue-row .go-now { grid-column: 1 / -1; }  /* under its call, the full width */
-  #queue .queue-type { font-size: 52px; min-width: 68px; }
-  #queue .queue-who { font-size: 40px; line-height: 1.05; }
-  #queue .empty { font-size: 36px; }
+  #queue .queue-type { font-size: 34px; font-weight: 400; min-width: 50px; }
+  #queue .queue-who { font-size: 30px; font-weight: 400; line-height: 1.05; }
+  #queue .empty { font-size: 26px; }
   .side > .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   /* No scroll bar: it would take width from the calls, and the button under the list says that there is more */
   .side .panel-body { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; overflow-anchor: none;
     scrollbar-width: none; touch-action: pan-y; }
   /* Jeda order: in the title of the queue that it holds */
-  .queue-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 4px; }
+  .queue-bar { font-size: 24px; font-weight: 400; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 4px; }
   #pause { min-height: 56px; padding: 2px 10px; font: 700 24px var(--head); text-transform: none; letter-spacing: 0; }
   #pause.paused { background: var(--do); color: #000; border-color: var(--do); }
   #paused { background: var(--do); color: #000; font: 700 34px/1.15 var(--head); padding: 6px 12px; margin-bottom: 8px; }
@@ -396,6 +385,7 @@
     <div class="tab-row main">
       <button data-tab="operasi">Operasi<span class="badge"></span></button>
       <button data-tab="lalu-lintas">Lalu lintas<span class="badge"></span></button>
+      <div id="head-power"></div>
       <div id="clock"><span></span> <small>WIB</small></div>
       <button data-group="teknisi">Teknisi<span class="badge"></span></button>
     </div>
@@ -553,6 +543,7 @@
   const deadBox = document.getElementById("dead");
   const attentionBox = document.getElementById("attention");
   const powerLowBox = document.getElementById("power-low");
+  const headPower = document.getElementById("head-power");
   const agvCards = document.getElementById("agv-cards");
   const pcCards = document.getElementById("pc-cards");
   const pcAlerts = document.getElementById("pc-alerts");
@@ -675,20 +666,14 @@
     RETURNING: () => "Selesai dilayani. AGV kembali ke home pos.",
   };
   const BTU_PAIR_INSTRUCTION = {
-    AT_PICKUP: (near, far) => `Pasang 2 trolley berurutan, urutan bebas: ${near.machine} type ${near.type || "?"}, `
-      + `${far.machine} type ${far.type || "?"}. Lalu tekan START di AGV.`,
+    AT_PICKUP: () => "Pasang 2 trolley, urutan bebas, lalu tekan START di AGV.",
     AT_SWAP: (me, other, isNear) => isNear
       ? `Tukar trolley ${me.machine} saja (type ${me.type || "?"}). Trolley ${other.machine} tetap terpasang. Lalu tekan START.`
       : `Tukar trolley ${me.machine} (type ${me.type || "?"}), lalu tekan START.`,
   };
-  const BTU_STEPS = [
-    ["TO_PICKUP", "Ke store"], ["AT_PICKUP", "Di store"], ["TO_MACHINE", "Ke mesin"], ["AT_SWAP", "Tukar"],
-    ["RETURNING", "Home pos"],
-  ];
   // A pair trip (owner, 2026-11-11): the closer machine is released first and taken last.
   const PAIR_INSTRUCTION = {
-    AT_PICKUP: (near, far) => `Pasang 2 trolley kosong berurutan, urutan bebas: ${near.machine} type ${near.type || "?"}, `
-      + `${far.machine} type ${far.type || "?"}. Lalu tekan START di AGV.`,
+    AT_PICKUP: () => "Pasang 2 trolley kosong, urutan bebas, lalu tekan START di AGV.",
     AT_RELEASE: (me, other, isNear) => isNear
       ? `Lepas trolley ${me.machine} saja (type ${me.type || "?"}). Trolley ${other.machine} tetap terpasang. Lalu tekan START.`
       : "Lepas trolley kosong terakhir dan pindahkan menjauh, lalu tekan START.",
@@ -696,10 +681,6 @@
       ? `Pasang trolley penuh ${me.machine} berurutan dengan trolley ${other.machine}, lalu tekan START.`
       : "Pasang trolley penuh, lalu tekan START.",
   };
-  const STEPS = [
-    ["TO_PICKUP", "Ke store"], ["AT_PICKUP", "Di store"], ["TO_MACHINE", "Ke mesin"], ["AT_RELEASE", "Lepas"],
-    ["TURNING", "Putar"], ["AT_ATTACH", "Ambil"], ["RETURNING", "Home pos"],
-  ];
   // An unknown reason is shown raw, never hidden.
   const REASON = {
     NOT_AUTO: "Selector AGV tidak di AUTO",
@@ -752,20 +733,43 @@
     return agv.state_age_s === null ? "" : ` selama ${duration(agv.state_age_s)}`;
   }
 
-  function agvStatus(agv) {
+  // Owner, 2026-12-23: a lost link is normal far away, where the AGV needs none. It is red only where the AGV needs the
+  // link or stands in the other one's way, or when it lasts longer than a drop out there does (14-23 December: 703 of
+  // 706 were back within 5 minutes). Seconds without contact before it is red. Display only.
+  const LOST_RED_S = { away: 300, cluster: 60, calls: 60, waits: 30, fault: 10 };
+
+  // {why, limit}: the strictest limit that applies to this AGV, from the last the station knew of it.
+  function lostRule(data, agv) {
+    const t = data.traffic || {};
+    const mine = (row) => row.serial === agv.serial;
+    const why = [];
+    if (t.holder === agv.serial || (t.parked || []).includes(agv.serial)) why.push("cluster");
+    if ((t.queue || []).some(mine) || (t.z1 || []).some((z) => mine(z) && z.held)) why.push("waits");
+    if (currentOf(data, agv).call || agv.not_free_reasons.includes("ORDER_ACTIVE")) why.push("away");
+    // At HOME with no trip an AGV may just be off, whatever its last mode or E-stop: only a waiting call needs it.
+    if (!why.length) return data.queue.some((call) => ownedBy(data, call, agv)) ? { why: "calls", limit: LOST_RED_S.calls } : { why: "idle", limit: Infinity };
+    if (agv.state_age_s !== null && (agv.operating_mode !== "AUTOMATIC" || !["NONE", null].includes(agv.emergency_stop)
+      || agv.errors.some((error) => error.level === "CRITICAL" || error.level === "FATAL"))) why.push("fault");
+    const first = why.reduce((a, b) => (LOST_RED_S[b] < LOST_RED_S[a] ? b : a));
+    return { why: first, limit: LOST_RED_S[first] };
+  }
+
+  function agvStatus(agv, data) {
     const name = agv.serial.toUpperCase();
     if (agv.link === "mqtt_off") return { text: "MQTT off", kind: "warn", call: "AGV tidak terhubung: MQTT off" };
-    const lost = (why) => ({
-      text: `${name} tidak terhubung${lostFor(agv)}${why}`, kind: "bad",
-      call: `AGV tidak terhubung${lostFor(agv)}`,
-      trip: `Kontak terputus${lostFor(agv)}. AGV tetap berjalan.`,
+    const station = agv.link === "broker_down";  // the station's own link: no AGV can be reached
+    const rule = lostRule(data, agv);
+    // Never heard from since the station started: how long is unknown, so red as soon as it matters.
+    const red = station || (agv.state_age_s === null ? rule.limit !== Infinity : agv.state_age_s > rule.limit);
+    const lost = (why, always) => ({
+      text: `${name} tidak terhubung${lostFor(agv)}${why}`, kind: red || always ? "bad" : "away",
     });
-    if (agv.link === "broker_down") return lost(`: broker mati${agv.link_reason ? `, ${agv.link_reason}` : ""}`);
+    if (station) return lost(`: broker mati${agv.link_reason ? `, ${agv.link_reason}` : ""}`);
     if (agv.connection && agv.connection !== "ONLINE") return lost(`: ${agv.connection}`);
     // A configured AGV the station has never heard from (contract v1.6 section 11 item 5).
     if (agv.state_age_s === null && !agv.connection) return lost(": stasiun tidak bisa melihatnya");
     if (agv.state_age_s === null) return { text: "Menunggu status AGV", kind: "warn", call: "belum terkonfirmasi" };
-    if (!agv.connection) return lost(": tidak ada pesan connection");
+    if (!agv.connection) return lost(": tidak ada pesan connection", true);
     if (agv.link === "stale") return lost("");
     if (agv.operating_mode === "STARTUP") return { text: `${name} sedang start`, kind: "warn", call: "AGV sedang start" };
     if (!agv.confirmed) return { text: "Menunggu status AGV", kind: "warn", call: "belum terkonfirmasi" };
@@ -779,7 +783,7 @@
     // Q5, "can I trust the screen": on the Status tab, with a badge (owner, 2026-12-08)
     const items = [element("span", "strip-title", "Status stasiun")];
     for (const agv of data.agvs) {
-      const status = agvStatus(agv);
+      const status = agvStatus(agv, data);
       items.push(tag(status.text, status.kind));
     }
     items.push(tag(`Module ${online}/${total}`, online < total ? "bad" : "ok"));
@@ -844,48 +848,6 @@
     return lines;
   }
 
-  function stepper(state, steps = STEPS) {
-    const at = steps.findIndex(([name]) => name === state);
-    const row = element("div", "steps");
-    steps.forEach(([, label], i) => {
-      const step = element("div", `step ${i < at ? "done" : ""} ${i === at ? "now" : ""}`, label);
-      if (i === at) step.setAttribute("aria-current", "step");
-      row.append(step);
-    });
-    return row;
-  }
-
-  // The pair's steps, closer machine first. Each step is a state of the near and the far call.
-  function pairStepper(near, far) {
-    const labels = ["Ke store", "Di store", `${near.machine} lepas`, `${far.machine} lepas`, "Putar",
-      `${far.machine} ambil`, `${near.machine} ambil`, "Home pos"];
-    const byNear = { TO_PICKUP: 0, AT_PICKUP: 1, TO_MACHINE: 2, AT_RELEASE: 2, AT_ATTACH: 6, RETURNING: 7 };
-    const byFar = { TO_MACHINE: 3, AT_RELEASE: 3, TURNING: 4, AT_ATTACH: 5, RETURNING: 6 };
-    const at = near.state === "AWAY" ? (byFar[far.state] ?? 3) : (byNear[near.state] ?? 0);
-    const row = element("div", "steps");
-    labels.forEach((label, i) => {
-      const step = element("div", `step ${i < at ? "done" : ""} ${i === at ? "now" : ""}`, label);
-      if (i === at) step.setAttribute("aria-current", "step");
-      row.append(step);
-    });
-    return row;
-  }
-
-  // A BTU lap's steps, closer machine first: it is served first, then RETURNING while the AGV serves the far one.
-  function btuPairStepper(near, far) {
-    const labels = ["Ke store", "Di store", `${near.machine} tukar`, `${far.machine} tukar`, "Home pos"];
-    const byNear = { TO_PICKUP: 0, AT_PICKUP: 1, TO_MACHINE: 2, AT_SWAP: 2 };
-    const byFar = { TO_MACHINE: 3, AT_SWAP: 3, RETURNING: 4 };
-    const at = near.state === "RETURNING" ? (byFar[far.state] ?? 3) : (byNear[near.state] ?? 0);
-    const row = element("div", "steps");
-    labels.forEach((label, i) => {
-      const step = element("div", `step ${i < at ? "done" : ""} ${i === at ? "now" : ""}`, label);
-      if (i === at) step.setAttribute("aria-current", "step");
-      row.append(step);
-    });
-    return row;
-  }
-
   // Contract v1.5: R2-0 is BTU16 alone. R2-k is BTU(25-k) and BTU(16-k), k 1 to 7. R2-8 is BTU17 alone.
   const btuStop = (machine) => { const n = Number((machine || "").slice(3)); return n >= 17 ? 25 - n : 16 - n; };
 
@@ -895,21 +857,13 @@
   // Two BTUs facing each other: one stop, both trolleys swapped, one START. Both calls move together.
   function btuSharedStopBlock(trip) {
     const [near, far] = trip;
-    const block = element("div");
-    block.append(element("div", "pair-head",
-      `BTU lap: ${near.machine} dan ${far.machine}, satu stop (R2-${btuStop(near.machine)})`));
     let words = null;
     if (near.state === "AT_PICKUP") words = BTU_PAIR_INSTRUCTION.AT_PICKUP(near, far);
     if (near.state === "AT_SWAP") {
       words = `Tukar kedua trolley: ${near.machine} type ${near.type || "?"} dan ${far.machine} type `
         + `${far.type || "?"}. Lalu tekan START sekali.`;
     }
-    const main = callBlock(near, words, false);
-    main.append(element("div", "pair-line",
-      `${far.machine} (type ${far.type || "?"}): ${STATE_LABEL[far.state](far.machine)}`));
-    main.append(stepper(near.state, BTU_STEPS));
-    block.append(main);
-    return block;
+    return tripBlock(trip, trip, near, words);
   }
 
   function btuPairBlock(trip) {
@@ -917,18 +871,10 @@
     if (sharedStop(near.machine, far.machine)) return btuSharedStopBlock(trip);
     const now = near.state === "RETURNING" ? far : near;
     const other = now === near ? far : near;
-    const block = element("div");
-    block.append(element("div", "pair-head", `${trip.every((x) => /^BTU/.test(x.machine)) ? "BTU lap" : "Trip berpasangan"}: ${near.machine} lalu ${far.machine}`));
     const pick = BTU_PAIR_INSTRUCTION[now.state];
     const shared = now.state === "TO_PICKUP" || now.state === "AT_PICKUP";
     const words = pick ? pick(shared ? near : now, shared ? far : other, now === near) : null;
-    const main = callBlock(now, words, false);
-    // Served first is not home yet: the AGV still goes to the far one.
-    const otherState = other === near && far.state !== "RETURNING" ? "Sudah ditukar" : STATE_LABEL[other.state](other.machine);
-    main.append(element("div", "pair-line", `${other.machine} (type ${other.type || "?"}): ${otherState}`));
-    main.append(btuPairStepper(near, far));
-    block.append(main);
-    return block;
+    return tripBlock(trip, [now], now, words);
   }
 
   // The call the AGV is serving now: the near one, except while it is AWAY.
@@ -939,36 +885,31 @@
     const toNear = near.state === "AWAY" && far.state === "RETURNING";
     const now = near.state === "AWAY" && !toNear ? far : near;
     const other = now === near ? far : near;
-    const block = element("div");
-    block.append(element("div", "pair-head", `Trip berpasangan: ${near.machine} lalu ${far.machine}`));
     const pick = PAIR_INSTRUCTION[now.state];
     const shared = now.state === "TO_PICKUP" || now.state === "AT_PICKUP";
     const words = toNear ? `AGV ke ${near.machine} untuk mengambil trolley penuh.`
       : pick ? pick(shared ? near : now, shared ? far : other, now === near) : null;
-    const main = callBlock(now, words, false, toNear ? STATE_LABEL.TO_MACHINE(near.machine) : null);
-    const otherState = other === far && far.state === "RETURNING" && near.state !== "RETURNING"
-      ? "Trolley penuh sudah terpasang" : STATE_LABEL[other.state](other.machine);
-    main.append(element("div", "pair-line", `${other.machine} (type ${other.type || "?"}): ${otherState}`));
-    main.append(pairStepper(near, far));
-    block.append(main);
-    return block;
+    return tripBlock(trip, [now], now, words, toNear ? STATE_LABEL.TO_MACHINE(near.machine) : null);
   }
 
-  function callBlock(call, instructionText, withSteps = true, stateText = null) {
+  // One strip per trolley, closer machine first, then one small line. `serving`: the calls the AGV is at or going to now,
+  // `call` the one the line is about. Only the trolleys to take now have their tile colour (owner, 2026-12-10).
+  function tripBlock(calls, serving, call, instructionText, stateText = null) {
     const block = element("div");
-    const machine = call.machine || "Mesin tidak diketahui";
-    const top = element("div", "call-top");
-    const info = element("div", "call-info");
-    info.append(element("div", "call-machine", machine));
-    info.append(element("div", "call-state", stateText || STATE_LABEL[call.state](machine)));
+    const large = calls.some(isHitch);
+    for (const x of calls) {
+      const row = element("div", `trip-row${serving.includes(x) && x.state !== "RETURNING" ? " now" : ""}`);
+      row.append(element("div", `call-machine${x.machine ? "" : " unknown"}${large ? typeClass(x.type) : ""}`, x.machine || "Mesin tidak diketahui"),
+        element("div", `trolley-type ${large ? typeClass(x.type) : "small"}`, x.type || "?"));
+      block.append(row);
+    }
     const words = isSwap(call.machine) ? BTU_INSTRUCTION : INSTRUCTION;
-    const instruction = instructionText
-      || (call.type ? (words[call.state] || (() => ""))(call.type) : "Type tidak diketahui: tanya ke mesin");
-    info.append(element("div", "call-instruction", instruction));
-    if (!call.machine) info.append(element("div", "call-order", `Order ${call.order_id}`));
-    top.append(info);
-    block.append(top);
-    if (withSteps) block.append(stepper(call.state, isSwap(call.machine) ? BTU_STEPS : STEPS));
+    const line = element("div", "call-line");
+    line.append(element("span", "call-state", stateText || STATE_LABEL[call.state](call.machine || "mesin")),
+      element("span", "call-instruction", instructionText
+        || (call.type ? (words[call.state] || (() => ""))(call.type) : "Type tidak diketahui: tanya ke mesin")));
+    block.append(line);
+    if (!call.machine) block.append(element("div", "call-order", `Order ${call.order_id}`));
     return block;
   }
 
@@ -1030,12 +971,10 @@
     return data.agvs.length < 2 || !agv || !call.owner || call.owner === agv.serial;
   }
 
-  // Owner, 2026-12-08: the operator needs the trolleys, not which AGV goes. The AGV is named only when the operator has
-  // to walk to that one: no call, and it is not free or out of contact.
+  // Owner, 2026-12-23: every card names its AGV. The card to hitch now moves to the top, so the place does not tell.
   function currentTitle(data, agv, call, status, hitch) {
-    if (call && status.live) return hitch ? "Ambil sekarang" : "Sudah berangkat";
-    const named = data.agvs.length > 1 && agv && !call && (!status.live || !agv.free);
-    return named ? `Panggilan saat ini: ${agv.serial.toUpperCase()}` : "Panggilan saat ini";
+    const title = !call || !status.live ? "Panggilan saat ini" : hitch ? "Ambil sekarang" : "Sudah berangkat";
+    return data.agvs.length > 1 && agv ? `${agv.serial.toUpperCase()}: ${title}` : title;
   }
 
   function panelFor(index, agv) {
@@ -1055,47 +994,46 @@
     for (const box of [...currentsBox.children]) if (box !== currentBox && !wanted.has(box.id)) box.remove();
   }
 
-  // Every trolley of the trip, one above the other, as large as the screen allows while the AGV goes to and waits at
-  // the store: the operator hitching there needs the types, not which machine each goes to (owner, 2026-11-18).
   // The tile colour of a trolley type: E and G orange, F cream, A B C white (owner, 2026-11-18).
   const TILE = { E: "orange", F: "cream", G: "orange" };
   const typeClass = (type) => (TILE[type] ? ` t-${TILE[type]}` : "");
 
   const isHitch = (call) => call.state === "TO_PICKUP" || call.state === "AT_PICKUP";
 
-  // Only the trolleys to take now have their tile colour: the rest are grey (owner, 2026-12-10).
-  function trolleyStack(calls) {
-    const large = calls.some(isHitch);
-    const box = element("div", "type-box");
-    box.append(element("div", "type-label", calls.length > 1 ? `${calls.length} trolley` : "Type trolley"));
-    for (const call of calls) {
-      box.append(element("div", `trolley-type ${large ? typeClass(call.type) : "small"}`, call.type || "?"));
-    }
-    return box;
-  }
-
   function showCurrent(data, agv, box = currentBox) {
     const { call, trip } = currentOf(data, agv);
-    const status = agv ? agvStatus(agv) : { live: true };
+    const status = agv ? agvStatus(agv, data) : { live: true };
     const hitch = Boolean(call) && (trip && trip.length ? trip : [call]).some(isHitch);
-    box.className = `panel current-panel${!status.live ? " frozen" : !call ? "" : hitch ? " hitch" : " later"}`;
+    box.className = `panel current-panel${!status.live ? ` frozen${status.kind === "bad" ? " lost" : ""}` : !call ? "" : hitch ? " hitch" : " later"}`;
     box.toggleAttribute("data-waiting", hitch && (trip && trip.length ? trip : [call]).some((x) => x.state === "AT_PICKUP"));
     const body = element("div", "panel-body");
     const pair = trip && trip.length === 2 && trip.every((x) => x.machine);
     if (call) {
-      const grid = element("div", "current-grid");
-      grid.append(pair ? pairBlock(trip) : callBlock(call), trolleyStack(pair ? trip : [call]));
-      body.append(grid);
+      body.append(pair ? pairBlock(trip) : tripBlock([call], [call], call));
     } else {
       body.append(idleBlock(data, agv, status));
     }
-    if (!status.live) body.append(element("div", "link-note tag-bad", call && status.trip ? status.trip : status.call));
+    // Out of contact: the icon in the title says it, no words (owner, 2026-12-23). `call`: starting, or no status yet.
+    if (!status.live && status.call) body.append(element("div", "link-note tag-bad", status.call));
     // Off a frozen call: "Field: clear" from an old message must never read as true now (section 14.3).
     if (agv && status.live && agv.state_age_s !== null) {
       const facts = factsRow(agv, true);
       if (facts.children.length) body.append(facts);
     }
-    box.replaceChildren(element("div", "bar", currentTitle(data, agv, call, status, hitch)), body);
+    const bar = element("div", "bar");
+    bar.append(element("span", "", currentTitle(data, agv, call, status, hitch)));
+    if (agv) bar.append(wifiIcon(agv, status));
+    box.replaceChildren(bar, body);
+  }
+
+  function wifiIcon(agv, status) {
+    const off = agv.link !== "fresh" || agv.connection !== "ONLINE";
+    const icon = element("span", `wifi${off ? " off" : ""}${off && status.kind === "bad" ? " fatal" : ""}`);
+    icon.setAttribute("role", "img");
+    icon.setAttribute("aria-label", off ? "tidak terhubung" : "terhubung");
+    icon.innerHTML = '<svg viewBox="0 0 24 20"><path class="wave" d="M2 7a14.5 14.5 0 0 1 20 0M5.5 11a9.5 9.5 0 0 1 13 0M9 14.6a4.6 4.6 0 0 1 6 0"/>'
+      + '<circle class="dot" cx="12" cy="17.6" r="1.8"/><path class="cross" d="M3.5 1.5L20.5 18.5"/></svg>';
+    return icon;
   }
 
   // Owner, 2026-12-16: one button on the Order tab cancels every waiting call. It asks once.
@@ -1331,12 +1269,17 @@
     replaceQueue(rows.length ? rows : [element("div", "empty", "Tidak ada antrian")]);
   }
 
-  // Every call card must show whole. When they do not fit the column, tighten them (CSS .tight, then .tighter).
+  // Every call card must show whole. When they do not fit the column: smaller strips (.tight), then .tighter.
+  const BIG_PX = 120, BIG_MIN_PX = 76;
   function fitCurrents() {
     currentsBox.classList.remove("tight", "tighter");
+    currentsBox.style.removeProperty("--big");
     if (!document.body.classList.contains("tabbed") || currentsBox.offsetParent === null) return;
     const over = () => currentsBox.scrollHeight > currentsBox.clientHeight + 1;
-    if (over()) currentsBox.classList.add("tight");
+    for (let px = BIG_PX - 4; px >= BIG_MIN_PX && over(); px -= 4) {
+      currentsBox.classList.add("tight");
+      currentsBox.style.setProperty("--big", `${px}px`);
+    }
     if (over()) currentsBox.classList.add("tighter");
   }
 
@@ -1545,7 +1488,8 @@
       return row;
     }
     const revoke = () => floorAction("Cabut izin", revokeQuestion(holder), "/api/traffic/cluster/revoke");
-    const offline = () => tag(`${holder} tidak terhubung ${duration(t.holder_offline_s)}`, "bad");
+    const offline = () => tag(`${holder} tidak terhubung ${duration(t.holder_offline_s)}`,
+      t.holder_offline_s > OFFLINE_REVOKE_S ? "bad" : "away");
     if (t.state === "revoking") {
       // Contract v1.6 13.8: the station frees CLUSTER once the AGV drops the entry; an offline holder can be freed by a
       // second revoke once it has been offline for more than OFFLINE_REVOKE_S (60 s, station/contract.py).
@@ -1616,12 +1560,13 @@
   // Owner, 2026-12-03: each AGV's drive voltage (the lower of its two drives), in its own builder so that a 0.1 V
   // change never rebuilds the cluster row's buttons. Up to ~22 s old while driving. The voltage sags under load, so
   // the low colours are only for a stopped AGV. Display only: nothing here decides anything.
-  function powerChip(agv, limits) {
+  function powerChip(agv, limits, data) {
     const name = upper(agv.serial);
     if (agv.supply_v === null || agv.supply_v === undefined) {
       if (agv.supply_reason === "absent") return tag(`${name} -- V (tidak dikirim)`, "plain");
       if (agv.supply_reason === "bad") return tag(`${name} -- V (nilai salah)`, "bad");
-      return tag(`${name} -- V`, "bad");  // link not fresh: a stale voltage is never shown
+      // link not fresh: a stale voltage is never shown. Red only when the lost link itself is.
+      return tag(`${name} -- V`, agvStatus(agv, data).kind === "away" ? "away" : "bad");
     }
     const volts = `${name} ${agv.supply_v.toFixed(1)} V`;
     if (agv.driving) return tag(`${volts} (jalan)`, "plain");
@@ -1630,20 +1575,30 @@
     return tag(volts, "ok");
   }
 
-  // Operasi shows a voltage only when it is low on a stopped AGV, with the AGV's name: charge that one (owner,
-  // 2026-12-08). All voltages are on the Lalu lintas and Status tabs.
+  // The top row always shows every voltage, in short, by the same colour rules (owner, 2026-12-23). Operasi has a large
+  // line only when a stopped AGV is too low to start: charge that one. Just low is amber in the top row, no line.
   const powerLow = (agv, limits) => typeof agv.supply_v === "number" && !agv.driving && agv.supply_v < limits.warn_low_v;
+
+  function headVolts(agv, limits, data) {
+    const known = typeof agv.supply_v === "number";
+    const kind = !known ? (agv.supply_reason === "link" && agvStatus(agv, data).kind === "away" ? "away" : "bad")
+      : !powerLow(agv, limits) ? "" : agv.supply_v < limits.trip_low_v ? "bad" : "low";
+    const line = element("div", kind, `${upper(agv.serial)} ${known ? agv.supply_v.toFixed(1) : "--"} V`);
+    line.dataset.agv = upper(agv.serial);
+    return line;
+  }
 
   function showPower(data) {
     const limits = data.supply_limits;
-    powerBox.replaceChildren(...(limits ? data.agvs.map((agv) => powerChip(agv, limits)) : []));
-    powerLowBox.replaceChildren(...(limits ? data.agvs.filter((agv) => powerLow(agv, limits))
-      .map((agv) => powerChip(agv, limits)) : []));
+    headPower.replaceChildren(...(limits ? data.agvs.map((agv) => headVolts(agv, limits, data)) : []));
+    powerBox.replaceChildren(...(limits ? data.agvs.map((agv) => powerChip(agv, limits, data)) : []));
+    powerLowBox.replaceChildren(...(limits ? data.agvs.filter((agv) => powerLow(agv, limits) && agv.supply_v < limits.trip_low_v)
+      .map((agv) => powerChip(agv, limits, data)) : []));
   }
 
   // Status: what the station thinks each AGV is doing. Display only, no buttons, so it may be rebuilt at any time.
   function statusCard(data, agv) {
-    const status = agvStatus(agv);
+    const status = agvStatus(agv, data);
     const body = element("div", "panel-body");
     body.append(tag(status.text, status.kind));
     const list = element("dl", "kv");
@@ -1658,7 +1613,7 @@
     body.append(list);
     if (data.supply_limits) {
       const power = element("div", "facts");
-      power.append(powerChip(agv, data.supply_limits));
+      power.append(powerChip(agv, data.supply_limits, data));
       body.append(power);
     }
     // The frozen rule holds here too: no "Field: bersih" from an old message (section 14.3).
@@ -1799,6 +1754,10 @@
     attentionBox.replaceChildren();
     pauseButton.hidden = pausedLine.hidden = true;
     powerLowBox.replaceChildren();
+    for (const line of headPower.children) {  // never an old voltage
+      line.textContent = `${line.dataset.agv} -- V`;
+      line.className = "bad";
+    }
     for (const name of TABS) setBadge(name, 0, "");
     // nothing here is live
     trafficBox.replaceChildren(element("div", "tag-bad", "Lalu lintas tidak diketahui"));
@@ -1841,12 +1800,12 @@
     ifChanged("traffic", [data.traffic, data.agvs.length], () => showTraffic(data));
     ifChanged("status", [data.agvs, data.supply_limits], () => showStatusCards(data));
     ifChanged("power", [data.supply_limits, data.agvs.map((agv) => [agv.serial, agv.supply_v, agv.supply_reason,
-      agv.driving])], () => showPower(data));
+      agv.driving, agvStatus(agv, data).kind])], () => showPower(data));
     dropExtraPanels(data.agvs);
     const panels = data.agvs.length ? data.agvs : [undefined];
     panels.forEach((agv, index) => {
       const box = panelFor(index, agv);
-      ifChanged(`current-${index}`, [currentOf(data, agv), agv && agv.serial, agv && agvStatus(agv), agv && agv.trolley,
+      ifChanged(`current-${index}`, [currentOf(data, agv), agv && agv.serial, agv && agvStatus(agv, data), agv && agv.trolley,
         agv && agv.field_violation, agv && agv.emergency_stop, agv && agv.errors, agv && agv.free,
         agv && agv.not_free_reasons, data.agvs.length, data.flags, data.paused,
         data.queue.map((call) => [call.machine, call.owner, call.send_stop])],

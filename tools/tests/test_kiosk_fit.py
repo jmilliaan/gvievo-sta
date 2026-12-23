@@ -130,7 +130,6 @@ HARNESS = """
     for (const node of [...page.querySelectorAll("*"), ...document.querySelectorAll("#global *, #tabs .main *")]) {
       if (!visible(node)) continue;
       const own = [...node.childNodes].some((child) => child.nodeType === 3 && child.textContent.trim());
-      // the step bar's labels are size 0 on purpose: only the step it is at shows its words
       if (own && parseFloat(getComputedStyle(node).fontSize) > 0) sizes.push([parseFloat(getComputedStyle(node).fontSize), node.className || node.tagName,
                            node.textContent.trim().slice(0, 30)]);
     }
@@ -154,12 +153,22 @@ HARNESS = """
     const at = (sel) => tabsNav.querySelector(sel).getBoundingClientRect();
     const clock = {
       text: document.getElementById("clock").textContent, row: at(".tab-row.main").height,
-      left: at("#clock").left - at('button[data-tab="lalu-lintas"]').right, right: at("button[data-group]").left - at("#clock").right,
+      left: at("#head-power").left - at('button[data-tab="lalu-lintas"]').right, volts: at("#clock").left - at("#head-power").right,
+      power: [...document.querySelectorAll("#head-power > div")].map((line) => line.textContent), right: at("button[data-group]").left - at("#clock").right,
       times: [wibTime(Date.UTC(2026, 11, 17, 2, 17)), wibTime(Date.UTC(2026, 11, 17, 17, 5)), wibTime(Date.UTC(2026, 11, 17, 16, 59))],
     };
     ["lalu-lintas", "status"].forEach((t, i) => setBadge(t, Number(badgesWere[i]), "bad"));
     out[name] = {
       clock,
+      strips: [...document.querySelectorAll(".current-panel")].filter(visible).map((card) => ({
+        strips: [...card.querySelectorAll(".trip-row")].map((row) => {
+          const machine = row.querySelector(".call-machine"), text = document.createRange();
+          text.selectNodeContents(machine);
+          return { sizes: [...row.children].map((node) => parseFloat(getComputedStyle(node).fontSize)),
+            room: machine.getBoundingClientRect().right - text.getBoundingClientRect().right };
+        }),
+        line: [...card.querySelectorAll(".call-line")].flatMap((node) => [parseFloat(getComputedStyle(node).fontSize), getComputedStyle(node).fontWeight]),
+      })),
       badgedRow,
       buttonsCut: [...page.querySelectorAll("button")].filter(visible).filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent),
       buttonHeights: [...page.querySelectorAll("button")].filter(visible).map((b) => b.getBoundingClientRect().height),
@@ -279,6 +288,7 @@ SCROLL = """
   area.scrollTop = 200;
   showDead("Server tidak menjawab");
   out.dead = [area.scrollTop, more.hidden];
+  out.deadPower = [...headPower.children].map((line) => line.textContent);
   for (const key of Object.keys(lastBuilt)) delete lastBuilt[key];
   draw(data.queue);
   area.scrollTop = 200;
@@ -306,6 +316,7 @@ def test_the_queue_stays_where_it_is_read_and_goes_back_to_the_top(tmp_path):
     assert out["readOneLeft"] == [[str(seq) for seq in range(35, 43)], True, 0]
     assert out["empty"] == [0, True] and out["dead"] == [0, True]
     assert out["atTopOnNewCalls"] == 0
+    assert out["deadPower"] == ["AGV1 -- V", "AGV2 -- V"]
     assert out["before30s"] == 200 and out["after30s"] == [0, True, True]
 
 
@@ -326,9 +337,9 @@ def test_the_operators_text_is_large(fitted, name):
     assert case["minFont"][0] >= (16 if name.startswith("order_tab") else 22), case["minFont"]
     fonts = case["fonts"]
     tightened = bool(case["tight"])
-    for selector, least in ((".call-state", 36 if tightened or fonts[".hitch .trolley-type"] else 44), (".idle-title", 36 if tightened else 44),
-                            (".call-machine", 48 if tightened or fonts[".hitch .trolley-type"] else 64), (".banner", 32), (".queue-who", 40),
-                            (".trolley-type", 56), (".traffic-row", 30)):
+    # Owner, 2026-12-23: what to do is small and plain, the machine is as large as its trolley type.
+    for selector, least in ((".call-state", 24), (".idle-title", 36 if tightened else 44), (".call-machine", 64), (".banner", 32),
+                            (".queue-who", 30), (".trolley-type", 64), (".traffic-row", 30)):
         assert all(size >= least for size in fonts[selector]), (selector, fonts[selector])
 
 
@@ -337,6 +348,8 @@ def test_the_clock_is_left_of_teknisi_in_wib(fitted):
         clock = case["clock"]
         assert re.fullmatch(r"\d\d:\d\d WIB", clock["text"]) and clock["times"] == ["09:17", "00:05", "23:59"]
         assert clock["row"] <= 70 and clock["left"] >= 0 and 0 <= clock["right"] <= 10, clock
+        assert clock["volts"] >= 0 and all(re.fullmatch(r"AGV\d (\d\d\.\d|--) V", line) for line in clock["power"]), clock
+    assert len(fitted["two_busy_long_queue"]["clock"]["power"]) == 2
 
 
 def test_three_tabs_fit_one_row(fitted):
@@ -359,13 +372,22 @@ def test_the_order_page_fits_and_its_buttons_are_large(fitted, name, ends):
     assert case["badgedRow"] <= 60 and case["buttonsCut"] == []
 
 
+@pytest.mark.parametrize("name", [name for name, (_d, tab, _w) in FIT.items() if tab == "operasi"])
+def test_both_machines_and_their_types_are_one_size_and_fit_their_strip(fitted, name):
+    """Owner, 2026-12-23."""
+    for card in fitted[name]["strips"]:
+        assert len({size for strip in card["strips"] for size in strip["sizes"]}) <= 1, card
+        assert all(strip["room"] >= 4 for strip in card["strips"]), card
+        assert card["line"] in ([], [24, "400"]), card
+
+
 def test_the_trolley_to_take_now_dwarfs_every_other_letter(fitted):
     """Owner, 2026-12-10: the operator had to read to find out which letters to take."""
     case = fitted["glance"]
     assert case["has"] and case["cardOrder"] == ["hitch", "later"]
     fonts = case["fonts"]
-    assert min(fonts[".hitch .trolley-type"]) >= 150 and max(fonts[".later .trolley-type"]) <= 56
-    assert min(fitted["one_pickup"]["fonts"][".hitch .trolley-type"]) == 190
+    assert min(fonts[".hitch .trolley-type"]) >= 80 and max(fonts[".later .trolley-type"]) <= 64
+    assert min(fitted["one_pickup"]["fonts"][".hitch .trolley-type"]) == 120
 
 
 BLINK = """
@@ -397,6 +419,19 @@ BLINK = """
   }
   for (const key of Object.keys(lastBuilt)) delete lastBuilt[key];
   renderCalling(cases.one, 13, 13, null);
+  const grid = document.querySelector(".call-grid");
+  const wifi = () => { const s = getComputedStyle(document.querySelector(".wifi.fatal")); return [s.backgroundColor, s.color]; };
+  out.calmLink = grid.getAnimations().length;
+  delete lastBuilt["current-0"];
+  renderCalling(cases.lost_long, 13, 13, null);
+  const link = grid.getAnimations()[0];
+  link.pause();
+  out.link = [200, 700].map((ms) => { link.currentTime = ms; return wifi(); });
+  delete lastBuilt["current-0"];
+  renderCalling(cases.lost_long, 13, 13, null);
+  out.linkKept = grid.getAnimations()[0] === link;
+  for (const key of Object.keys(lastBuilt)) delete lastBuilt[key];
+  renderCalling(cases.one, 13, 13, null);
   const first = currentsBox.getAnimations()[0];
   for (const key of Object.keys(lastBuilt)) delete lastBuilt[key];
   renderCalling(cases.one, 13, 13, null);  // redrawn: the same blink goes on
@@ -420,7 +455,8 @@ def test_the_pickup_card_blinks_only_while_the_agv_waits_at_the_store(tmp_path):
     near = dict(CALL, seq=21, machine="STU7", type="A", state="AT_PICKUP", order_id="STU7+STU9-1", pair=["STU9"])
     both["agvs"][1] = _agv2(near, [near, dict(near, seq=20, machine="STU9", type="C", pair=["STU7"])])
     cases = {"one": one("AT_PICKUP"), "both": both, "on_the_way": one("TO_PICKUP"), "left": one("TO_MACHINE"),
-             "lost": one("AT_PICKUP", link="stale", connection="CONNECTION_BROKEN", state_age_s=None)}
+             "lost": one("AT_PICKUP", link="stale", connection="CONNECTION_BROKEN", state_age_s=None),
+             "lost_long": one("TO_MACHINE", link="stale", connection="CONNECTION_BROKEN", state_age_s=400.0)}
     page = (ROOT / "web" / "index.html").read_text(encoding="utf-8").replace("\r\n", "\n")
     path = tmp_path / "blink.html"
     path.write_text(page.replace("  poll();\n", BLINK % json.dumps(cases)), encoding="utf-8")
@@ -441,3 +477,6 @@ def test_the_pickup_card_blinks_only_while_the_agv_waits_at_the_store(tmp_path):
     assert out["on_the_way"][0][0]["frame"] == green
     assert all(len(out[name]) == 1 for name in ("on_the_way", "left", "lost")) and out["dead"] == 0
     assert out["kept"]
+    white = "rgb(255, 255, 255)"
+    assert out["link"][0][0] == white and out["link"][1][1] == white and out["link"][0][1] == out["link"][1][0] != white, out["link"]
+    assert out["calmLink"] == 0 and out["linkKept"]  # no blink in contact, and the beat outlives a redraw
