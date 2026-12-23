@@ -1,6 +1,6 @@
 """Walks one lit LED along STU1-6 and back: STU1, 2, ... 6, 5, ... 1, 2, ... every second, until Ctrl+C.
-Ctrl+C turns them all off. The LEDs are on 192.168.2.22 (owner's sheet of 2026-11-14, "PL"):
-DO0 STU1, DO1 STU2, DO2 STU3, DO6 STU4, DO7 STU5, DO8 STU6. DO3, DO4, DO5, DO9, DOA and DOB are never written.
+Ctrl+C turns them all off. The LEDs are on 192.168.2.22 (as wired, owner 2026-12-23):
+DO1 STU1, DO2 STU2, DO3 STU3, DO7 STU4, DO8 STU5, DO9 STU6. DO0, DO4, DO5, DO6, DOA and DOB are never written.
 Same tool as tools/btu9_16_leds_walk.py, with this row.
 
 CHANGES PHYSICAL OUTPUTS. PROTOCOL.md: a write needs explicit human approval. Running it is that approval. Refuses

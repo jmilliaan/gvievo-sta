@@ -22,10 +22,10 @@ WIRED_LED_CHANNELS = {"BTU9": 0, "BTU10": 1, "BTU13": 2, "BTU14": 3, "BTU11": 6,
 BTU1_8 = tuple(f"BTU{number}" for number in range(1, 9))
 BTU1_8_LED_CHANNELS = {"BTU1": 0, "BTU2": 1, "BTU5": 2, "BTU6": 3, "BTU3": 6, "BTU4": 7, "BTU7": 8, "BTU8": 9}
 # STU1-6: AGV-02's, facing BTU1-6 (owner, 2026-11-14). Buttons on 192.168.2.21 (STU1-4, 32 DI) and .22 (STU5-6, DI 0-5
-# and 8-D), LEDs on .22's outputs, owner's sheet of 2026-11-14. Each STU's six inputs are taken as A B C E F G, as on a
-# BTU. All 36 buttons and 6 LEDs, or none. Served by contract v1.6 (group ROW3), with calling.dispatch.row3.calls on.
+# and 8-D), LEDs on .22's outputs as wired (owner, 2026-12-23: STU1 is on DO1 and DO0 is empty; the sheet of 2026-11-14
+# had each one output lower). Each STU's six inputs are taken as A B C E F G, as on a BTU. All 36 buttons and 6 LEDs, or none. Served by contract v1.6 (group ROW3), with calling.dispatch.row3.calls on.
 STU1_6 = tuple(f"STU{number}" for number in range(1, 7))
-STU1_6_LED_CHANNELS = {"STU1": 0, "STU2": 1, "STU3": 2, "STU4": 6, "STU5": 7, "STU6": 8}
+STU1_6_LED_CHANNELS = {"STU1": 1, "STU2": 2, "STU3": 3, "STU4": 7, "STU5": 8, "STU6": 9}
 # STU7-10: AGV-02's, release and take with the U-turn on the AGV, like MRU1-4 (contract v1.6, group STU). Sheet of
 # 2026-11-14 (tools/stu7_10_button_log.py): buttons on 192.168.2.12 (STU7 DI 0-5, STU8 DI 8-D) and .13 (STU9, STU10),
 # LEDs on .12 DO0 (STU7) and DO6 (STU8), .13 DO0 (STU9) and DO6 (STU10). All 24 buttons and 4 LEDs, or none.

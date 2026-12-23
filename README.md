@@ -140,7 +140,7 @@ A B C E F G:
 | `192.168.2.21` (32 DI) | `STU1` | `STU2` | `STU3` | `STU4` |
 | `192.168.2.22` (16 DI, 12 DO) | `STU5` | `STU6` | | |
 
-`192.168.2.22` also drives their LEDs: DO 0 `STU1`, 1 `STU2`, 2 `STU3`, 6 `STU4`, 7 `STU5`, 8 `STU6`. Row 3 with
+`192.168.2.22` also drives their LEDs: DO 1 `STU1`, 2 `STU2`, 3 `STU3`, 7 `STU4`, 8 `STU5`, 9 `STU6`. Row 3 with
 BTU1-8 (contract v1.6), under the same `row3.calls` switch. STU7-10 (release and take at SW-n and SE-n) are on
 `192.168.2.12` (STU7 DI 0-5, STU8 DI 8-D, LEDs DO0 and DO6) and `.13` (STU9, STU10, the same layout), in `config.json`
 since 2026-11-25, under `calling.dispatch.stu.calls`. Tools: `tools/stu1_6_button_log.py`, `tools/stu1_6_button_check.py`,

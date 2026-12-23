@@ -19,7 +19,7 @@ def test_the_committed_config_lights_every_machine():
     assert set(leds) == {"192.168.2.10", "192.168.2.11", "192.168.2.53", "192.168.2.43", "192.168.2.33",
                          "192.168.2.22", "192.168.2.12", "192.168.2.13"}
     assert leds["192.168.2.12"] == {0: "STU7", 6: "STU8"} and leds["192.168.2.13"] == {0: "STU9", 6: "STU10"}
-    assert leds["192.168.2.22"] == {0: "STU1", 1: "STU2", 2: "STU3", 6: "STU4", 7: "STU5", 8: "STU6"}
+    assert leds["192.168.2.22"] == {1: "STU1", 2: "STU2", 3: "STU3", 7: "STU4", 8: "STU5", 9: "STU6"}
 
 
 def test_all_named_leds_go_on_then_off_and_nothing_else_is_written(tmp_path):

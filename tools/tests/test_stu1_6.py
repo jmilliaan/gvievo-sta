@@ -20,7 +20,7 @@ import stu1_6_button_log  # noqa: E402
 import stu1_6_leds_walk  # noqa: E402
 from engine import load_config  # noqa: E402
 
-SHEET_LEDS = {"STU1": 0, "STU2": 1, "STU3": 2, "STU4": 6, "STU5": 7, "STU6": 8}
+SHEET_LEDS = {"STU1": 1, "STU2": 2, "STU3": 3, "STU4": 7, "STU5": 8, "STU6": 9}
 
 
 def stu_modules(n):
@@ -114,7 +114,7 @@ def test_the_button_tools_cannot_write():
 
 
 # -- the LEDs -------------------------------------------------------------------------------------------------------
-def test_the_led_channels_are_the_owners_sheet():
+def test_the_led_channels_are_as_wired():  # owner, 2026-12-23: DO0 is empty
     assert sc.STU1_6_LED_CHANNELS == SHEET_LEDS and stu1_6_leds_walk.IP == "192.168.2.22"
 
 
@@ -137,10 +137,10 @@ def test_the_led_walk_lights_one_stu_led_at_a_time_and_ends_all_off(leds_stu):
     finally:
         leds.close()
         sim.stop()
-    assert seen[:11] == [[0], [1], [2], [6], [7], [8], [7], [6], [2], [1], [0]]
+    assert seen[:11] == [[1], [2], [3], [7], [8], [9], [8], [7], [3], [2], [1]]
     assert seen[-1] == [] and lines[-1] == "all off" and not any("MISMATCH" in line for line in lines)
-    assert lines[0] == "STU1   DO0 on" and lines[5] == "STU6   DO8 on"
-    assert {channel for channel, *_ in sim.writes()} <= {0, 1, 2, 6, 7, 8}
+    assert lines[0] == "STU1   DO1 on" and lines[5] == "STU6   DO9 on"
+    assert {channel for channel, *_ in sim.writes()} <= {1, 2, 3, 7, 8, 9}
 
 
 def test_all_on_lights_the_six_and_ends_all_off(leds_stu):
@@ -154,9 +154,9 @@ def test_all_on_lights_the_six_and_ends_all_off(leds_stu):
     finally:
         leds.close()
         sim.stop()
-    assert lit[0] == [0, 1, 2, 6, 7, 8] and "STU1=1" in lines[0] and "STU6=1" in lines[0] and "=0" not in lines[0]
+    assert lit[0] == [1, 2, 3, 7, 8, 9] and "STU1=1" in lines[0] and "STU6=1" in lines[0] and "=0" not in lines[0]
     assert lit[-1] == [] and lines[-1].startswith("all off") and "=1" not in lines[-1]
-    assert {channel for channel, *_ in sim.writes()} <= {0, 1, 2, 6, 7, 8}
+    assert {channel for channel, *_ in sim.writes()} <= {1, 2, 3, 7, 8, 9}
 
 
 def test_the_btu9_16_leds_are_back():
@@ -192,9 +192,9 @@ def test_some_stu_buttons_are_refused(tmp_path):
 def test_a_stu_led_on_another_output_is_refused(tmp_path):
     doc = sim_doc(tmp_path, 3)
     modules = stu_modules(3)
-    modules[1]["do"]["3"] = modules[1]["do"].pop("6")  # STU4 on DO3 instead of DO6
+    modules[1]["do"]["6"] = modules[1]["do"].pop("7")  # STU4 on DO6 instead of DO7
     doc["modules"] += modules
-    with pytest.raises(sc.ConfigError, match="STU4.LED must be on channel 6"):
+    with pytest.raises(sc.ConfigError, match="STU4.LED must be on channel 7"):
         sc.parse(load(tmp_path, doc), ROOT)
 
 
@@ -238,3 +238,8 @@ def test_with_row3_calls_off_a_stu_press_is_logged_and_shown_and_makes_no_call(t
         assert "panggilan tidak dibuat" in tile["note"] and tile["led_intent"] == "off"
     finally:
         rig.close()
+
+
+def test_the_all_on_tool_has_the_wired_outputs():
+    import stu1_6_leds_on
+    assert stu1_6_leds_on.LEDS == sc.STU1_6_LED_CHANNELS and stu1_6_leds_on.IP == "192.168.2.22"

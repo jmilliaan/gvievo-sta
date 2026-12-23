@@ -117,7 +117,7 @@
         "0": "STU5.A", "1": "STU5.B", "2": "STU5.C", "3": "STU5.E", "4": "STU5.F", "5": "STU5.G",
         "8": "STU6.A", "9": "STU6.B", "A": "STU6.C", "B": "STU6.E", "C": "STU6.F", "D": "STU6.G"
       },
-      "do": { "0": "STU1.LED", "1": "STU2.LED", "2": "STU3.LED", "6": "STU4.LED", "7": "STU5.LED", "8": "STU6.LED" }
+      "do": { "1": "STU1.LED", "2": "STU2.LED", "3": "STU3.LED", "7": "STU4.LED", "8": "STU5.LED", "9": "STU6.LED" }
     },
     {
       "ip": "192.168.2.12",

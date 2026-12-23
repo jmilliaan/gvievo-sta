@@ -33,6 +33,8 @@ first is .31, and that is what `config.json` uses. All three modules answered a 
 |---|---|---|---|---|---|---|
 | LED ("PL") | STU1 | STU2 | STU3 | STU4 | STU5 | STU6 |
 
+**Corrected 2026-12-23 (owner):** the LEDs are wired one output higher than this sheet: DO1, DO2, DO3, DO7, DO8, DO9. DO0 is empty.
+
 - **Button letters are assumed.** The sheet gives each STU six inputs with no letters. They are taken as A B C E F G
   in input order, as on every BTU. The walk will show a mismatch.
 - Both modules answered a read on 2026-11-14, with no input on.
