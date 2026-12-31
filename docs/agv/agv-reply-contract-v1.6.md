@@ -303,7 +303,8 @@ Nothing is done at the AGV that is down. **No message and no field changes.**
 **Routing.** The table in section 2a is the normal split. While the switch is on, the station routes every machine to
 the chosen AGV. An order keeps the shape of its machine's group (v1.5 for MRU and BTU9-24, section 2a for ROW3 and
 STU7-10), and starts and ends at the home node of the AGV that gets it: `HOME-N` for `agv2`, `HOME-N2` for `agv1`.
-An AGV may be chosen only when its profile runs all four groups. As of 2026-12-31 that is `agv2`.
+An AGV may be chosen only when its profile runs all four groups (both do since 2026-12-31) and the station's
+`can_serve_all` (its `config.json`) is on for it.
 
 **The other AGV** gets no new order. In contact and on a trip, it finishes the trip.
 

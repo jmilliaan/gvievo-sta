@@ -26,5 +26,7 @@ runs all four groups (`tape_loc.site_groups`) and it has driven ROW3 and STU.
 **Older software.** An older station ignores `serve_all` in `calls.json`, but refuses `can_serve_all` in `config.json`:
 roll both back together (`git checkout` does).
 
+Checks before and after going live, for the agent on the station PC: `SERVE-ALL-CHECKS.md`.
+
 Code: `Station._serve_command`, `_presence`, `_release_off`, `_move_calls` in `station/core.py`, and
 `Traffic.release_absent` in `station/traffic.py`. Tests: `tools/tests/test_serve_all.py`.
