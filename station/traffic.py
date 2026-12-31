@@ -789,6 +789,45 @@ class Traffic:
         self.log("z1_forced_free", serial=serial, order_id=order_id, leaving_s=round(since, 1))
         return True, ""
 
+    # -- an AGV that serves no machine (contract v1.6 section 15) ---------------
+    def blocks(self, serial, now):
+        """What this AGV still keeps from the others: "z1", "cluster" or both. Not an order on its way to it, nor the
+        4 s after ATT: those end by themselves."""
+        found = []
+        held, _reason, _operator, kind = self.z1(serial, now, None)
+        if held and kind != "settling":
+            found.append("z1")
+        if self.holder == serial or serial in self.parked or serial in self._granted_listers():
+            found.append("cluster")
+        return found
+
+    def release_absent(self, serial, now):
+        """Lets go of all that `blocks` names, at once. An operator has confirmed that the AGV and its trolleys are at
+        home or out of the way, and the caller that it has no trip, or has been silent for OFFLINE_REVOKE_S. A grant it
+        still lists, now or when it comes back, is answered REVOKED (13.7), so it is never the holder by it again."""
+        released = self.blocks(serial, now)
+        doc, hold, tracked = self.docs.get(serial), self.z1_holds.pop(serial, None), self.tracked.pop(serial, None)
+        self.unseen.pop(serial, None)
+        order_id = hold["order_id"] if hold else tracked[0] if tracked else (doc or {}).get("orderId")
+        if order_id:  # its state, stale or repeated when it is back, does not hold Z1 for this order again
+            self.z1_cleared[serial] = self.z1_forced[serial] = order_id
+        grants = {entry["requestId"] for entry in _entries(doc or {})
+                  if entry.get("requestStatus") == "GRANTED" and not request_problem(entry)}
+        parked = self.parked.pop(serial, None)
+        if parked:
+            grants.add(parked["request_id"])
+        if self.holder == serial:
+            grants.add(self.request_id)
+        for request_id in grants:
+            self.revoked.add((serial, request_id))
+            self.revoked_at.setdefault((serial, request_id), now)
+        if self.holder == serial:
+            self._free("operator: the AGV serves no machine and is out of the way")
+        self._update_conflict()
+        self._changed()
+        self.log("absent_released", serial=serial, released=released, order_id=order_id, grants=sorted(grants))
+        return released
+
     # -- screen --------------------------------------------------------------
     @staticmethod
     def _rounded(value):

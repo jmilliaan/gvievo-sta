@@ -340,6 +340,25 @@ def order_case(agv1=None, queue=None, **opened):
     return doc
 
 
+def serving_case(serve_all="agv2", **off):
+    """One AGV serves every machine (docs/plans/SERVE-ALL-PLAN.md)."""
+    row = {"serial": "agv1", "presence": "idle", "wait_s": 0, "machines": [], "blocks": [], **off}
+    doc = two_agvs_case()
+    if serve_all:
+        doc["agvs"][0].update(free=False, not_free_reasons=["NOT_SERVING"])
+    doc["serving"] = {"serve_all": serve_all, "off": [row] if serve_all else [],
+                      "choices": [{"serial": "agv1", "allowed": False}, {"serial": "agv2", "allowed": True}]}
+    return doc
+
+
+CASES.update({
+    "serve_normal": serving_case(None),
+    "serve_all": serving_case(),
+    "serve_trip": serving_case(presence="trip", machines=["BTU20", "BTU21"]),
+    "serve_wait": serving_case(presence="wait", wait_s=42, machines=["BTU20"], blocks=["cluster"]),
+    "serve_gone": serving_case(presence="gone", machines=["BTU20"], blocks=["z1", "cluster"]),
+})
+
 CASES.update({
     "order": order_case(agv1={"free": False, "not_free_reasons": ["NOT_AUTOMATIC"]}, BTU20={"type": "A", "state": "QUEUED"},
                         BTU3={"type": "B", "state": "TO_MACHINE"},
@@ -528,6 +547,43 @@ HARNESS = """
   endTrip.posted = bodies.slice(endBodies);
   for (const name of ["end_asked", "end_refused", "end_moving", "end_asked", "end_done"]) endLooks(name);
   orderResult.endTrip = endTrip;
+
+  // Layanan: asks once, posts once, never for the AGV that is locked or the choice that is on.
+  const serving = {};
+  const serveBtn = (name) => document.querySelector(`button[data-serve="${name}"]`);
+  const looks = (name) => {
+    renderCalling(scenarios[name], 2, 2);
+    showTab("layanan");
+    serving[name] = {
+      buttons: ["normal", "agv2", "agv1"].map((n) => [serveBtn(n).innerText, serveBtn(n).disabled, serveBtn(n).getAttribute("aria-pressed")]),
+      off: serveOff.innerText, line: servingLine.hidden ? null : servingLine.textContent, badge: servingTab.innerText,
+      release: Boolean(document.querySelector("[data-release]")),
+    };
+  };
+  for (const name of ["serve_all", "serve_trip", "serve_wait", "serve_gone"]) looks(name);
+  const serveBodies = bodies.length;
+  const serveAsked = asked.length;
+  document.querySelector("[data-release]").click();
+  serving.releasePosted = bodies.slice(serveBodies);
+  serve.busy = false;
+  looks("serve_normal");
+  window.confirm = (question) => { asked.push(question); return false; };
+  serveBtn("agv2").click();
+  serving.afterNo = bodies.length - serveBodies;
+  window.confirm = (question) => { asked.push(question); return true; };
+  serveBtn("agv1").click();
+  serveBtn("normal").click();
+  serveBtn("agv2").click();
+  serveBtn("agv2").click();
+  serving.posted = bodies.slice(serveBodies + 1);
+  serving.questions = asked.slice(serveAsked);
+  serve.busy = false;
+  renderCalling(scenarios.ok, 2, 2);
+  serving.oldStation = servingTab.hidden && servingLine.hidden && tab === "operasi";
+  renderCalling(scenarios.serve_all, 2, 2);
+  renderCalling(scenarios.dead, 2, 2);
+  serving.dead = [servingLine.hidden, ["normal", "agv2", "agv1"].every((n) => serveBtn(n).disabled && serveBtn(n).getAttribute("aria-pressed") === "false")];
+  orderResult.serving = serving;
 
   renderCalling(scenarios.dead, 2, 2);
   orderResult.liveWhenDead = [...document.querySelectorAll('.page[data-tab="order"] button')].filter((b) => !b.disabled).length;
@@ -1439,3 +1495,39 @@ def test_a_trolley_that_is_not_to_be_taken_has_no_tile_colour(rendered):
     assert "t-orange" not in rendered["glance_left"]["currentHtml"] and ">E<" in rendered["glance_left"]["currentHtml"]
     page = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     assert 'element("div", "queue-type", call.type' in page  # the queue: no tile colour either
+
+
+# -- Layanan: one AGV serves every machine (owner, 2026-12-31) ----------------
+def test_serving_buttons_say_what_is_on_and_what_is_locked(harness):
+    s = harness["order"]["serving"]
+    normal, all_on = s["serve_normal"]["buttons"], s["serve_all"]["buttons"]
+    assert [b[1:] for b in normal] == [[True, "true"], [False, "false"], [True, "false"]]
+    assert [b[1:] for b in all_on] == [[False, "false"], [True, "true"], [True, "false"]]
+    assert "AGV2 SEMUA MESIN" in normal[1][0].upper() and "belum diizinkan" in normal[2][0]
+
+
+def test_serving_line_is_on_the_screen_only_while_it_lasts(harness):
+    s = harness["order"]["serving"]
+    assert s["serve_normal"]["line"] is None and s["serve_all"]["line"] == "AGV2 melayani semua mesin."
+    assert s["serve_gone"]["line"].endswith("AGV1 perlu dilepaskan: Teknisi, Layanan")
+    assert s["dead"] == [True, True] and s["oldStation"]
+
+
+def test_serving_says_what_the_other_agv_still_holds(harness):
+    s = harness["order"]["serving"]
+    assert "tidak menghalangi" in s["serve_all"]["off"] and not s["serve_all"]["release"]
+    assert "menyelesaikan trip BTU20, BTU21" in s["serve_trip"]["off"] and not s["serve_trip"]["release"]
+    assert "42 s" in s["serve_wait"]["off"] and not s["serve_wait"]["release"]
+    assert "panggilan BTU20 dan jalur berangkat (Z1) dan cluster" in s["serve_gone"]["off"] and s["serve_gone"]["release"]
+
+
+def test_serving_asks_once_and_posts_once(harness):
+    s = harness["order"]["serving"]
+    want = ["/api/serving", json.dumps({"serve_all": "agv2", "floor_checked": True}, separators=(",", ":"))]
+    assert s["releasePosted"] == [want] and s["afterNo"] == 1 and s["posted"] == [want]
+    assert len(s["questions"]) == 3  # Lepaskan, then no, then yes
+    assert "AGV1" in s["questions"][1] and "di home" in s["questions"][1] and "Sudah dicek di lantai?" in s["questions"][1]
+
+
+def test_the_agv_that_serves_nothing_says_so_on_operasi(rendered):
+    assert "Tidak melayani mesin" in rendered["serve_all"]["text"]

@@ -159,11 +159,11 @@
       "stu": { "calls": true, "pair_wait_s": 300 }
     },
     "agvs": [
-      { "serial": "agv1", "manufacturer": "gvi", "home_node": "HOME-N2", "attach_node": "ATT",
+      { "serial": "agv1", "manufacturer": "gvi", "home_node": "HOME-N2", "attach_node": "ATT", "can_serve_all": false,
         "machines": ["MRU1", "MRU2", "MRU3", "MRU4",
                      "BTU9", "BTU10", "BTU11", "BTU12", "BTU13", "BTU14", "BTU15", "BTU16",
                      "BTU17", "BTU18", "BTU19", "BTU20", "BTU21", "BTU22", "BTU23", "BTU24"] },
-      { "serial": "agv2", "manufacturer": "gvi", "home_node": "HOME-N", "attach_node": "ATT",
+      { "serial": "agv2", "manufacturer": "gvi", "home_node": "HOME-N", "attach_node": "ATT", "can_serve_all": true,
         "machines": ["BTU1", "BTU2", "BTU3", "BTU4", "BTU5", "BTU6", "BTU7", "BTU8",
                      "STU1", "STU2", "STU3", "STU4", "STU5", "STU6", "STU7", "STU8", "STU9", "STU10"] }
     ],

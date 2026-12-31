@@ -30,6 +30,7 @@ ROUTES = (
     ("POST", "/api/calls/cancel-all"),
     ("POST", "/api/orders/pause"),
     ("POST", "/api/orders/resume"),
+    ("POST", "/api/serving"),
     ("POST", "/api/agvs/<serial>/end-trip"),
     ("POST", "/api/calls/<seq>/go"),
     ("POST", "/api/banners/<id>/ack"),
@@ -59,6 +60,7 @@ _PLAIN_PATHS = {  # no number and no body
     "/api/orders/pause": "pause",
     "/api/orders/resume": "resume",
 }
+SERVING_PATH = "/api/serving"  # Layanan (owner, 2026-12-31): one AGV serves every machine, or each its own
 _END_TRIP_PATH = re.compile(r"^/api/agvs/(agv[0-9]+)/end-trip$")
 
 
@@ -136,6 +138,8 @@ def make_handler(engine, station=None, host=None, port=None, pc=None):
                     return station.command(_PLAIN_PATHS[self.path], None)
                 except queue.Empty:
                     return 503, {"ok": False, "error": "the station did not answer"}
+            if self.path == SERVING_PATH:
+                return self._serving()
             match = _END_TRIP_PATH.match(self.path)
             if match:
                 return self._end_trip(match.group(1))
@@ -167,6 +171,22 @@ def make_handler(engine, station=None, host=None, port=None, pc=None):
                 return 400, {"ok": False, "error": "type must be a letter"}
             try:
                 return station.command("add", (doc["machine"].strip().upper(), kind and kind.strip().upper()))
+            except queue.Empty:
+                return 503, {"ok": False, "error": "the station did not answer"}
+
+        def _serving(self):
+            """Body: {"serve_all": "agv2", "floor_checked": true}, or {"serve_all": null} for each AGV its own machines.
+            The confirmation is about the other AGV: at home, or out of the way with its trolleys."""
+            try:
+                doc = json.loads(self.body or b"{}")
+            except ValueError:
+                return 400, {"ok": False, "error": "body is not JSON"}
+            if not isinstance(doc, dict) or "serve_all" not in doc or not isinstance(doc["serve_all"], (str, type(None))):
+                return 400, {"ok": False, "error": 'needs {"serve_all": "agv2"} or {"serve_all": null}'}
+            if doc["serve_all"] is not None and doc.get("floor_checked") is not True:
+                return 400, {"ok": False, "error": 'needs {"floor_checked": true}: check on the floor first'}
+            try:
+                return station.command("serve", doc["serve_all"])
             except queue.Empty:
                 return 503, {"ok": False, "error": "the station did not answer"}
 

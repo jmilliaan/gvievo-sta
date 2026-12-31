@@ -69,6 +69,7 @@ def test_only_add_can_create_a_call_and_no_route_sends_an_order(server):
         ("GET", "/"), ("GET", "/api/state"), ("POST", "/api/calls/add"), ("POST", "/api/calls/<seq>/cancel"),
         ("POST", "/api/calls/cancel-all"),
         ("POST", "/api/orders/pause"), ("POST", "/api/orders/resume"),  # owner, 2026-12-17: holds new trips
+        ("POST", "/api/serving"),  # owner, 2026-12-31: which AGV serves which machine. Sends nothing itself
         ("POST", "/api/agvs/<serial>/end-trip"),  # owner, 2026-12-16: ends an order, never starts one
         ("POST", "/api/calls/<seq>/go"), ("POST", "/api/banners/<id>/ack"),
         # contract v1.6 section 13.8: operator actions on the traffic holds. None sends an order or makes a call.
@@ -217,6 +218,20 @@ def test_pause_and_resume_routes(server):
         status, data = server.request("POST", f"/api/orders/{path}")
         assert status == 200 and json.loads(data) == {"ok": True, "paused": paused}
         assert server.station.calls.paused is paused
+
+
+def test_the_serving_route(server):
+    post = lambda **body: server.request("POST", "/api/serving", json.dumps(body))
+    for body in ({}, {"serve_all": 2}, {"serve_all": ["agv2"]}):
+        assert post(**body)[0] == 400
+    assert server.request("POST", "/api/serving", "[]")[0] == server.request("POST", "/api/serving", "{")[0] == 400
+    status, data = post(serve_all="agv1")
+    assert status == 400 and b"floor_checked" in data
+    status, data = post(serve_all="agv1", floor_checked=True)
+    assert status == 409 and b"locked" in data  # one AGV in this config
+    assert post(serve_all="agv7", floor_checked=True)[0] == 404
+    status, data = post(serve_all=None)  # back to normal needs no floor check
+    assert status == 200 and json.loads(data) == {"ok": True, "serve_all": None, "released": []}
 
 
 def test_cancel_409_past_queued(server):

@@ -154,7 +154,10 @@ class Station:
         self.agvs = {agv["serial"]: agv for agv in cc.agvs}
         self.views = {serial: dispatch.AgvView(serial) for serial in self.agvs}
         # The machines each AGV serves. A call goes only to its machine's AGV, and pairs only within one AGV.
-        self.serves = {serial: frozenset(m for m, owner in cc.owner.items() if owner == serial) for serial in self.agvs}
+        # cc.owner is the config's split; self.owner is the one in force (Layanan). The same dict all along: Records has it.
+        self.owner, self.serves = {}, {}
+        self._apply_serving()
+        self.link_up_t = clock()  # when the broker was last reached, or the start: silence is counted from here at most
         self.broker_reason = ""
         self.last_send = {}
         self.cancel_watch = {}
@@ -168,7 +171,7 @@ class Station:
         self.holds = {}  # serial: {(cause, code): the hold's log fields and start}
         self.next_cycle_save = None
         self.cycle_base = self._load_cycle_base()
-        self.records = Records(cc.log_dir, cc.state_dir, lambda: self.local_now(), self.log.event, cc.owner)
+        self.records = Records(cc.log_dir, cc.state_dir, lambda: self.local_now(), self.log.event, self.owner)
         self.writers = self._make_writers()
         self._hooks = {
             module["ip"]: _ModuleHooks(self, module["ip"], cc.buttons[module["ip"]], cc.leds[module["ip"]],
@@ -183,6 +186,13 @@ class Station:
         if problem:
             self.log.event("load_bad", path=str(self.calls_path), error=problem)
             self._banner("load_bad", None, f"Daftar panggilan tersimpan tidak bisa dibaca: {problem}")
+            self.save()
+        if self._serving_problem(self.calls.serve_all):  # the config has changed since it was chosen
+            self.log.event("serving_reset", was=self.calls.serve_all, why=self._serving_problem(self.calls.serve_all))
+            self._banner("serving_reset", None, f"{self.calls.serve_all.upper()} tidak lagi diizinkan melayani semua mesin "
+                                                "(config berubah). Layanan kembali normal.")
+            self.calls.serve_all = None
+            self._apply_serving()
             self.save()
         try:
             self.traffic = tr.Traffic(cc.agvs, self.clock(), saved_traffic, log=self.log.event)
@@ -367,7 +377,7 @@ class Station:
                 why = "LED BTU9-16 tidak ada di config, jadi tidak dilayani"
             elif self.cc.btu_calls and not self.cc.btu9_16_calls:
                 why = "panggilan BTU9-16 nonaktif (calling.dispatch.btu.btu9_16_calls)"
-        if switched_on and press.machine not in self.cc.owner:
+        if switched_on and press.machine not in self.owner:
             switched_on, why = False, "tidak ada AGV yang melayani mesin ini (calling.agvs machines)"
         if not switched_on:
             # No call: the AGV would refuse the order, and a refused call holds up the queue.
@@ -418,6 +428,7 @@ class Station:
             self.unmapped[event[1]] = event[2]
         elif kind == "mqtt_connected":
             self.traffic.on_mqtt_connected()
+            self.link_up_t = self.clock()
             self.broker_reason = ""
             for view in self.views.values():
                 view.connection = None
@@ -445,6 +456,8 @@ class Station:
             return self._pause_command(kind == "pause")
         if kind == "end_trip":
             return self._end_trip_command(*number)
+        if kind == "serve":
+            return self._serve_command(number)
         if kind == "ack":
             return self._ack_command(number)
         if kind == "go":
@@ -558,6 +571,121 @@ class Station:
             self.log.event("orders_paused" if paused else "orders_resumed",
                            waiting=sum(x.state == c.QUEUED and not x.order_id for x in self.calls.open_calls()))
         return 200, {"ok": True, "paused": paused}
+
+    # -- one AGV serves every machine (owner, 2026-12-31; docs/plans/SERVE-ALL-PLAN.md, contract v1.6 section 15) --
+    def _apply_serving(self):
+        """Who serves which machine from now on. The one place that sets it."""
+        every = self.calls.serve_all
+        split = {machine: every or serial for machine, serial in self.cc.owner.items()}
+        self.owner.clear()
+        self.owner.update(split)
+        self.serves = {serial: frozenset(m for m, owner in split.items() if owner == serial) for serial in self.agvs}
+
+    def _serving_problem(self, serial):
+        """Why this AGV cannot be given every machine, or None. None is the normal split, which is always possible."""
+        if serial is None:
+            return None
+        if serial not in self.agvs:
+            return "unknown"
+        if len(self.agvs) < 2 or not self.agvs[serial].get("can_serve_all"):
+            return "locked"
+        return None
+
+    def _off(self, serial):
+        return self.calls.serve_all is not None and self.calls.serve_all != serial
+
+    def _serve_command(self, serial):
+        """The Layanan tab. The split changes at once. What an AGV that now serves nothing still holds up is let go only
+        when that is safe to say (_presence); the same command again tries it again, so it is also "Lepaskan"."""
+        why = self._serving_problem(serial)
+        if why:
+            return (404 if why == "unknown" else 409), {"ok": False, "error": why}
+        before, self.calls.serve_all = self.calls.serve_all, serial
+        if before != serial:
+            self._apply_serving()
+            self.log.event("serving", **{"from": before or "normal"}, to=serial or "normal")
+            self.save()
+        now = self.clock()
+        released = [other for other in self.agvs if self._off(other) and self._release_off(other, now)]
+        return 200, {"ok": True, "serve_all": serial, "released": released}
+
+    def _presence(self, serial, now):
+        """(state, seconds to wait) of an AGV that serves nothing: "trip" (in contact, with an order: it finishes it),
+        "idle" (in contact, without one), "gone" (silent for longer than a crossing takes, contract 13.8) or "wait"
+        (silent for less: it may be driving behind a Wi-Fi gap). An AGV that is starting cannot say yet: silent."""
+        view, state = self.views[serial], self.views[serial].last_state
+        if (self._link_name(view, now) == "fresh" and view.connection == "ONLINE"
+                and state["operatingMode"] != "STARTUP"):
+            return ("trip" if state["orderId"] and state["nodeStates"] else "idle"), 0
+        if not self.link or not self.link.connected():
+            return "wait", None  # the station itself hears nobody
+        silent = now - max(self.traffic.known_t.get(serial, self.link_up_t), self.link_up_t)
+        left = contract.OFFLINE_REVOKE_S - silent
+        return ("wait", left) if left > 0 else ("gone", 0)
+
+    def _release_off(self, serial, now):
+        """Closes the calls of an AGV that is gone, and lets go of Z1 and CLUSTER. The operator has confirmed that it is
+        at home or out of the way. False when it is too early to do so."""
+        presence, _left = self._presence(serial, now)
+        if presence not in ("idle", "gone"):
+            return False
+        closed = []
+        for call in [x for x in self.calls.open_calls() if x.agv == serial] if presence == "gone" else []:
+            before = call.state
+            if call.cancelling:
+                self._cancelled(call, "agv gone")
+            elif before == c.QUEUED and not call.shown and not call.adopted:
+                self._move(call)  # never accepted as far as anyone knows, and the machine still waits
+            else:
+                closed.append(call)
+                self.calls.finish(call, c.ABORTED)
+                self.log.event("call_aborted", seq=call.seq, machine=call.machine, type=call.type,
+                               order_id=call.order_id, **{"from": before}, to=c.ABORTED, why="agv gone")
+        if closed:
+            names = " dan ".join(x.machine or f"order {x.order_id}" for x in closed)
+            self._banner("aborted", closed[0].seq, f"{serial.upper()} tidak melayani lagi: panggilan {names} ditutup. "
+                                                   "Mesin harus menekan tombol lagi.")
+        self.save()
+        self.traffic.release_absent(serial, now)
+        self._save_traffic()
+        return True
+
+    def _move(self, call):
+        self.log.event("call_moved", seq=call.seq, machine=call.machine, order_id=call.order_id,
+                       **{"from": call.agv}, to=self.owner.get(call.machine))
+        self.calls.unassign(call)
+
+    def _move_calls(self, now):
+        """Waiting calls given to an AGV that no longer serves their machine go to the one that does. An order that was
+        sent is no longer resent (_dispatch), and moves once its AGV, in contact, has not shown it for CANCEL_WATCH_S: a
+        later copy it refuses (section 8, check 4). Out of contact it may have the order: then only _release_off."""
+        moved = False
+        for call in self.calls.open_calls():
+            if (call.state != c.QUEUED or call.agv is None or call.adopted or call.cancelling or call.shown
+                    or self.owner.get(call.machine) in (None, call.agv)):
+                continue
+            if call.order_id:
+                sent = self.last_send.get(call.order_id)
+                quiet = now - (sent["t"] if sent else self.link_up_t)
+                if quiet <= contract.CANCEL_WATCH_S or self._presence(call.agv, now)[0] not in ("idle", "trip"):
+                    continue
+            self._move(call)
+            moved = True
+        if moved:
+            self.save()
+
+    def _serving_row(self, now):
+        """For the Layanan tab. None with one AGV: there is nothing to choose."""
+        if len(self.agvs) < 2:
+            return None
+        off = []
+        for serial in [s for s in self.agvs if self._off(s)]:
+            presence, left = self._presence(serial, now)
+            off.append({"serial": serial, "presence": presence, "wait_s": None if left is None else round(left),
+                        "machines": [x.machine or "?" for x in self.calls.open_calls() if x.agv == serial],
+                        "blocks": self.traffic.blocks(serial, now)})
+        return {"serve_all": self.calls.serve_all, "off": off,
+                "choices": [{"serial": s, "allowed": self._serving_problem(s) is None} for s in self.agvs]}
 
     # -- ending a trip under way (owner, 2026-12-16; docs/agv/agv-prompt-end-trip.md) --
     def _end_trip_block(self, serial, now):
@@ -733,7 +861,7 @@ class Station:
     def _not_free(self, view, open_calls, now):
         """Every reason this AGV takes no order now: the contract's checks, then Z1, 13.9 and 13.10 (v1.6)."""
         unsaved = [] if self.save_ok and self.traffic_save_ok else ["NOT_SAVED"]
-        return (dispatch.agv_free(view, open_calls, now) + unsaved
+        return (["NOT_SERVING"] * self._off(view.serial) + dispatch.agv_free(view, open_calls, now) + unsaved
                 + self.traffic.dispatch_holds(view.serial, now, self._orders_out()))
 
     def _save_traffic(self):
@@ -948,6 +1076,7 @@ class Station:
                 self._end_trip_over(serial, "no_answer")
         if not self.save_ok and self.next_save_retry is not None and now >= self.next_save_retry:
             self.save()
+        self._move_calls(now)
         self._dispatch(now)
         self._save_traffic()
         self._set_led_intents()
@@ -965,8 +1094,11 @@ class Station:
             head = self.calls.head(serial, self.serves[serial])
             if head is None or head.send_stop or head.adopted:
                 continue  # a stopped head still holds this AGV's queue (Q15), and only this AGV's
-            if dispatch.choose_agv(head, self.cc.agvs, self.cc.owner) is not agv or self._not_free(view, open_calls, now):
+            if dispatch.choose_agv(head, self.cc.agvs, self.owner) is not agv or self._not_free(view, open_calls, now):
                 continue
+            if any(x.agv == serial and x.state == c.QUEUED and x.order_id and self.owner.get(x.machine) != serial
+                   for x in open_calls if not x.adopted):
+                continue  # an order out to it that it may still accept, for a machine it no longer serves (_move_calls)
             # An order already formed is sent again until the AGV shows it. It need not be the head's (B2).
             head = min((x for x in open_calls if x.state == c.QUEUED and x.order_id and not x.cancelling
                         and not x.send_stop and not x.adopted and self._for_agv(x, serial)),
@@ -1055,7 +1187,7 @@ class Station:
     def _pair_wait_until(self, call, now):
         """For the screen: the local time a call alone in its group leaves alone, or None."""
         group = orders.group_of(call.machine)
-        serial = call.agv or self.cc.owner.get(call.machine)
+        serial = call.agv or self.owner.get(call.machine)
         wait = self._group_wait(group, serial if serial in self.agvs else None)
         if group is None or wait <= 0 or call.go_alone or self._waiting(serial).get(group) != [call]:
             return None
@@ -1124,7 +1256,7 @@ class Station:
             "pressed_at": call.pressed_at, "ignored": call.ignored, "led": LED_BY_STATE.get(call.state, "off"),
             "pair": [x.machine for x in self.calls.mates(call)], "go_alone": call.go_alone,
             "source": call.source,
-            "owner": call.agv or self.cc.owner.get(call.machine),  # the AGV whose queue it is in
+            "owner": call.agv or self.owner.get(call.machine),  # the AGV whose queue it is in
         }
 
     def _machine_rows(self, now):
@@ -1172,7 +1304,7 @@ class Station:
 
     def _order_row(self, machine, call):
         """What the Order tab needs to know of a machine (docs/plans/ADD-ORDER-PAGE-PLAN.md)."""
-        group, serial = orders.group_of(machine), self.cc.owner.get(machine)
+        group, serial = orders.group_of(machine), self.owner.get(machine)
         return {
             "group": group, "agv": serial,
             "pair_wait_s": self._group_wait(group, serial if serial in self.agvs else None),
@@ -1300,5 +1432,6 @@ class Station:
             "banners": [dict(b) for b in self.calls.banners],
             "alerts": self._alerts(),
             "traffic": self.traffic.snapshot(now, self._orders_out()),
+            "serving": self._serving_row(now),
             "supply_limits": {"warn_low_v": self.cc.supply_warn_low_v, "trip_low_v": self.cc.supply_trip_low_v},
         }

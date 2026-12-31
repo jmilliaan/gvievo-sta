@@ -295,6 +295,29 @@ entry (13.7, 13.8). A request not yet granted is withdrawn: it holds nothing.
 **Z1 (section 12).** A `FINISHED` `cancelOrder` clears Z1 only when it had no `endTrip`. After an `endTrip` the AGV
 has moved: `TRIP_ABORTED` applies, and if `O:ATT` was not `FINISHED`, Z1 is **held until an operator clears it** (13.8).
 
+## 15. One AGV serves every machine (amendment 2, owner, 2026-12-31)
+
+**Purpose.** When one AGV is down, a person at the station screen (Teknisi, Layanan) gives every machine to the other.
+Nothing is done at the AGV that is down. **No message and no field changes.**
+
+**Routing.** The table in section 2a is the normal split. While the switch is on, the station routes every machine to
+the chosen AGV. An order keeps the shape of its machine's group (v1.5 for MRU and BTU9-24, section 2a for ROW3 and
+STU7-10), and starts and ends at the home node of the AGV that gets it: `HOME-N` for `agv2`, `HOME-N2` for `agv1`.
+An AGV may be chosen only when its profile runs all four groups. As of 2026-12-31 that is `agv2`.
+
+**The other AGV** gets no new order. In contact and on a trip, it finishes the trip.
+
+**Its calls and its traffic holds.** The operator confirms once that it and its trolleys are at home or out of the way.
+With that, the station closes the calls of an AGV that is out of contact, and ends every hold it has on Z1 and CLUSTER.
+A grant it still lists, now or later, is answered `REVOKED` (13.7). The station does this only when the AGV:
+- is in contact and has no active order; or
+- has sent no state for more than 60 s (the limit of 13.8). `STARTUP` counts as no state.
+
+Until then the holds stay and the screen says why. This adds to 13.8; its other actions are unchanged.
+
+**An order sent and not yet shown** by the AGV that no longer serves its machine is not resent. The call moves once that
+AGV, in contact, has not shown it for 6 s, because it refuses a later copy (v1.5 section 8, check 4).
+
 ## 10. Not implemented (additions)
 From VDA5050 3.0.0, not used: the `zoneSet` topic and `downloadZoneSet`; the factsheet `supportedZones`; `leaseExpiry`; `REPLANNING` requests and trajectories; every zone type except RELEASE.
 `zoneRequests` and `responses` follow the 3.0.0 schemas. The v1.5 row "`factsheet`, `visualization`, `zoneSet`, `responses` topics: not published, not subscribed" now reads: `responses` is subscribed by the AGV (section 1); `factsheet`, `visualization` and `zoneSet` remain unused.

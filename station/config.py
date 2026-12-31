@@ -67,8 +67,10 @@ SHAPE = {
                  "stu": _Optional({"calls": None, "pair_wait_s": _OPTIONAL})},
     # machines: the machines this AGV serves. Needed with two or more AGVs. With one, leaving it out means all.
     # one_machine_per_order: never a pair for this AGV (contract v1.6 section 2a, agv2). Left out: false.
+    # can_serve_all: the Layanan tab may give this AGV every machine (contract v1.6 section 15). Left out: false. On only
+    # once the AGV's own profile runs all four groups and it has driven every circuit on the floor.
     "agvs": [{"serial": None, "manufacturer": None, "home_node": None, "attach_node": None, "machines": _OPTIONAL,
-              "one_machine_per_order": _OPTIONAL}],
+              "one_machine_per_order": _OPTIONAL, "can_serve_all": _OPTIONAL}],
     "leds": {"write_enabled": None, "blink_on_s": None, "blink_off_s": None, "cycle_warn": None},
     # Screen colour of each AGV's drive voltage (owner, 2026-12-03). Display only: the station decides nothing from it.
     # Copies of monitor.bus_v_warn_low and bus_v_trip_low in the AGVs' profiles/agv-0x.json: change them together.
@@ -323,8 +325,9 @@ def parse(config, app_dir):
         for key in ("manufacturer", "home_node", "attach_node"):
             if not isinstance(agv[key], str) or not agv[key] or "/" in agv[key]:
                 raise ConfigError(f"calling.agvs: {key} {agv[key]!r} is not valid")
-        if not isinstance(agv.get("one_machine_per_order", False), bool):
-            raise ConfigError(f"calling.agvs: {agv['serial']} one_machine_per_order: expected true or false")
+        for key in ("one_machine_per_order", "can_serve_all"):
+            if not isinstance(agv.get(key, False), bool):
+                raise ConfigError(f"calling.agvs: {agv['serial']} {key}: expected true or false")
     for key in ("serial", "home_node"):  # two AGVs never share a serial, nor park in one bay
         values = [agv[key] for agv in agvs]
         if len(set(values)) != len(values):

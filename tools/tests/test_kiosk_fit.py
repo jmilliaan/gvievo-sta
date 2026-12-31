@@ -92,6 +92,8 @@ FIT = {
     "traffic_tab": (CASES["traffic_z1"], "lalu-lintas", True),
     "order_tab": (CASES["order"], "order", True),
     "order_tab_ending": (_both_ending(), "order", True),
+    "serving_operasi": (dict(_two_busy(), serving=CASES["serve_gone"]["serving"]), "operasi", False),
+    "serving_tab": (CASES["serve_gone"], "layanan", True),
     "pc_tab": (CASES["pc_ok"], "pc", True),
     "pc_tab_all_bad": (CASES["pc_bad"], "pc", True),
 }
@@ -135,7 +137,7 @@ HARNESS = """
     }
     let badgedRow = 0;
     if (tabName === "order") {  // the widest the technician row gets: every tab shown, a number on each
-      pcButton.hidden = false;
+      pcButton.hidden = servingTab.hidden = false;
       for (const tech of TECH_TABS.slice(1)) setBadge(tech, 3, "bad");
       badgedRow = tabsNav.querySelector(".tab-row.sub").getBoundingClientRect().height;
       order.type = "F";

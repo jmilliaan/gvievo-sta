@@ -89,6 +89,7 @@ class CallList:
         self.banners = []
         self.next_banner_id = 1
         self.paused = False  # Jeda order: no new trip is formed for any AGV until Lanjutkan order
+        self.serve_all = None  # Layanan: the serial of the AGV that serves every machine. None: each AGV its own
 
     # -- reading -------------------------------------------------------------
     def open_calls(self):
@@ -168,6 +169,15 @@ class CallList:
                 call, "requeue limit",
                 f"{call.machine}: keberangkatan dibatalkan {call.requeues} kali: {reason}. "
                 "Cek AGV, lalu tekan OK untuk mencoba lagi.", wall)
+
+    def unassign(self, call):
+        """Back to waiting for whichever AGV serves its machine now, in the same place in the queue. Only for a call
+        whose order its AGV does not have: the caller has made sure of that."""
+        self._drop_send_stop_banner(call)
+        call.agv = call.order_id = call.send_stop = None
+        call.shown = False
+        call.requeues = 0
+        call.note = ""
 
     def stop_sending(self, call, why, text, wall=""):
         call.send_stop = why
@@ -250,6 +260,7 @@ class CallList:
             "next_banner_id": self.next_banner_id,
             "banners": [dict(banner) for banner in self.banners],
             "paused": self.paused,
+            "serve_all": self.serve_all,
         }
 
     @classmethod
@@ -264,6 +275,9 @@ class CallList:
         calls.next_banner_id = doc["next_banner_id"]
         calls.banners = [dict(banner) for banner in doc["banners"]]
         calls.paused = bool(doc.get("paused"))  # absent in a file saved before 2026-12-17
+        calls.serve_all = doc.get("serve_all")  # absent in a file saved before 2026-12-31
+        if calls.serve_all is not None and not isinstance(calls.serve_all, str):
+            raise ValueError(f"serve_all is {calls.serve_all!r}")
         for call in calls.calls:
             if call.state not in OPEN_STATES:
                 raise ValueError(f"call {call.seq}: {call.state} is not an open state")

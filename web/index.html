@@ -76,7 +76,8 @@
   #head-power .low { background: var(--do); color: #000; }
   #head-power .bad { background: var(--bad); color: #fff; }
   #head-power .away { color: var(--muted); }
-  #tabs .tab-row.sub button { min-height: 52px; padding: 4px 20px; font: 700 22px var(--head); }
+  #tabs .tab-row.sub button { min-height: 52px; padding: 4px 9px; font: 700 22px var(--head); }
+  #tabs .tab-row.sub .badge { margin-left: 5px; padding: 1px 4px; }
   #tabs button { text-transform: uppercase; }
   #tabs button[aria-selected="true"] { background: var(--ink); color: #fff; }
   .badge { display: inline-block; min-width: 1.6em; margin-left: 10px; padding: 1px 8px; border-radius: 1em;
@@ -285,6 +286,17 @@
   .queue-bar { font-size: 24px; font-weight: 400; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 4px; }
   #pause { min-height: 56px; padding: 2px 10px; font: 700 24px var(--head); text-transform: none; letter-spacing: 0; }
   #pause.paused { background: var(--do); color: #000; border-color: var(--do); }
+  /* One AGV serves every machine (owner, 2026-12-31): said on every tab for as long as it lasts */
+  #serving-line { background: var(--route); color: #fff; font: 700 26px/1.15 var(--head); padding: 5px 12px; margin-bottom: 6px; }
+  .serve-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .serve-choices button { min-height: 150px; padding: 8px; font: 700 34px/1.1 var(--head); }
+  .serve-choices button small { display: block; margin-top: 8px; font: 600 22px/1.2 var(--body); }
+  .serve-choices button[aria-pressed="true"] { background: var(--route); border-color: var(--route); color: #fff; opacity: 1; }
+  .serve-choices button:disabled:not([aria-pressed="true"]) { opacity: .5; cursor: default; background: var(--panel); color: var(--ink); }
+  .serve-off { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font: 600 24px/1.25 var(--body); }
+  .serve-off button { flex: none; min-height: 64px; padding: 4px 18px; font-size: 26px; }
+  #serve-says { margin-top: 12px; font: 600 22px/1.25 var(--body); min-height: 1.3em; }
+  #serve-says.bad { color: var(--bad); }
   #paused { background: var(--do); color: #000; font: 700 34px/1.15 var(--head); padding: 6px 12px; margin-bottom: 8px; }
   #queue-more { flex: none; width: 100%; border-width: 3px 0 0; font: 700 30px var(--head); }
   .queue-row + .queue-row { border-top: 2px solid var(--line); }
@@ -391,6 +403,7 @@
     </div>
     <div class="tab-row sub" hidden>
       <button data-tab="order" hidden>Order<span class="badge"></span></button>
+      <button data-tab="layanan" hidden>Layanan<span class="badge"></span></button>
       <button data-tab="status">Status<span class="badge"></span></button>
       <button data-tab="mesin">Mesin<span class="badge"></span></button>
       <button data-tab="io">IO<span class="badge"></span></button>
@@ -409,6 +422,7 @@
     <div id="banners"></div>
     <div id="attention"></div>
     <div id="paused" hidden>ORDER DIJEDA: AGV tidak akan berangkat</div>
+    <div id="serving-line" hidden></div>
     <div id="post-note"></div>
   </div>
   <section class="page" data-tab="operasi">
@@ -448,6 +462,16 @@
     <div class="order-foot">
       <div id="end-trips"></div>
       <button id="cancel-all" disabled>Hapus semua order</button>
+    </div>
+  </section>
+  <section class="page" data-tab="layanan" hidden>
+    <div class="panel">
+      <div class="bar">AGV yang melayani mesin</div>
+      <div class="panel-body">
+        <div id="serve-choices" class="serve-choices"></div>
+        <div id="serve-off"></div>
+        <div id="serve-says"></div>
+      </div>
     </div>
   </section>
   <section class="page" data-tab="status" hidden>
@@ -555,8 +579,8 @@
   // --- Tabs (docs/plans/WEB-PAGES-PLAN.md) --------------------------------
   // Operasi holds only what the operator acts on. What needs someone now is in the global zone on every tab, and every
   // other tab shows a badge when something in it is wrong, so no problem hides behind a tab.
-  const TABS = ["operasi", "lalu-lintas", "order", "status", "mesin", "io", "riwayat", "pc"];
-  const TECH_TABS = ["order", "status", "mesin", "io", "riwayat", "pc"];  // behind Teknisi
+  const TABS = ["operasi", "lalu-lintas", "order", "layanan", "status", "mesin", "io", "riwayat", "pc"];
+  const TECH_TABS = ["order", "layanan", "status", "mesin", "io", "riwayat", "pc"];  // behind Teknisi
   const techRow = tabsNav.querySelector(".tab-row.sub");
   const techButton = tabsNav.querySelector("button[data-group]");
   let lastTech = "status";
@@ -701,6 +725,7 @@
     NO_TROLLEY: "START ditolak: trolley tidak terdeteksi",
     TROLLEY_STILL_ON: "START ditolak: trolley masih ada, pindahkan menjauh",
     WARNING_CANCELLED: "START dibatalkan saat peringatan",
+    NOT_SERVING: "AGV ini tidak melayani mesin (lihat Teknisi, Layanan)",
     CONNECTION_NOT_ONLINE: "AGV tidak online",
     STATE_STALE: "tidak ada pesan baru dari AGV",
     NOT_AUTOMATIC: "AGV tidak dalam mode automatic",
@@ -926,6 +951,10 @@
       block.append(element("div", "idle-title", "Tidak ada panggilan di AGV"));
       return block;
     }
+    if (agv.not_free_reasons.includes("NOT_SERVING")) {
+      block.append(element("div", "idle-title", "Tidak melayani mesin"));
+      return block;
+    }
     if (agv.free) {
       const stopped = data.queue.find((call) => call.send_stop && ownedBy(data, call, agv));
       if (stopped) {
@@ -1058,6 +1087,119 @@
     const words = data.paused ? "Lanjutkan order" : "Jeda order";
     if (pauseButton.textContent !== words) pauseButton.textContent = words;
     pausedLine.hidden = !data.paused;
+  }
+
+  // Layanan (owner, 2026-12-31; docs/plans/SERVE-ALL-PLAN.md): when one AGV is down, the other serves every machine. Three
+  // buttons, built once and only repainted, so that none moves under a finger. Nothing is done at the other AGV.
+  const servingTab = tabsNav.querySelector('button[data-tab="layanan"]');
+  const servingLine = document.getElementById("serving-line");
+  const serveOff = document.getElementById("serve-off");
+  const serveSaysBox = document.getElementById("serve-says");
+  const serve = { data: null, busy: false, buttons: new Map() };  // data: null when nothing on screen is live
+
+  function serveSays(text, bad) {
+    serveSaysBox.textContent = text;
+    serveSaysBox.classList.toggle("bad", bad);
+  }
+
+  const othersOf = (serial) => serve.data.choices.map((c) => c.serial).filter((s) => s !== serial);
+  const outOfTheWay = (names) => `Pastikan ${names} dan trolleynya di home, atau tidak menghalangi jalur.`;
+
+  function serveQuestion(serial) {
+    if (!serial) return "Kembali normal?\n\nSetiap AGV melayani mesinnya sendiri. Pastikan kedua AGV siap.";
+    const off = othersOf(serial).map(upper).join(", ");
+    return `${upper(serial)} melayani SEMUA mesin?\n\n${off} tidak dapat order lagi. Panggilan yang menunggu pindah ke `
+      + `${upper(serial)}. Jika ${off} terputus di tengah trip, panggilannya ditutup dan mesinnya harus menekan tombol lagi.`
+      + `\n\n${outOfTheWay(off)}\nSudah dicek di lantai?`;
+  }
+
+  async function sendServe(serial, question) {
+    if (serve.busy || !serve.data || !confirm(question)) return;
+    serve.busy = true;  // before anything else: a double tap asks and sends once
+    paintServe();
+    serveSays("Mengirim...", false);
+    try {
+      const reply = await fetch("/api/serving", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(serial ? { serve_all: serial, floor_checked: true } : { serve_all: null }),
+        signal: AbortSignal.timeout(5000) });
+      const detail = await reply.json().catch(() => ({}));
+      if (reply.ok) serveSays(serial ? `${upper(serial)} melayani semua mesin` : "Normal: setiap AGV melayani mesinnya sendiri", false);
+      else serveSays(`Tidak berubah: ${detail.error === "locked" ? "AGV ini belum diizinkan" : detail.error || reply.status}`, true);
+    } catch {
+      serveSays("Stasiun tidak menjawab. Lihat tombol mana yang menyala sebelum mencoba lagi.", true);
+    }
+    serve.busy = false;
+    paintServe();
+  }
+
+  function serveButton(serial) {
+    const button = element("button", "", serial ? `${upper(serial)} semua mesin` : "Normal");
+    const why = element("small");
+    button.append(why);
+    button.dataset.serve = serial || "normal";
+    button.onclick = () => sendServe(serial, serveQuestion(serial));
+    document.getElementById("serve-choices").append(button);
+    return { button, why };
+  }
+
+  function paintServe() {
+    for (const [serial, { button, why }] of serve.buttons) {
+      const on = Boolean(serve.data) && serve.data.serve_all === serial;
+      const choice = serve.data && serve.data.choices.find((c) => c.serial === serial);
+      const locked = Boolean(serial) && !(choice && choice.allowed);
+      button.setAttribute("aria-pressed", String(on));
+      button.disabled = !serve.data || serve.busy || on || locked;
+      const words = !serve.data ? "" : on ? "AKTIF" : locked ? "belum diizinkan"
+        : serial ? `${othersOf(serial).map(upper).join(", ")} rusak atau tidak jalan` : "setiap AGV mesinnya sendiri";
+      if (why.textContent !== words) why.textContent = words;
+    }
+  }
+
+  // What the AGV that serves nothing still has or holds up, and whether it can be let go now (station/core.py _presence).
+  const BLOCKS = { z1: "jalur berangkat (Z1)", cluster: "cluster" };
+  function offRow(data, off) {
+    const name = upper(off.serial);
+    const held = [...(off.machines.length ? [`panggilan ${off.machines.join(", ")}`] : []), ...off.blocks.map((b) => BLOCKS[b])];
+    const row = element("div", "serve-off");
+    if (off.presence === "trip") {
+      row.append(tag(`${name} menyelesaikan trip ${off.machines.join(", ")}. Untuk menghentikannya: tab Order, Hentikan order`, "warn"));
+    } else if (!held.length) {
+      row.append(tag(`${name} tidak melayani dan tidak menghalangi`, "plain"));
+    } else if (off.presence === "wait") {
+      row.append(tag(`${name} masih memegang ${held.join(" dan ")}. ${off.wait_s === null ? "Stasiun tidak terhubung ke broker"
+        : `Baru terputus, bisa dilepas dalam ${off.wait_s} s`}`, "warn"));
+    } else if (off.presence === "gone" || off.blocks.length) {
+      row.append(tag(`${name} masih memegang ${held.join(" dan ")}`, "bad"));
+      const button = element("button", "", `Lepaskan ${name}`);
+      button.dataset.release = off.serial;
+      button.onclick = () => sendServe(data.serve_all, `Lepaskan ${name}: ${held.join(" dan ")}?\n\n${outOfTheWay(name)}\n`
+        + "Sudah dicek di lantai?");
+      row.append(button);
+    } else {
+      row.append(tag(`${name}: panggilan ${off.machines.join(", ")} sedang dipindahkan`, "warn"));
+    }
+    return row;
+  }
+
+  const canRelease = (off) => (off.presence === "gone" && off.machines.length + off.blocks.length > 0)
+    || (off.presence === "idle" && off.blocks.length > 0);
+
+  function showServing(data) {
+    servingTab.hidden = !data;  // one AGV, or the running station is older than this page
+    if (servingTab.hidden && tab === "layanan") showTab("operasi");
+    serve.data = data || null;
+    if (data && !serve.buttons.size) {
+      for (const serial of [null, ...data.choices.map((c) => c.serial)]) serve.buttons.set(serial, serveButton(serial));
+    }
+    paintServe();
+    const on = data && data.serve_all;
+    const stuck = on ? data.off.filter(canRelease) : [];
+    servingLine.hidden = !on;
+    const words = !on ? "" : `${upper(on)} melayani semua mesin.${stuck.length
+      ? ` ${stuck.map((off) => upper(off.serial)).join(", ")} perlu dilepaskan: Teknisi, Layanan` : ""}`;
+    if (servingLine.textContent !== words) servingLine.textContent = words;
+    setBadge("layanan", stuck.length, "bad");
+    ifChanged("serve-off", data ? data.off : null, () => serveOff.replaceChildren(...(data ? data.off.map((off) => offRow(data, off)) : [])));
   }
 
   // The Order tab: a call made at the station instead of at the machine. It is a real call with the same checks and the
@@ -1752,7 +1894,10 @@
     alertsBox.replaceChildren();
     bannersBox.replaceChildren();
     attentionBox.replaceChildren();
-    pauseButton.hidden = pausedLine.hidden = true;
+    pauseButton.hidden = pausedLine.hidden = servingLine.hidden = true;
+    serve.data = null;  // not which AGV serves: that is not known now
+    paintServe();
+    serveOff.replaceChildren();
     powerLowBox.replaceChildren();
     for (const line of headPower.children) {  // never an old voltage
       line.textContent = `${line.dataset.agv} -- V`;
@@ -1791,6 +1936,7 @@
     orderTab.hidden = !Object.values(data.machines).some((machine) => machine.group);
     if (orderTab.hidden && tab === "order") showTab("operasi");
     showPause(data);
+    showServing(data.serving);
     showOrder(data);
     showStrip(data, online, total);
     showPc(pc);
