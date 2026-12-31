@@ -103,6 +103,21 @@ def test_waiting_calls_move_and_keep_their_place(rig):
     assert waiting.agv == "agv2" and len(sent(rig, "agv2")) == 1
 
 
+def test_agv1_can_be_the_one_that_serves_them_all(tmp_path):
+    def both(doc):
+        allow(doc)
+        doc["calling"]["agvs"][0]["can_serve_all"] = True
+    rig = Rig(tmp_path, mqtt=True, send_orders=True, edit=both)
+    try:
+        free(rig, "agv1", "agv2")
+        assert command(rig, "agv1")[0] == 200
+        assert set(rig.station.owner.values()) == {"agv1"} and not rig.station.serves["agv2"]
+        assert press(rig, "MRU3").agv == "agv1"  # agv2's in this rig
+        assert len(sent(rig, "agv1")) == 1 and sent(rig, "agv2") == []
+    finally:
+        rig.close()
+
+
 def test_an_agv_that_is_not_allowed_is_refused(rig):
     free(rig, "agv1", "agv2")
     assert command(rig, "agv1") == (409, {"ok": False, "error": "locked"})
@@ -393,10 +408,10 @@ def test_can_serve_all_must_be_true_or_false(tmp_path):
         sc.parse(load(tmp_path, doc), ROOT)
 
 
-def test_the_committed_config_lets_only_agv2_serve_everything():
-    """agv1 stays locked until its profile runs all four groups and it has driven ROW3 and STU on the floor."""
+def test_the_committed_config_lets_either_agv_serve_everything():
+    """agv1 since its profile runs all four groups (gvievo-main, 2026-12-31). Its first ROW3 and STU runs are supervised."""
     agvs = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))["calling"]["agvs"]
-    assert {agv["serial"]: agv["can_serve_all"] for agv in agvs} == {"agv1": False, "agv2": True}
+    assert {agv["serial"]: agv["can_serve_all"] for agv in agvs} == {"agv1": True, "agv2": True}
 
 
 def test_the_reason_has_words_on_the_page():

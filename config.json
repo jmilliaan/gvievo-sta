@@ -159,7 +159,7 @@
       "stu": { "calls": true, "pair_wait_s": 300 }
     },
     "agvs": [
-      { "serial": "agv1", "manufacturer": "gvi", "home_node": "HOME-N2", "attach_node": "ATT", "can_serve_all": false,
+      { "serial": "agv1", "manufacturer": "gvi", "home_node": "HOME-N2", "attach_node": "ATT", "can_serve_all": true,
         "machines": ["MRU1", "MRU2", "MRU3", "MRU4",
                      "BTU9", "BTU10", "BTU11", "BTU12", "BTU13", "BTU14", "BTU15", "BTU16",
                      "BTU17", "BTU18", "BTU19", "BTU20", "BTU21", "BTU22", "BTU23", "BTU24"] },

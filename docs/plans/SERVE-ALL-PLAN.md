@@ -6,8 +6,9 @@ AGV that is down. Contract v1.6 section 15.
 **Screen: Teknisi, Layanan.** `Normal`, `AGV1 semua mesin`, `AGV2 semua mesin`, each with one confirmation. A blue line on
 every tab says so for as long as it lasts. The choice is saved in `calls.json` and survives a restart.
 
-**Which AGV may be chosen:** `can_serve_all` of the AGV in `config.json`. `agv2` is on. `agv1` stays off until its profile
-runs all four groups (`tape_loc.site_groups`) and it has driven ROW3 and STU.
+**Which AGV may be chosen:** `can_serve_all` of the AGV in `config.json`. Both are on. `agv1` needs its own
+update first (`gvievo-main`, all four `tape_loc.site_groups`): without it, it refuses ROW3 and STU orders. It has not driven
+ROW3 and STU7-10 before, so its first runs there are supervised.
 
 ## What happens at the switch
 

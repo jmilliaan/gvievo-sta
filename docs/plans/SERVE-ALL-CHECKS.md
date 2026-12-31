@@ -20,7 +20,7 @@ T="nice -n 19 ionice -c3 python3 -m pytest -q"
 
 | # | Run | Proves |
 |---|---|---|
-| 1 | `$T tools/tests/test_serve_all.py` (31 tests) | The switch: calls move or close, Z1 and CLUSTER are let go only when safe, restart, back to Normal, AGV-1 locked |
+| 1 | `$T tools/tests/test_serve_all.py` (32 tests) | The switch: calls move or close, Z1 and CLUSTER are let go only when safe, restart, back to Normal |
 | 2 | `$T tools/tests/test_api.py tools/tests/test_screen.py tools/tests/test_kiosk_fit.py` | The button's request, the texts, and that every tab fits 1024 x 768 |
 | 3 | `$T` (all, about 5 minutes) | Nothing else broke: traffic, orders, restart recovery |
 
@@ -39,7 +39,7 @@ The page changes at the pull, the rest at the restart, so do them together. `Lay
 
 | # | Do | Expect |
 |---|---|---|
-| 1 | Teknisi, Layanan | `Normal` is AKTIF. `AGV1 semua mesin` is grey, "belum diizinkan" |
+| 1 | Teknisi, Layanan | `Normal` is AKTIF. `AGV1 semua mesin` is open too. Use it only once AGV-1 has its own update |
 | 2 | `AGV2 semua mesin`, then cancel the question | Nothing changes |
 | 3 | The same, confirm | AKTIF, and a blue line on every tab. `serving` in `/api/state` says `"serve_all": "agv2"` |
 | 4 | With AGV-1 on and at home | "AGV1 tidak melayani dan tidak menghalangi" |
@@ -52,9 +52,9 @@ the banner says the machine must press again, and that nothing of it holds Z1 or
 
 The log has `serving`, `call_moved` and `call_aborted` for each switch.
 
-## 4. AGV-1 later
+## 4. AGV-1
 
-`AGV1 semua mesin` is locked by `can_serve_all` in `config.json`. The unlock is one commit on the branch `serve-all-agv1`.
+This version has the unlock for `AGV1 semua mesin`: `can_serve_all` in `config.json`, from the branch `serve-all-agv1`.
 Take it only after AGV-1 runs its own update and its map check says `OK: every machine`:
 
 ```
